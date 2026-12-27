@@ -3,6 +3,7 @@ import {
   formatColumnsFromInput,
   formatOf,
   pairingSystemLabel,
+  roundsFromInput,
   timeControlColumnsFromInput,
 } from "../format";
 
@@ -12,33 +13,34 @@ describe("formatColumnsFromInput", () => {
       formatColumnsFromInput({
         type: "Rapid",
         system: "Round Robin",
-        rounds: 7,
       }),
     ).toEqual({
       time_control_category: "rapid",
-      rounds: 7,
       format: "round_robin",
     });
   });
 
   it("leaves an unset draft format NULL", () => {
-    expect(formatColumnsFromInput({ type: "", system: "", rounds: 0 })).toEqual(
-      {
-        time_control_category: null,
-        rounds: null,
-        format: null,
-      },
-    );
+    expect(formatColumnsFromInput({ type: "", system: "" })).toEqual({
+      time_control_category: null,
+      format: null,
+    });
   });
 
-  it.each([
-    { type: "bullet" },
-    { system: "monrad" },
-    { rounds: -1 },
-    { rounds: 2.5 },
-    { rounds: "9" },
-  ])("refuses %o", (input) => {
+  it.each([{ type: "bullet" }, { system: "monrad" }])("refuses %o", (input) => {
     expect(formatColumnsFromInput(input)).toBeNull();
+  });
+});
+
+describe("roundsFromInput", () => {
+  it("reads a count, and 0 or nothing as unset", () => {
+    expect(roundsFromInput(7)).toBe(7);
+    expect(roundsFromInput(0)).toBeNull();
+    expect(roundsFromInput(undefined)).toBeNull();
+  });
+
+  it.each([-1, 2.5, "9"])("refuses %o", (raw) => {
+    expect(roundsFromInput(raw)).toBeUndefined();
   });
 });
 

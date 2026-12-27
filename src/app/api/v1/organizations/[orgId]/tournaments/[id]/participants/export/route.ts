@@ -8,6 +8,7 @@ import {
   timeZoneAbbreviation,
   toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
+import { feeTierName } from "@/app/[locale]/tournaments/utils";
 import { countryName } from "@/lib/reference/countries";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { NextRequest, NextResponse } from "next/server";
@@ -79,11 +80,13 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         e.is_oku ? "Yes" : "No",
         e.fide_id,
         e.fide_rating,
-        e.mcf_id,
+        e.national_rating_id,
         e.national_rating,
-        toTitleCase(e.fee_tier),
-        STATUS_LABELS[e.status] ?? toTitleCase(e.status),
-        toLocalDateTimeInput(e.created_at, timeZone).replace("T", " "),
+        feeTierName(e.tier),
+        e.charged_back
+          ? "Not eligible (chargeback)"
+          : (STATUS_LABELS[e.status] ?? toTitleCase(e.status)),
+        toLocalDateTimeInput(e.registered_at, timeZone).replace("T", " "),
       ],
     ),
   ];

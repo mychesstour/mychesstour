@@ -5,6 +5,10 @@ import { prizeCategory } from "@/test/prizes";
 
 const mockNotFound = vi.hoisted(() => vi.fn());
 
+const mockChargedBack = vi.hoisted(() =>
+  vi.fn(async () => ({ ids: new Set<string>(), error: null })),
+);
+
 vi.mock("next/navigation", () => ({
   notFound: mockNotFound,
 }));
@@ -39,6 +43,10 @@ const mockSelect = vi.hoisted(() =>
     maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
   }),
 );
+
+vi.mock("@/services/registrations/charged-back", () => ({
+  loadChargedBackIds: mockChargedBack,
+}));
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: {
@@ -490,6 +498,63 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
+  it("leaves out a player whose account is soft-deleted", async () => {
+    mockFrom.mockImplementation(
+      makeFromMock(
+        { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
+        [
+          { id: "u1", first_name: "Alice", last_name: "Wong" },
+          { id: "u2", first_name: "Ben", last_name: "Lim" },
+        ],
+        [
+          { player_id: "u1", account: { deleted_at: null } },
+          {
+            player_id: "u2",
+            account: { deleted_at: "2026-12-01T00:00:00Z" },
+          },
+        ],
+      ),
+    );
+    const { TournamentDetailData } = await import("../page");
+    const page = await TournamentDetailData({ slug: SLUG });
+    const listed = (
+      page.props as { startingRank: { name: string; rank: number }[] }
+    ).startingRank;
+    expect(listed.map(({ name, rank }) => ({ name, rank }))).toEqual([
+      { name: "Alice Wong", rank: 1 },
+    ]);
+  });
+
+  it("leaves out a charged-back player", async () => {
+    mockChargedBack.mockResolvedValueOnce({
+      ids: new Set(["r2"]),
+      error: null,
+    });
+    mockFrom.mockImplementation(
+      makeFromMock(
+        {
+          data: [
+            { id: "r1", player_id: "u1" },
+            { id: "r2", player_id: "u2" },
+          ],
+          error: null,
+        },
+        [
+          { id: "u1", first_name: "Alice", last_name: "Wong" },
+          { id: "u2", first_name: "Ben", last_name: "Lim" },
+        ],
+        [{ player_id: "u1" }, { player_id: "u2" }],
+      ),
+    );
+    const { TournamentDetailData } = await import("../page");
+    const page = await TournamentDetailData({ slug: SLUG });
+    expect(
+      (page.props as { startingRank: { name: string }[] }).startingRank.map(
+        ({ name }) => name,
+      ),
+    ).toEqual(["Alice Wong"]);
+  });
+
   it("covers rapid format: uses rapid fide_rating field", async () => {
     mockFrom.mockImplementation(
       makeFromMock(
@@ -503,7 +568,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: { rapid: 1800, standard: 1850 },
             national_rating: null,
             nationality: "Malaysia",
-            mcf_id: 9001,
+            national_rating_id: 9001,
             gender: "male",
           },
         ],
@@ -535,7 +600,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: { blitz: 1600 },
             national_rating: null,
             nationality: null,
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
         ],
@@ -567,7 +632,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: 1200,
             nationality: "Singapore",
-            mcf_id: null,
+            national_rating_id: null,
             gender: "female",
           },
         ],
@@ -609,7 +674,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: { rapid: 1500 },
             national_rating: null,
             nationality: "Malaysia",
-            mcf_id: null,
+            national_rating_id: null,
             gender: "male",
           },
           {
@@ -619,7 +684,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: null,
             nationality: null,
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
           {
@@ -629,7 +694,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: { rapid: 2600 },
             national_rating: null,
             nationality: "Russia",
-            mcf_id: null,
+            national_rating_id: null,
             gender: "male",
           },
         ],
@@ -661,7 +726,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: { standard: 2250 },
             national_rating: null,
             nationality: "Malaysia",
-            mcf_id: null,
+            national_rating_id: null,
             gender: "female",
           },
         ],
@@ -687,7 +752,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: null,
             nationality: null,
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
           {
@@ -697,7 +762,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: 1400,
             nationality: "Malaysia",
-            mcf_id: 9999,
+            national_rating_id: 9999,
             gender: "female",
           },
         ],
@@ -729,7 +794,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: { rapid: 1800 },
             national_rating: null,
             nationality: "Malaysia",
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
           {
@@ -739,7 +804,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: null,
             nationality: null,
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
           {
@@ -749,7 +814,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: 1300,
             nationality: "Malaysia",
-            mcf_id: 8888,
+            national_rating_id: 8888,
             gender: null,
           },
         ],
@@ -777,7 +842,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: null,
             nationality: null,
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
           {
@@ -787,7 +852,7 @@ describe("fetchStartingRank coverage", () => {
             fide_rating: null,
             national_rating: null,
             nationality: null,
-            mcf_id: null,
+            national_rating_id: null,
             gender: null,
           },
         ],
@@ -923,7 +988,7 @@ describe("starting rank visibility rules", () => {
     expect(canViewProp(result)).toBe(true);
   });
 
-  it("does not treat max_participants of 0 as full capacity", async () => {
+  it("never treats a tournament without a limit as full", async () => {
     mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
@@ -931,7 +996,7 @@ describe("starting rank visibility rules", () => {
           start_date: "2999-01-01",
           end_date: "2999-01-02",
           registration_deadline: "2999-01-01T00:00:00Z",
-          max_participants: 0,
+          max_participants: null,
           current_participants: 0,
         }),
     });

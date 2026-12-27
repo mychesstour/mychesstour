@@ -13,6 +13,7 @@ import {
 } from "@/services/email/recipients";
 import { invitationUrl, personName } from "./invitations";
 import { latestApplication } from "./application";
+import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
 
@@ -22,7 +23,7 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       .from("organizations")
       .select(
         `id, name, email,
-         applications:organization_applications(id, status, review_note),
+         applications:organization_applications(id, status, review_note, reviewed_at),
          applicant:users!created_by(email, locale, ...players!user_id(first_name))`,
       )
       .eq("id", orgId)
@@ -69,6 +70,10 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
             orgId: org.id,
             approved,
             rejectionReason: application.review_note ?? undefined,
+            documentsDeletedAt:
+              !approved && application.reviewed_at
+                ? rejectedDocumentsDeletedAt(application.reviewed_at)
+                : undefined,
           },
           r.locale,
         ),

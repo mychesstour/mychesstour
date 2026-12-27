@@ -1,9 +1,6 @@
-import type {
-  EntryFees,
-  TournamentFormat,
-  TimeControl,
-  ChessTitle,
-} from "../types";
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
+import type { EntryFee } from "@/lib/tournaments/entry-fees";
+import type { TournamentFormat, TimeControl, ChessTitle } from "../types";
 import type { ScheduleItem } from "@/lib/tournaments/schedule";
 import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 
@@ -34,7 +31,7 @@ export interface StartingRankPlayer {
   fide_rating: number | null;
   national_rating: number | null;
   nationality: string | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   gender: "male" | "female" | null;
 }
 
@@ -58,11 +55,12 @@ export interface TournamentDetail {
   time_control?: TimeControl;
   is_fide_rated: boolean;
   is_national_rated: boolean;
-  entry_fees: EntryFees;
+  entry_fees: EntryFee[];
+  age_cutoff: AgeCutoff | null;
   prizes?: PrizeCategoryRow[];
   restrictions?: Restrictions | null;
   schedule?: ScheduleItem[];
-  max_participants: number;
+  max_participants: number | null;
   current_participants: number;
   status: string;
   organization: OrganizerDetail | null;

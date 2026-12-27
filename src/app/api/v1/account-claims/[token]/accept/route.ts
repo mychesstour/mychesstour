@@ -70,7 +70,7 @@ async function handlePost(
 
   const { data: registered, error: lookupError } = await supabaseAdmin.rpc(
     "email_registered",
-    { p_email: claim.email },
+    { p_email: claim.targetEmail },
   );
   if (lookupError) {
     return internalErrorResponse(
@@ -97,7 +97,10 @@ async function handlePost(
     return accountClaimErrorResponse(handoverError, "accepting a handover");
   }
 
-  return NextResponse.json({ data: { email: claim.email } }, { status: 200 });
+  return NextResponse.json(
+    { data: { email: claim.targetEmail } },
+    { status: 200 },
+  );
 }
 
 export const POST = withRequestLocale(

@@ -28,7 +28,7 @@ export default async function AccountClaimPage({
     claim = view
       ? {
           state: view.state,
-          email: view.email,
+          targetEmail: view.targetEmail,
           playerFirstName: view.playerFirstName,
           guardianName: view.guardianName,
         }

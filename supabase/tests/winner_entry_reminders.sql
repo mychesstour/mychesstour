@@ -4,8 +4,11 @@
 --   W2 'first' is claimed once the last day of play is over, once
 --   W3 'second' is claimed once the venue day the first went out on is over,
 --      once; there is no third
---   W4 a tournament no longer awaiting winners gets nothing: a winner
---      entered, no prizes declared, or the results final
+--   W4 a tournament no longer awaiting winners gets nothing: every prize
+--      won, no prizes declared, or the results final
+--   W6 with some winners entered, both reminders still go out while a prize
+--      has none and a player could still win it; winners_missing counts the
+--      prizes, capped by those players
 --   W5 clients can't read the table or call the function
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
@@ -87,7 +90,7 @@ LANGUAGE sql AS $$
   SELECT dependent_player_id FROM guardianships WHERE guardian_user_id = p_user LIMIT 1;
 $$;
 
-CREATE FUNCTION pg_temp.played(p_org uuid, p_owner uuid, p_payer uuid, p_name text, p_ended_days_ago integer, p_prizes boolean)
+CREATE FUNCTION pg_temp.played(p_org uuid, p_owner uuid, p_payer uuid, p_name text, p_ended_days_ago integer, p_prizes boolean, p_places integer DEFAULT 1, p_second uuid DEFAULT NULL)
 RETURNS uuid
 LANGUAGE plpgsql AS $$
 DECLARE
@@ -95,9 +98,13 @@ DECLARE
   v_today date;
 BEGIN
   IF p_prizes THEN
-    PERFORM replace_tournament_prizes(v_t, p_owner, '[{"name": "Open", "prizes": [{"placement": 1, "cash_cents": 10000}]}]');
+    PERFORM replace_tournament_prizes(v_t, p_owner, jsonb_build_array(jsonb_build_object('name', 'Open', 'prizes',
+      (SELECT jsonb_agg(jsonb_build_object('placement', n, 'cash_cents', 10000)) FROM generate_series(1, p_places) n))));
   END IF;
   PERFORM settle_checkout_attempt((pg_temp.checkout(p_payer, v_t, test.player_of(p_payer))->>'checkout_attempt_id')::uuid, true, 0);
+  IF p_second IS NOT NULL THEN
+    PERFORM settle_checkout_attempt((pg_temp.checkout(p_second, v_t, test.player_of(p_second))->>'checkout_attempt_id')::uuid, true, 0);
+  END IF;
   SELECT (now() AT TIME ZONE timezone)::date INTO v_today FROM tournaments WHERE id = v_t;
   PERFORM set_config('app.reschedule_tournament_id', v_t::text, true);
   UPDATE tournaments
@@ -131,6 +138,9 @@ DECLARE
   v_bare   uuid;
   v_final  uuid;
   v_got    text[];
+  v_part   uuid;
+  v_few    uuid;
+  v_other  uuid := test.account('wr-other@test.local', 'Wr', 'Other');
 BEGIN
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   PERFORM test.grant(v_owner, 'owner', v_org);
@@ -159,7 +169,7 @@ BEGIN
   END IF;
   RAISE NOTICE 'W1 PASS — nothing is due on the last day of play';
   RAISE NOTICE 'W2 PASS — the first reminder goes out once the last day is over, once';
-  RAISE NOTICE 'W4 PASS — no reminder once a winner is entered, with no prizes, or once results are final';
+  RAISE NOTICE 'W4 PASS — no reminder once every prize is won, with no prizes, or once results are final';
 
   -- ===== W3: the second, one venue day later ================================
   UPDATE winner_entry_reminders SET sent_at = pg_temp.venue_midnight(v_ended)
@@ -178,6 +188,37 @@ BEGIN
     RAISE EXCEPTION 'W3 FAIL: there is no third reminder';
   END IF;
   RAISE NOTICE 'W3 PASS — the second reminder goes out the venue day after the first, once; no third';
+
+  -- ===== W6: some winners entered ===========================================
+  v_part := pg_temp.played(v_org, v_owner, v_payer, 'WR PART', 1, true, 3, v_other);
+  v_few  := pg_temp.played(v_org, v_owner, v_payer, 'WR SHORT', 1, true, 3);
+  IF (SELECT array_agg(name || ':' || winners_missing ORDER BY name) FROM tournaments_awaiting_winners(v_org)
+      WHERE tournament_id IN (v_part, v_few))
+     IS DISTINCT FROM ARRAY['WR PART:2', 'WR SHORT:1'] THEN
+    RAISE EXCEPTION 'W6 FAIL: 3 prizes with 2 players miss 2 winners, with 1 player 1, got %',
+      (SELECT array_agg(name || ':' || winners_missing ORDER BY name) FROM tournaments_awaiting_winners(v_org));
+  END IF;
+  UPDATE tournament_prizes SET winner = test.player_of(v_payer), winner_entered_by = v_owner, winner_entered_at = now()
+  WHERE tournament_id IN (v_part, v_few) AND placement = 1;
+  IF (SELECT array_agg(name || ':' || stage || ':' || winners_missing ORDER BY name)
+      FROM claim_winner_entry_reminders() WHERE tournament_id IN (v_part, v_few))
+     IS DISTINCT FROM ARRAY['WR PART:first:1'] THEN
+    RAISE EXCEPTION 'W6 FAIL: one winner entered of two possible should still be reminded, and nobody left to win should not';
+  END IF;
+  UPDATE winner_entry_reminders SET sent_at = pg_temp.venue_midnight(v_part) - interval '1 second'
+  WHERE tournament_id = v_part;
+  UPDATE tournament_prizes SET winner = test.player_of(v_other), winner_entered_by = v_owner, winner_entered_at = now()
+  WHERE tournament_id = v_part AND placement = 2;
+  IF EXISTS (SELECT 1 FROM claim_winner_entry_reminders() WHERE tournament_id = v_part) THEN
+    RAISE EXCEPTION 'W6 FAIL: no second reminder once every player has a prize';
+  END IF;
+  UPDATE tournament_prizes SET winner = NULL, winner_entered_by = NULL, winner_entered_at = NULL
+  WHERE tournament_id = v_part AND placement = 2;
+  IF (SELECT array_agg(stage::text) FROM claim_winner_entry_reminders() WHERE tournament_id = v_part)
+     IS DISTINCT FROM ARRAY['second'] THEN
+    RAISE EXCEPTION 'W6 FAIL: the second reminder should go out while a winner is missing';
+  END IF;
+  RAISE NOTICE 'W6 PASS — reminders go on until every prize that can be won has a winner';
 
   -- ===== W5: clients ========================================================
   SET LOCAL ROLE authenticated;

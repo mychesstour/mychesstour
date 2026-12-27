@@ -1,20 +1,30 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getChipSendLimit, increaseChipSendLimit } from "@/services/chip/send";
+import {
+  getChipSendAccounts,
+  getChipSendLimit,
+  increaseChipSendLimit,
+} from "@/services/chip/send";
+import { afterResponse } from "@/lib/http/after-response";
+import { alertBudgetRequested } from "./balance";
+import { CHIP_SEND_FEE_CENTS } from "./constants";
 import { describeDbError, describeSendError } from "./send-errors";
 
-export interface SendBudgetRequest {
+interface SendBudgetRequest {
   id: number;
   chip_send_limit_id: number;
 }
 
-export type SendBudget =
-  | { state: "waiting"; request: SendBudgetRequest }
-  | {
-      state: "requested";
-      request: SendBudgetRequest | null;
-      chipSendLimitId: number;
-    }
-  | { state: "unknown" };
+export interface TopUpResult {
+  short: number;
+  outcome: "none" | "waiting" | "requested" | "unknown";
+  requested_cents: number | null;
+}
+
+interface ShortPayout {
+  id: string;
+  amount_cents: number;
+  send_budget_request_id: number | null;
+}
 
 const OPEN = "id, chip_send_limit_id";
 
@@ -61,85 +71,174 @@ async function recordOutcome(
   }
 }
 
-export async function requestSendBudget(
-  amountCents: number,
-  context: string,
-): Promise<SendBudget> {
-  const pending = await pendingRequest();
-  if (!pending.ok) return { state: "unknown" };
-
-  let replaced: SendBudgetRequest | null = null;
-  if (pending.request) {
-    const request = pending.request;
-    try {
-      const limit = await getChipSendLimit(request.chip_send_limit_id);
-      if (limit.status === "pending") {
-        console.warn(
-          `${context}: send limit ${limit.id} is still waiting for approval; left pending`,
-        );
-        return { state: "waiting", request };
-      }
-      console.info(
-        `${context}: send limit ${limit.id} is ${limit.status}${limit.expiry_reason ? ` (${limit.expiry_reason})` : ""}; requesting a new one`,
-      );
-      await recordOutcome(request, limit.status, limit.expiry_reason);
-      replaced = request;
-    } catch (err) {
-      console.error(
-        `${context}: could not read send limit ${request.chip_send_limit_id}`,
-        describeSendError(err),
-      );
-      return { state: "waiting", request };
-    }
+async function loadShortPayouts(
+  payoutIds: string[],
+  includeParked: boolean,
+): Promise<ShortPayout[]> {
+  const { data, error } = await supabaseAdmin
+    .from("payouts")
+    .select("id, amount_cents, send_budget_request_id")
+    .eq("status", "pending")
+    .is("processed_at", null);
+  if (error) {
+    throw new Error(`failed to load the payouts to top up for: ${error.message}`, {
+      cause: error,
+    });
   }
+  const ids = new Set(payoutIds);
+  return (data ?? []).filter(
+    (p) =>
+      ids.has(p.id) || (includeParked && p.send_budget_request_id !== null),
+  );
+}
 
-  let chipSendLimitId: number;
+async function pointAt(
+  request: SendBudgetRequest,
+  payouts: ShortPayout[],
+): Promise<void> {
+  const ids = payouts
+    .filter((p) => p.send_budget_request_id !== request.id)
+    .map((p) => p.id);
+  if (ids.length === 0) return;
+  const { error } = await supabaseAdmin
+    .from("payouts")
+    .update({ send_budget_request_id: request.id })
+    .in("id", ids)
+    .eq("status", "pending")
+    .is("processed_at", null);
+  if (error) {
+    console.error(
+      `Send budget: failed to point ${ids.length} payout(s) at request ${request.id}`,
+      describeDbError(error),
+    );
+  }
+}
+
+async function stillPending(request: SendBudgetRequest): Promise<boolean> {
   try {
-    chipSendLimitId = (await increaseChipSendLimit(amountCents)).id;
+    const limit = await getChipSendLimit(request.chip_send_limit_id);
+    if (limit.status === "pending") {
+      console.warn(
+        `Send budget: send limit ${limit.id} is still waiting for approval; payouts left pending`,
+      );
+      return true;
+    }
+    console.info(
+      `Send budget: send limit ${limit.id} is ${limit.status}${limit.expiry_reason ? ` (${limit.expiry_reason})` : ""}; requesting a new one`,
+    );
+    await recordOutcome(request, limit.status, limit.expiry_reason);
+    return false;
   } catch (err) {
     console.error(
-      `${context}: could not request send budget`,
+      `Send budget: could not read send limit ${request.chip_send_limit_id}`,
       describeSendError(err),
     );
-    return { state: "unknown" };
+    return true;
+  }
+}
+
+interface TopUpAmount {
+  totalCents: number;
+  balanceCents: number;
+  requestCents: number;
+  capped: boolean;
+}
+
+async function topUpAmount(payouts: ShortPayout[]): Promise<TopUpAmount> {
+  const accounts = await getChipSendAccounts();
+  const account = accounts.results.find((a) => a.currency === "MYR");
+  if (!account) throw new Error("no MYR CHIP Send account");
+
+  const totalCents = payouts.reduce(
+    (sum, p) => sum + p.amount_cents + CHIP_SEND_FEE_CENTS,
+    0,
+  );
+  const balanceCents = Math.round(account.current_balance * 100);
+  const movableCents = Math.round(
+    account.convertible_balance_from_statement * 100,
+  );
+  const shortfallCents = totalCents - balanceCents;
+  const neededCents = shortfallCents > 0 ? shortfallCents : totalCents;
+  const capped = movableCents > 0 && movableCents < neededCents;
+  return {
+    totalCents,
+    balanceCents,
+    requestCents: capped ? movableCents : neededCents,
+    capped,
+  };
+}
+
+export async function topUpSendBudget(
+  payoutIds: string[],
+  { includeParked = false }: { includeParked?: boolean } = {},
+): Promise<TopUpResult> {
+  const none: TopUpResult = {
+    short: 0,
+    outcome: "none",
+    requested_cents: null,
+  };
+  if (payoutIds.length === 0) return none;
+  const payouts = await loadShortPayouts(payoutIds, includeParked);
+  if (payouts.length === 0) return none;
+
+  const result = (
+    outcome: TopUpResult["outcome"],
+    requestedCents: number | null = null,
+  ): TopUpResult => ({
+    short: payouts.length,
+    outcome,
+    requested_cents: requestedCents,
+  });
+
+  const pending = await pendingRequest();
+  if (!pending.ok) return result("unknown");
+  if (pending.request && (await stillPending(pending.request))) {
+    await pointAt(pending.request, payouts);
+    return result("waiting");
+  }
+
+  let amount: TopUpAmount;
+  let chipSendLimitId: number;
+  try {
+    amount = await topUpAmount(payouts);
+    chipSendLimitId = (await increaseChipSendLimit(amount.requestCents)).id;
+  } catch (err) {
+    console.error(
+      `Send budget: could not request a top-up for ${payouts.length} payout(s)`,
+      describeSendError(err),
+    );
+    return result("unknown");
   }
 
   const { data, error } = await supabaseAdmin
     .from("send_budget_requests")
-    .insert({ chip_send_limit_id: chipSendLimitId, amount_cents: amountCents })
+    .insert({
+      chip_send_limit_id: chipSendLimitId,
+      amount_cents: amount.requestCents,
+    })
     .select(OPEN)
     .single();
   if (error) {
     console.error(
-      `${context}: failed to persist send limit ${chipSendLimitId}`,
+      `Send budget: failed to persist send limit ${chipSendLimitId}`,
       describeDbError(error),
     );
     if (error.code === "23505") {
       const raced = await pendingRequest();
       if (raced.ok && raced.request) {
-        return { state: "waiting", request: raced.request };
+        await pointAt(raced.request, payouts);
+        return result("waiting");
       }
     }
-    return { state: "requested", request: null, chipSendLimitId };
+  } else {
+    await pointAt(data, payouts);
   }
-  if (replaced) await moveWaitingPayouts(replaced, data);
-  return { state: "requested", request: data, chipSendLimitId };
-}
 
-async function moveWaitingPayouts(
-  from: SendBudgetRequest,
-  to: SendBudgetRequest,
-): Promise<void> {
-  const { error } = await supabaseAdmin
-    .from("payouts")
-    .update({ send_budget_request_id: to.id })
-    .eq("send_budget_request_id", from.id)
-    .eq("status", "pending")
-    .is("processed_at", null);
-  if (error) {
-    console.error(
-      `Send budget: could not move the payouts waiting on request ${from.id} to ${to.id}`,
-      describeDbError(error),
-    );
-  }
+  console.warn(
+    `Send budget: requested send limit ${chipSendLimitId} for ${amount.requestCents} cents (${payouts.length} payout(s), ${amount.totalCents} cents with fees, balance ${amount.balanceCents} cents${amount.capped ? ", capped at what CHIP can move" : ""})`,
+  );
+  afterResponse(() =>
+    alertBudgetRequested({ payouts: payouts.length, ...amount }),
+  );
+  return result("requested", amount.requestCents);
 }

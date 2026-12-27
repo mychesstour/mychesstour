@@ -44,9 +44,10 @@ const PARTICIPANTS = [
     name: "Ahmad Ali",
     fide_id: 123456,
     rating: 1800,
-    fee_tier: "standard",
+    tier: "standard",
     status: "confirmed",
-    created_at: "2099-08-01T02:00:00Z",
+    charged_back: false,
+    registered_at: "2099-08-01T02:00:00Z",
   },
 ];
 
@@ -90,6 +91,7 @@ describe("TournamentManageClient", () => {
     ).toBe("/admin/dashboard");
     expect(screen.getByText("Organized by KL Chess Club")).toBeTruthy();
     expect(screen.getByText("Ahmad Ali")).toBeTruthy();
+    expect(screen.getByText(/1 Aug 2099/)).toBeTruthy();
     expect(screen.queryByText("Edit Tournament")).toBeNull();
     expect(screen.queryByRole("button")).toBeNull();
   });
@@ -124,8 +126,7 @@ describe("TournamentManageClient", () => {
     expect(screen.queryByRole("link", { name: /export/i })).toBeNull();
   });
 
-  // The edit policy leaves the description editable while a tournament runs.
-  it("offers Edit while a published tournament is under way", () => {
+  it("hides Edit while a published tournament is under way", () => {
     const today = getTodayInTimeZone(TOURNAMENT.timezone);
     renderClient("organizer", {
       ...TOURNAMENT,
@@ -133,7 +134,7 @@ describe("TournamentManageClient", () => {
       start_date: today,
       end_date: today,
     });
-    expect(screen.getByText("Edit Tournament")).toBeTruthy();
+    expect(screen.queryByText("Edit Tournament")).toBeNull();
   });
 
   it("hides Edit once the tournament has ended", () => {
@@ -150,6 +151,39 @@ describe("TournamentManageClient", () => {
     renderClient("organizer", { ...TOURNAMENT, status: "cancelled" });
     expect(screen.queryByText("Edit Tournament")).toBeNull();
   });
+});
+
+describe("TournamentManageClient charged-back players", () => {
+  it.each(["organizer", "admin"] as const)(
+    "marks them as not eligible for the %s",
+    (viewer) => {
+      render(
+        <TournamentManageClient
+          orgId={ORG_ID}
+          tournament={TOURNAMENT}
+          stats={{ total: 2, confirmed: 1, pending: 0 }}
+          participants={[
+            ...PARTICIPANTS,
+            {
+              ...PARTICIPANTS[0],
+              index: 2,
+              id: "reg-2",
+              name: "Siti Aminah",
+              charged_back: true,
+            },
+          ]}
+          cancellationPending={false}
+          viewer={viewer}
+        />,
+      );
+      const siti = screen.getByText("Siti Aminah").closest("tr");
+      const ahmad = screen.getByText("Ahmad Ali").closest("tr");
+      expect(siti?.textContent).toContain("Not eligible");
+      expect(siti?.textContent).not.toContain("Confirmed");
+      expect(ahmad?.textContent).toContain("Confirmed");
+      expect(screen.getByText(/1 player isn't eligible to play/)).toBeTruthy();
+    },
+  );
 });
 
 describe("TournamentManageClient chargebacks", () => {
@@ -249,6 +283,7 @@ describe("TournamentManageClient refunds", () => {
         player_name: "Ahmad Ali",
         amount_cents: 5500,
         state: "refunded",
+        paid_twice: false,
         created_at: "2099-08-10T00:00:00Z",
         processed_at: "2099-08-11T02:00:00Z",
       },
@@ -257,6 +292,7 @@ describe("TournamentManageClient refunds", () => {
         player_name: "Siti Aminah",
         amount_cents: 4000,
         state: "failed",
+        paid_twice: true,
         created_at: "2099-08-10T00:00:00Z",
         processed_at: null,
       },
@@ -264,6 +300,7 @@ describe("TournamentManageClient refunds", () => {
 
     expect(screen.getByText("Refunds (2)")).toBeTruthy();
     expect(screen.getByText("Siti Aminah")).toBeTruthy();
+    expect(screen.getAllByText("Paid twice. The entry stays.")).toHaveLength(1);
     expect(screen.getByText("RM 55.00")).toBeTruthy();
     expect(screen.getByText("Refunded")).toBeTruthy();
     expect(screen.getByText("Failed")).toBeTruthy();

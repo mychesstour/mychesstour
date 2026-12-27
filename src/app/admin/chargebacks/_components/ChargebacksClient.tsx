@@ -168,7 +168,8 @@ export default function ChargebacksClient({
           CHIP took back. An open chargeback on a registration holds the
           tournament&apos;s payouts. Send CHIP your evidence before its
           deadline. If CHIP reverses the chargeback, it closes here on its own;
-          if the dispute is lost, close it as lost.
+          if the dispute is lost, close it as lost, which frees the
+          player&apos;s place in the tournament.
         </p>
       </div>
 

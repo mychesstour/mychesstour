@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import {
   authorizePlatformAdmin,
@@ -45,6 +46,13 @@ async function handlePost(
       "This chargeback has already been resolved.",
       409,
     );
+
+  const { data: chargeback } = await supabaseAdmin
+    .from("chargebacks")
+    .select("tournament_id")
+    .eq("id", chargebackId)
+    .maybeSingle();
+  if (chargeback) await purgeTournamentPages(chargeback.tournament_id);
 
   console.info(
     `Admin chargeback close: admin ${auth.userId} closed chargeback ${id} as lost`,

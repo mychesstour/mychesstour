@@ -2,7 +2,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import type { TranslationValues } from "next-intl";
 import { DEFAULT_LOCALE, type Locale } from "./locales";
 import type messages from "./messages/en.json";
-import { lockReasonKey, type EditStage } from "@/lib/tournaments/edit-policy";
+import {
+  lockReasonKey,
+  refusalKey,
+  type EditableField,
+  type EditStage,
+} from "@/lib/tournaments/edit-policy";
 import { requestLocale } from "./request-locale";
 import { translatorFor } from "./translator";
 
@@ -27,6 +32,14 @@ export function apiLocale(): Locale {
 
 export function errorText(key: ErrorKey, values?: TranslationValues): string {
   return translatorFor(apiLocale())(`Errors.${key}`, values);
+}
+
+export function refusalMessage(
+  stage: EditStage,
+  refused: readonly EditableField[],
+): string {
+  const key = refusalKey(stage, refused);
+  return key ? errorText(key) : "";
 }
 
 export function lockMessage(stage: EditStage): string {

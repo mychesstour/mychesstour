@@ -1,6 +1,10 @@
-import { legacyEntryFees } from "@/lib/tournaments/entry-fees";
+import {
+  ENTRY_FEE_COLUMNS,
+  sortedEntryFees,
+} from "@/lib/tournaments/entry-fees";
 import { sortedPrizeCategories } from "@/lib/tournaments/prizes";
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
 import { NextRequest, NextResponse } from "next/server";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -23,10 +27,10 @@ async function handleGet(
       `id, slug, name, description, venue_name, venue_state, venue_city,
        timezone, start_date, end_date, registration_deadline, registration_closed_at,
        time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated,
-       max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status, published_at, updated_at,
+       max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, status, published_at, updated_at,
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
        schedule:tournament_schedules(title, starts_at, ends_at, sort_order),
-       entry_fees:tournament_entry_fees(*),
+       entry_fees:tournament_entry_fees(${ENTRY_FEE_COLUMNS}),
        prizes:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))`,
     )
     .eq("slug", slug)
@@ -53,11 +57,7 @@ async function handleGet(
 
   const t = row;
 
-  const { count: currentParticipants } = await supabaseAdmin
-    .from("registrations")
-    .select("*", { count: "exact", head: true })
-    .eq("tournament_id", t.id)
-    .eq("status", "confirmed");
+  const { counts: participantCounts } = await loadParticipantCounts([t.id]);
 
   const org = t.organizations;
 
@@ -80,14 +80,15 @@ async function handleGet(
     time_control: timeControlOf(t),
     is_fide_rated: t.is_fide_rated,
     is_national_rated: t.is_national_rated,
-    entry_fees: legacyEntryFees(t.entry_fees),
+    entry_fees: sortedEntryFees(t.entry_fees),
     prizes: sortedPrizeCategories(t.prizes),
     restrictions: restrictionsOf(t),
+    age_cutoff: t.age_cutoff,
     schedule: [...(t.schedule ?? [])]
       .sort((a, b) => a.sort_order - b.sort_order)
       .map(({ title, starts_at, ends_at }) => ({ title, starts_at, ends_at })),
     max_participants: t.max_participants,
-    current_participants: currentParticipants ?? 0,
+    current_participants: participantCounts[t.id] ?? 0,
     status: t.status,
     published_at: t.published_at,
     updated_at: t.updated_at,

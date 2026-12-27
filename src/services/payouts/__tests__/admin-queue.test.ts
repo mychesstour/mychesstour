@@ -69,7 +69,7 @@ describe("loadAdminPayoutQueue", () => {
   it("never lets the full account number out", async () => {
     const { data } = await loadAdminPayoutQueue();
     expect(data?.payouts[0].bank).toEqual({
-      name: "Maybank",
+      bank_name: "Maybank",
       account_last4: "1234",
       status: "verified",
     });
@@ -104,7 +104,7 @@ describe("loadAdminPayoutQueue", () => {
       },
     ];
     const { data } = await loadAdminPayoutQueue();
-    expect(data?.payouts.map((p) => [p.id, p.request_id, p.kind, p.approval, p.payout_id])).toEqual([
+    expect(data?.payouts.map((p) => [p.id, p.request_id, p.kind, p.request_status, p.payout_id])).toEqual([
       ["request-4", 4, "early", "pending", null],
       ["p-1", 3, "early", "approved", "p-1"],
     ]);
@@ -120,6 +120,17 @@ describe("loadAdminPayoutQueue", () => {
     ];
     const { data } = await loadAdminPayoutQueue();
     expect(data?.payouts.map((p) => p.can_retry)).toEqual([true, false, false]);
+  });
+
+  it("offers no retry of a request whose earlier transfer completed after all", async () => {
+    const failed = { ...rawPayout, status: "failed", early_payout_request_id: 3, failure_reason: "superseded_by_late_paid" };
+    result.data = [
+      failed,
+      { ...rawPayout, id: "p-2", early_payout_request_id: 3 },
+      { ...failed, id: "p-3", early_payout_request_id: 4 },
+    ];
+    const { data } = await loadAdminPayoutQueue();
+    expect(data?.payouts.map((p) => p.can_retry)).toEqual([false, false, true]);
   });
 
   it("offers a re-send only on an approved payout not yet out with CHIP", async () => {

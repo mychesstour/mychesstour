@@ -82,7 +82,7 @@ describe("GET /api/v1/organizations/:orgId/invitations", () => {
       id: INV_ID,
       email: "farid@example.com",
       role: "admin",
-      invited_at: "2026-11-17T00:00:00Z",
+      sent_at: "2026-11-17T00:00:00Z",
       expires_at: FUTURE,
       days_left: 10,
       expired: false,

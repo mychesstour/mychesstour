@@ -27,11 +27,11 @@ interface DependentProfile {
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   title: ChessTitle | null;
   national_rating: number | null;
   oku_status: OkuStatus;
-  oku_rejection_reason: string | null;
+  oku_review_note: string | null;
 }
 
 export interface DependentView extends DependentProfile {
@@ -44,7 +44,7 @@ export interface DependentView extends DependentProfile {
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
   authorisation_method: AuthorisationMethod | null;
-  added_at: string;
+  created_at: string;
 }
 
 interface DependentRow {
@@ -56,7 +56,7 @@ interface DependentRow {
   dependent:
     | (Omit<
         DependentProfile,
-        "title" | "national_rating" | "oku_status" | "oku_rejection_reason"
+        "title" | "national_rating" | "oku_status" | "oku_review_note"
       > &
         RatedProfile & {
           oku: OkuVerificationRow | null;
@@ -72,7 +72,7 @@ interface DependentRow {
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   created_at,
   dependent:players!dependent_player_id(id, first_name, last_name, user_id,
-    ...player_details(contact_email, date_of_birth), gender, nationality, fide_id, mcf_id:national_rating_id, oku:oku_verifications(status, review_note),
+    ...player_details(contact_email, date_of_birth), gender, nationality, fide_id, national_rating_id, oku:oku_verifications(status, review_note),
     fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
@@ -89,16 +89,16 @@ function toDependentView(row: DependentRow): DependentView | null {
     relationship: row.relationship,
     basis: row.basis,
     authorisation_method: row.authorisation_method,
-    added_at: row.created_at,
+    created_at: row.created_at,
     date_of_birth: profile.date_of_birth ?? null,
     gender: profile.gender ?? null,
     nationality: profile.nationality ?? null,
     fide_id: profile.fide_id ?? null,
-    mcf_id: profile.mcf_id ?? null,
+    national_rating_id: profile.national_rating_id ?? null,
     title: ratings.title,
     national_rating: ratings.national_rating,
     oku_status: okuStatusOf(profile.oku),
-    oku_rejection_reason: okuReviewNoteOf(profile.oku),
+    oku_review_note: okuReviewNoteOf(profile.oku),
   };
 }
 

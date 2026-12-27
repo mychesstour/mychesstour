@@ -79,7 +79,7 @@ vi.mock("@/services/chip/chip", () => ({
 }));
 
 import { POST } from "../route";
-import { chipReceiptNotes } from "../_lib/purchase";
+import { chipProductName, chipReceiptNotes } from "../_lib/purchase";
 import { lookupAppUserId } from "@/services/supabase/identity";
 import { appIdFor, playerIdFor } from "@/test/identity";
 import { hitWindow } from "@/services/rate-limit/window";
@@ -120,7 +120,7 @@ function makeTournament(overrides: Record<string, unknown> = {}) {
     id: TOURNAMENT_ID,
     name: "Test Open",
     entry_fees: [feeRow(), feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 19 })],
-    age_cutoff_date: "2027-01-01",
+    age_cutoff: "january_1",
     prizes: null,
     max_participants: 100,
     registration_deadline: "2099-12-31T23:59:59Z",
@@ -204,11 +204,15 @@ function rpcDefaults(overrides: Record<string, (args: Record<string, unknown>) =
   });
 }
 
+const SHOWN = 9000;
+
 function request(body: unknown = { entry_fee_id: 1 }, headers: Record<string, string> = {}) {
   return new NextRequest(`http://localhost/api/v1/tournaments/${SLUG}/checkout`, {
     method: "POST",
     headers: { "Content-Type": "application/json", ...headers },
-    body: JSON.stringify(body),
+    body: JSON.stringify(
+      body !== null && typeof body === "object" ? { total_cents: SHOWN, ...body } : body,
+    ),
   });
 }
 
@@ -233,7 +237,7 @@ function liveAttempt({
     id: `reg-${id}`,
     player_id: id,
     status: "pending_payment",
-    fee_tier: "standard",
+    tier: "standard",
     current_payment_id: `live-pay-${id}`,
   }));
   currentPayments = participants.map((id) => ({ id: `live-pay-${id}`, checkout_attempt_id: "live-attempt" }));
@@ -318,6 +322,7 @@ describe("checkout — one player", () => {
         p_payer_user_id: ACCOUNT,
         p_tournament_id: TOURNAMENT_ID,
         p_items: [{ player_id: ME, entry_fee_id: 1 }],
+        p_shown_total_cents: SHOWN,
       },
     ]);
     expect(json.data).toEqual({
@@ -453,6 +458,33 @@ describe("checkout — one player", () => {
     expect(mockNotifyConfirmed).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ["en", "The price is now RM100.00. Confirm again to pay this amount."],
+    ["ms", "Harga kini RM100.00. Sahkan semula untuk membayar jumlah ini."],
+  ])("asks to confirm again, without a payment, when the price went up while the page was open (%s)", async (locale, message) => {
+    rpcDefaults({
+      start_checkout: () => ({
+        data: null,
+        error: {
+          code: "P0001",
+          message: "PRICE_CHANGED: the total is now 10000 sen, the payer was shown 8000",
+          details: "10000",
+        },
+      }),
+    });
+
+    const res = await checkout({ entry_fee_id: 1, total_cents: 8000 }, { cookie: `NEXT_LOCALE=${locale}` });
+
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toEqual({
+      code: "PRICE_CHANGED",
+      message,
+      total_cents: 10000,
+      now: expect.any(String),
+    });
+    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+  });
+
   it("returns 503 when CHIP won't create the purchase", async () => {
     mockCreateChipPurchase.mockRejectedValue(new Error("gateway down"));
 
@@ -487,10 +519,18 @@ describe("checkout — one player", () => {
     });
   });
 
+  it("doesn't tell CHIP that a player pays the OKU fee", () => {
+    const line = { participantName: "Pat Player", feeTier: "oku" };
+    expect(chipProductName("Test Open", line)).toBe("Test Open · Player: Pat Player · Entry");
+  });
+
   it.each([
     [{}, "entry_fee_id is required"],
     [{ entry_fee_id: "1" }, "entry_fee_id is required"],
     [{ entry_fee_id: 1.5 }, "entry_fee_id is required"],
+    [{ entry_fee_id: 1, total_cents: undefined }, "total_cents is required"],
+    [{ entry_fee_id: 1, total_cents: "9000" }, "total_cents is required"],
+    [{ entry_fee_id: 1, total_cents: -1 }, "total_cents is required"],
     [{ entry_fee_id: 1, participant_id: "not-a-uuid" }, "participant_id must be a player id"],
     [{ items: [] }, "items must list at least one player"],
     [{ items: Array.from({ length: 11 }, () => ({ entry_fee_id: 1 })) }, "A checkout can cover at most 10 players"],
@@ -531,7 +571,7 @@ describe("checkout — one player", () => {
 
 describe("checkout — existing registrations", () => {
   it("says you're already registered", async () => {
-    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", fee_tier: "standard", current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "confirmed", tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -543,7 +583,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it("refuses a withdrawn registration", async () => {
-    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", fee_tier: "standard", current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "withdrawn", tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout();
 
@@ -552,7 +592,7 @@ describe("checkout — existing registrations", () => {
   });
 
   it.each(["payment_failed", "payment_expired"])("starts a fresh attempt for a registration cancelled for %s", async (reason) => {
-    existing = [{ id: "reg-1", player_id: ME, status: "cancelled", cancellation_reason: reason, fee_tier: "standard", current_payment_id: "p" }];
+    existing = [{ id: "reg-1", player_id: ME, status: "cancelled", cancellation_reason: reason, tier: "standard", current_payment_id: "p" }];
 
     const res = await checkout({ entry_fee_id: 1 });
 
@@ -706,6 +746,7 @@ describe("checkout — several players at once (#506)", () => {
         { player_id: KAI, entry_fee_id: 2 },
         { player_id: LIA, entry_fee_id: 2 },
       ],
+      p_shown_total_cents: SHOWN,
     });
     expect(json.data.items.map((i: { participant_id: string }) => i.participant_id)).toEqual([ME, KAI, LIA]);
   });
@@ -741,7 +782,7 @@ describe("checkout — several players at once (#506)", () => {
   });
 
   it("names the dependent who is already registered", async () => {
-    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", fee_tier: "age_based", current_payment_id: "p" }];
+    existing = [{ id: "reg-kai", player_id: KAI, status: "confirmed", tier: "age_based", current_payment_id: "p" }];
 
     const res = await checkout(cart);
     const json = await res.json();

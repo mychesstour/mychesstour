@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
 import { fideRatingOf, ratingColumnsOf } from "@/lib/fide/rating";
 import { avatarUrl } from "@/lib/storage/avatar";
+import { hasDeletedAccount } from "@/lib/profile/deleted-account";
 
 // Whole-year age from a YYYY-MM-DD date of birth, or null when absent/invalid.
 // Computed server-side so the raw date_of_birth never leaves this module.
@@ -34,7 +35,7 @@ export async function getPublicProfile(
       supabaseAdmin
         .from("players")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, mcf_id:national_rating_id, ...player_details(date_of_birth), oku_verified, avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, gender, nationality, fide_id, national_rating_id, ...player_details(date_of_birth), oku_verified, avatar_path, account:users!user_id(deleted_at), fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("id", playerId)
         .maybeSingle(),
@@ -44,7 +45,7 @@ export async function getPublicProfile(
         .eq("player_id", playerId),
     ]);
 
-  if (profileError || !profileData) {
+  if (profileError || !profileData || hasDeletedAccount(profileData)) {
     return null;
   }
 
@@ -61,7 +62,7 @@ export async function getPublicProfile(
     fide_id: profileData?.fide_id ?? null,
     fide_rating: fideRatingOf(ratings),
     title: ratings.title,
-    mcf_id: profileData?.mcf_id ?? null,
+    national_rating_id: profileData?.national_rating_id ?? null,
     national_rating: ratings.national_rating,
     tournaments_joined: count ?? 0,
   };

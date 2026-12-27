@@ -24,6 +24,13 @@
 --       (**** and the last four, redacted_at, inactive); one no payout
 --       points at is deleted
 --
+--   PO9 once the tournament has ended: no new early payout, no approval and
+--       no retry of a failed early transfer (tournament_ended);
+--       close_unreviewed_early_payout_requests closes a pending request
+--       once, with no reviewer, and its amount is available again; a
+--       request before the end, an approved one and one on a cancelled
+--       tournament are left alone; no client can call it
+--
 -- organization_documents_due_for_purge is in
 -- organization_document_retention.sql.
 --
@@ -157,8 +164,14 @@ DECLARE
   v_b      uuid := pg_temp.family('po-b@test.local');
   v_t      uuid;
   v_t2     uuid;
+  v_t3     uuid;
+  v_t4     uuid;
   v_r1     integer;
   v_r2     integer;
+  v_r3     integer;
+  v_r4     integer;
+  v_r5     integer;
+  v_closed integer[];
   v_res    jsonb;
   v_pay    uuid;
   v_pay2   uuid;
@@ -315,6 +328,66 @@ BEGIN
     RAISE EXCEPTION 'PO8 FAIL: an account no payout points at should be deleted';
   END IF;
   RAISE NOTICE 'PO8 PASS — a replaced account is masked when a payout points at it, deleted otherwise';
+
+  -- ===== PO9: early payouts end with the tournament =========================
+  UPDATE organization_bank_accounts
+  SET status = 'verified', chip_bank_account_id = 970001, checked_at = now()
+  WHERE organization_id = v_org AND is_active;
+  v_t3 := pg_temp.tournament(v_org, 'PO THIRD', 4000);
+  PERFORM pg_temp.paid(v_a, v_t3, test.player_of(v_a), pg_temp.dependent_of(v_a));
+  v_r3 := request_early_payout(v_t3, v_owner, 1500, 'Deposit');
+  v_res := review_payout_request(v_r3, v_admin, 'approve', NULL);
+  UPDATE payouts SET status = 'failed', failure_reason = 'Bank rejected', processed_at = now()
+  WHERE id = (v_res->>'payout_id')::uuid;
+  v_r4 := request_early_payout(v_t3, v_owner, 1500, 'Venue');
+  IF EXISTS (SELECT 1 FROM close_unreviewed_early_payout_requests() c WHERE c IN (v_r3, v_r4)) THEN
+    RAISE EXCEPTION 'PO9 FAIL: a request was closed before the tournament ended';
+  END IF;
+
+  PERFORM pg_temp.end_tournament(v_t3);
+  v_n := available_payout_cents(v_t3);
+  IF early_payout_problem(v_t3) IS DISTINCT FROM 'tournament_ended' THEN
+    RAISE EXCEPTION 'PO9 FAIL: an ended tournament should block early payouts, got %', early_payout_problem(v_t3);
+  END IF;
+  PERFORM pg_temp.expect_error('PO9 request',
+    pg_temp.error_of(format('SELECT request_early_payout(%L, %L, 1500, ''Late'')', v_t3, v_owner)), 'P0001%EARLY_PAYOUT_NOT_ALLOWED: tournament_ended%');
+  PERFORM pg_temp.expect_error('PO9 approve',
+    pg_temp.error_of(format('SELECT review_payout_request(%s, %L, ''approve'', NULL)', v_r4, v_admin)), 'P0001%EARLY_PAYOUT_NOT_ALLOWED: tournament_ended%');
+  PERFORM pg_temp.expect_error('PO9 retry',
+    pg_temp.error_of(format('SELECT queue_payout(%L, NULL, NULL, %s)', v_t3, v_r3)), 'P0001%EARLY_PAYOUT_NOT_ALLOWED: tournament_ended%');
+
+  v_t4 := pg_temp.tournament(v_org, 'PO FOURTH', 4000);
+  PERFORM pg_temp.paid(v_a, v_t4, test.player_of(v_a), pg_temp.dependent_of(v_a));
+  v_r5 := request_early_payout(v_t4, v_owner, 1500, 'Venue');
+  PERFORM pg_temp.end_tournament(v_t4);
+  UPDATE tournaments SET status = 'cancelled' WHERE id = v_t4;
+
+  SELECT array_agg(c) INTO v_closed FROM close_unreviewed_early_payout_requests() c;
+  IF v_closed IS DISTINCT FROM ARRAY[v_r4]
+     OR (SELECT (status, reviewed_by, review_note) FROM early_payout_requests WHERE id = v_r4)
+        IS DISTINCT FROM ('rejected'::approval_status, NULL::uuid, 'The tournament ended before this request was reviewed.'::text)
+     OR (SELECT reviewed_at FROM early_payout_requests WHERE id = v_r4) IS NULL
+     OR (SELECT status FROM early_payout_requests WHERE id = v_r3) <> 'approved'
+     OR (SELECT status FROM early_payout_requests WHERE id = v_r5) <> 'pending' THEN
+    RAISE EXCEPTION 'PO9 FAIL: only the unreviewed request should be closed, got %', v_closed;
+  END IF;
+  IF available_payout_cents(v_t3) <> v_n + 1500 THEN
+    RAISE EXCEPTION 'PO9 FAIL: the closed request''s amount should be available, got % after %', available_payout_cents(v_t3), v_n;
+  END IF;
+  IF (SELECT available_cents FROM list_payable_tournaments(3, 1000) WHERE tournament_id = v_t3) IS DISTINCT FROM v_n + 1500 THEN
+    RAISE EXCEPTION 'PO9 FAIL: the automatic payout should be for the full amount';
+  END IF;
+  IF EXISTS (SELECT 1 FROM close_unreviewed_early_payout_requests()) THEN
+    RAISE EXCEPTION 'PO9 FAIL: a request was closed twice';
+  END IF;
+  SET LOCAL ROLE authenticated;
+  BEGIN
+    PERFORM close_unreviewed_early_payout_requests();
+    RESET ROLE; RAISE EXCEPTION 'PO9 FAIL: a client closed early payout requests';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  RESET ROLE;
+  RAISE NOTICE 'PO9 PASS — no early payout after the end; an unreviewed request is closed and paid in the automatic payout';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

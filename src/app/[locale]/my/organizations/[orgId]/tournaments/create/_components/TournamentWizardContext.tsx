@@ -26,6 +26,8 @@ import {
   type EditableField,
 } from "@/lib/tournaments/edit-policy";
 import type { CommissionTerms } from "@/lib/commission/terms";
+import { DEFAULT_AGE_CUTOFF } from "@/lib/tournaments/age-cutoff";
+import { NO_FEES } from "./entryFees";
 
 export const WIZARD_STEPS = [
   { id: "basic-info" },
@@ -43,13 +45,6 @@ const initialBasicInfo: BasicInfoData = {
   venueCountry: DEFAULT_COUNTRY_CODE,
   venueState: "",
   venueCity: "",
-};
-
-const initialFeesData: FeesData = {
-  standardFee: "",
-  tiers: [],
-  standardLate: null,
-  preservedFees: [],
 };
 
 const initialPrizesData: PrizesData = {
@@ -78,6 +73,7 @@ const initialFormatData: FormatData = {
   fideRated: false,
   mcfRated: false,
   restrictions: [],
+  ageCutoff: DEFAULT_AGE_CUTOFF,
   schedule: [],
 };
 
@@ -134,6 +130,8 @@ interface TournamentWizardContextType {
   editStage: EditStage;
   /** True when the edit policy has locked `field` at the current stage. */
   isLocked: (field: EditableField) => boolean;
+  deadlineFloor: string | null;
+  savedPrizes: PrizesData | null;
   /**
    * The lowest capacity the organizer may save: the saved capacity once a
    * player has paid (it can only go up from there), else null for no floor
@@ -181,7 +179,7 @@ export function TournamentWizardProvider({
   const [basicInfoData, setBasicInfoData] =
     useState<BasicInfoData>(initialBasicInfo);
   const [formatData, setFormatData] = useState<FormatData>(initialFormatData);
-  const [feesData, setFeesData] = useState<FeesData>(initialFeesData);
+  const [feesData, setFeesData] = useState<FeesData>(NO_FEES);
   const [prizesData, setPrizesData] = useState<PrizesData>(initialPrizesData);
   const [payoutData, setPayoutData] = useState<PayoutData>(initialPayoutData);
   const [tournamentId, setTournamentId] = useState<string | null>(null);
@@ -208,7 +206,7 @@ export function TournamentWizardProvider({
     if (saved) {
       setBasicInfoData(saved.basicInfoData ?? initialBasicInfo);
       setFormatData({ ...initialFormatData, ...saved.formatData });
-      setFeesData(saved.feesData ?? initialFeesData);
+      setFeesData({ ...NO_FEES, ...saved.feesData });
       setPrizesData(saved.prizesData ?? initialPrizesData);
       // Once the nomination is locked, the server's copy wins over a session
       // saved before the lock: the controls are disabled, so an unsaved pick
@@ -313,11 +311,21 @@ export function TournamentWizardProvider({
   // the server on every load, so a session saved before the first payment
   // can't reopen with fields unlocked.
   const isLocked = useCallback(
-    (field: EditableField) => !isFieldEditable(field, editStage),
-    [editStage],
+    (field: EditableField) =>
+      !isFieldEditable(field, editStage) ||
+      (field === "max_participants" &&
+        savedCapacity === null &&
+        isIncreaseOnly(field, editStage)),
+    [editStage, savedCapacity],
   );
   const capacityFloor = isIncreaseOnly("max_participants", editStage)
     ? savedCapacity
+    : null;
+  const deadlineFloor = isIncreaseOnly("registration_deadline", editStage)
+    ? initialData?.formatData?.registrationDeadline || null
+    : null;
+  const savedPrizes = isIncreaseOnly("prizes", editStage)
+    ? (initialData?.prizesData ?? null)
     : null;
 
   return (
@@ -343,6 +351,8 @@ export function TournamentWizardProvider({
         editStage,
         isLocked,
         capacityFloor,
+        deadlineFloor,
+        savedPrizes,
         commission,
         orgId,
         tournamentId,

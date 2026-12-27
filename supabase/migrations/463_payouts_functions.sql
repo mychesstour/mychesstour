@@ -73,7 +73,8 @@ GRANT EXECUTE ON FUNCTION payout_recipient_problem(uuid) TO service_role;
 
 -- Why no money may leave for this tournament right now, or NULL if it may:
 -- cancelled, a cancellation or reschedule under way, a player refund still
--- unsettled, or an open chargeback. Checked when a payout is queued and
+-- unsettled (unless its line was charged back, when it is never sent), or an
+-- open chargeback. Checked when a payout is queued and
 -- again just before it is sent, because a payout can wait days for budget.
 CREATE FUNCTION tournament_payout_block_reason(p_tournament_id uuid)
 RETURNS text
@@ -103,6 +104,7 @@ AS $$
       JOIN registrations r ON r.id = rf.registration_id
       WHERE r.tournament_id = p_tournament_id
         AND rf.processed_at IS NULL
+        AND NOT is_payment_charged_back(rf.payment_id)
     )
       THEN 'refund_pending'
     WHEN EXISTS (
@@ -166,9 +168,10 @@ REVOKE EXECUTE ON FUNCTION available_payout_cents(uuid, uuid, integer) FROM PUBL
 GRANT EXECUTE ON FUNCTION available_payout_cents(uuid, uuid, integer) TO service_role;
 
 -- Business documents past their retention, to delete (cron): every document
--- of an organization soft-deleted at least 1 year ago, or whose latest
--- application was rejected at least 30 days ago, whichever came first, unless
--- a payout to or for it hasn't settled yet. Sending a rejected application
+-- of an organization soft-deleted at least 6 months ago (30 days if it never
+-- published a tournament), or whose latest application was rejected at least
+-- 30 days ago, whichever came first, unless a payout to or for it hasn't
+-- settled yet or one of its tournaments has an open chargeback. Sending a rejected application
 -- again makes the latest one pending, which stops the 30 days. The caller
 -- removes the storage objects, then the rows.
 CREATE FUNCTION organization_documents_due_for_purge(
@@ -198,7 +201,13 @@ AS $$
     -- LEAST ignores NULLs, so an organization with neither date is never due.
     CROSS JOIN LATERAL (
       SELECT LEAST(
-        o.deleted_at + interval '1 year',
+        o.deleted_at + CASE
+          WHEN EXISTS (
+            SELECT 1 FROM tournaments t
+            WHERE t.organization_id = o.id AND t.published_at IS NOT NULL
+          ) THEN interval '6 months'
+          ELSE interval '30 days'
+        END,
         CASE WHEN latest.status = 'rejected' THEN latest.reviewed_at + interval '30 days' END
       ) AS due_at
     ) retention
@@ -210,6 +219,12 @@ AS $$
         JOIN tournaments t ON t.id = p.tournament_id
         WHERE (t.organization_id = o.id OR p.recipient_org_id = o.id)
           AND p.processed_at IS NULL
+      )
+      AND NOT EXISTS (
+        SELECT 1
+        FROM chargebacks cb
+        JOIN tournaments t ON t.id = cb.tournament_id
+        WHERE t.organization_id = o.id AND cb.status = 'open'
       )
     ORDER BY retention.due_at, o.id
     LIMIT GREATEST(p_limit, 0)
@@ -410,6 +425,59 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION review_payout_request(integer, uuid, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION review_payout_request(integer, uuid, text, text) TO service_role;
+
+-- Closes every early payout request still pending once its tournament has
+-- ended: nobody can approve it any more (tournament_ended), and its amount
+-- would stay out of the automatic payout. The daily payout run calls it
+-- before the sweep and emails the organizer. A closed request is a rejected
+-- one with no reviewer and the note below. A cancelled tournament has no
+-- automatic payout, so its requests are left to an admin. Returns the
+-- requests it closed.
+CREATE FUNCTION close_unreviewed_early_payout_requests()
+RETURNS SETOF integer
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+DECLARE
+  -- Mirrors EARLY_PAYOUT_CLOSED_NOTE in src/services/payouts/constants.ts.
+  c_note CONSTANT text := 'The tournament ended before this request was reviewed.';
+  v_due  record;
+BEGIN
+  FOR v_due IN
+    SELECT r.id, r.tournament_id
+    FROM early_payout_requests r
+    JOIN tournaments t ON t.id = r.tournament_id
+    WHERE r.status = 'pending'
+      AND t.status = 'published'
+      AND tournament_end_instant(t.id) <= now()
+    ORDER BY r.id
+  LOOP
+    -- Tournament first, then the request: a review, a cancellation or a
+    -- change of dates may have got there first, so all are checked again
+    -- under the lock.
+    PERFORM 1 FROM tournaments
+    WHERE id = v_due.tournament_id AND status = 'published'
+    FOR UPDATE;
+    CONTINUE WHEN NOT FOUND;
+
+    UPDATE early_payout_requests
+    SET status      = 'rejected',
+        reviewed_at = now(),
+        review_note = c_note
+    WHERE id = v_due.id
+      AND status = 'pending'
+      AND tournament_end_instant(tournament_id) <= now();
+
+    IF FOUND THEN
+      RETURN NEXT v_due.id;
+    END IF;
+  END LOOP;
+END;
+$$;
+
+REVOKE EXECUTE ON FUNCTION close_unreviewed_early_payout_requests() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION close_unreviewed_early_payout_requests() TO service_role;
 
 -- Creates the payout row that reserves the money before it is sent, under
 -- the tournament lock. Returns its id, or NULL when an automatic payout is
@@ -688,13 +756,48 @@ $$;
 REVOKE EXECUTE ON FUNCTION list_admin_payout_candidates() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION list_admin_payout_candidates() TO service_role;
 
+-- How many automatic payouts of a tournament have failed in a row at one bank
+-- account: those sent to it (sent_at; a payout stopped before the send says
+-- nothing about the account) since the last one that was paid into it.
+CREATE FUNCTION payout_failures_in_a_row(
+  p_tournament_id uuid,
+  p_bank_acc_id   uuid
+)
+RETURNS integer
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT count(*)::integer
+  FROM payouts f
+  WHERE f.tournament_id = p_tournament_id
+    AND f.recipient_org_bank_acc_id = p_bank_acc_id
+    AND f.early_payout_request_id IS NULL
+    AND f.status = 'failed'
+    AND f.sent_at IS NOT NULL
+    AND NOT EXISTS (
+      SELECT 1 FROM payouts p
+      WHERE p.tournament_id = f.tournament_id
+        AND p.recipient_org_bank_acc_id = f.recipient_org_bank_acc_id
+        AND p.status = 'paid'
+        AND p.processed_at >= f.processed_at
+    );
+$$;
+
+REVOKE EXECUTE ON FUNCTION payout_failures_in_a_row(uuid, uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION payout_failures_in_a_row(uuid, uuid) TO service_role;
+
 -- Tournaments due their automatic payout (payout cron): ended at least
--- p_hold_days ago, nothing blocking, recipient eligible, no payout live, and
--- at least p_min_cents available.
+-- p_hold_days ago, nothing blocking, recipient eligible, no payout live, at
+-- least p_min_cents available, and fewer than p_max_failures in a row at the
+-- recipient's current bank account. A tournament left out for its failures
+-- comes back with a new account, or once a payout an admin queues is paid.
 CREATE FUNCTION list_payable_tournaments(
-  p_hold_days integer,
-  p_min_cents integer,
-  p_as_of     timestamptz DEFAULT now()
+  p_hold_days    integer,
+  p_min_cents    integer,
+  p_as_of        timestamptz DEFAULT now(),
+  p_max_failures integer DEFAULT 3
 )
 RETURNS TABLE (
   tournament_id             uuid,
@@ -727,6 +830,12 @@ AS $$
         WHERE p.tournament_id = e.id
           AND p.status IN ('pending', 'processing')
       )
+      AND NOT EXISTS (
+        SELECT 1 FROM organization_bank_accounts b
+        WHERE b.organization_id = e.recipient_id
+          AND b.is_active
+          AND payout_failures_in_a_row(e.id, b.id) >= p_max_failures
+      )
   )
   SELECT c.id, c.name, c.recipient_id, c.end_instant, c.available
   FROM candidates c
@@ -734,8 +843,8 @@ AS $$
   ORDER BY c.end_instant, c.id;
 $$;
 
-REVOKE EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz) TO service_role;
+REVOKE EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz, integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION list_payable_tournaments(integer, integer, timestamptz, integer) TO service_role;
 
 -- trg_payouts_early_request: an early payout's request is approved, and the
 -- transfer sends at most the request's amount.

@@ -4,11 +4,12 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   APPLICATIONS_EMBED,
   latestApplication,
 } from "@/services/organizations/application";
+import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import ApplyForm, {
   type AmendApplication,
 } from "@/app/[locale]/organizations/apply/_components/ApplyForm";
@@ -50,7 +51,8 @@ export default async function AmendApplicationPage({
     redirect(await localePath(APPLICATIONS_PATH));
   }
 
-  const { data: org } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org } = await supabase
     .from("organizations")
     .select(`id, name, description, links, email, phone, ${APPLICATIONS_EMBED}`)
     .eq("id", id)
@@ -63,7 +65,7 @@ export default async function AmendApplicationPage({
     redirect(await localePath(APPLICATIONS_PATH));
   }
 
-  const { data: documentRows } = await supabaseAdmin
+  const { data: documentRows } = await supabase
     .from("organization_documents")
     .select("id, original_filename")
     .eq("organization_id", id)
@@ -81,6 +83,9 @@ export default async function AmendApplicationPage({
     entityType: application.entity_type,
     registrationNumber: application.registration_number,
     registeredName: application.registered_name,
+    documentsDeletedAt: application.reviewed_at
+      ? rejectedDocumentsDeletedAt(application.reviewed_at)
+      : null,
     documents: (documentRows ?? []).map((doc) => ({
       id: doc.id as string,
       originalFilename: doc.original_filename as string | null,

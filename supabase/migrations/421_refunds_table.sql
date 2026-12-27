@@ -1,19 +1,20 @@
 -- =============================================================================
 -- refunds (#1114)
--- A refund of a registration (cancellation, reschedule, or done in the CHIP
--- dashboard); state is derived from the timestamps. Nobody requests a
+-- A refund of a registration (cancellation, reschedule, a second payment for
+-- the same entry, or done in the CHIP dashboard); state is derived from the
+-- timestamps. Nobody requests a
 -- refund, an event queues it: who caused it is on its source
 -- (tournament_cancellation_requests.reviewed_by,
 -- tournament_reschedule_responses.responded_by).
 -- A refund is pinned to the line it refunds: payment_id is set when it is
--- queued, to the registration's paid entry-fee line, and the amount is that
--- line's gross_amount_cents (refund_amount_cents is dropped). The organizer
+-- queued, to a paid entry-fee line of the registration (its current one, or
+-- with 'duplicate_payment' the extra one), and the amount is that line's gross_amount_cents (refund_amount_cents is dropped). The organizer
 -- gives back the line's net and the platform its commission.
 -- The commit-time check that processed_at matches a ledger refund entry
 -- (trg_refunds_booked) comes with ledger (#1119).
 -- =============================================================================
 
-CREATE TYPE refund_reason AS ENUM ('tournament_cancelled', 'tournament_rescheduled', 'chip_dashboard');
+CREATE TYPE refund_reason AS ENUM ('tournament_cancelled', 'tournament_rescheduled', 'chip_dashboard', 'duplicate_payment');
 
 CREATE TABLE refunds (
   id              integer GENERATED ALWAYS AS IDENTITY,
@@ -34,4 +35,6 @@ CREATE TABLE refunds (
     REFERENCES payments(id, registration_id) ON DELETE RESTRICT
 );
 
-CREATE UNIQUE INDEX uq_refunds_per_registration ON refunds (registration_id);
+-- A line is refunded once. A registration paid for twice (#1006) can have a
+-- refund of each line.
+CREATE UNIQUE INDEX uq_refunds_per_payment ON refunds (payment_id);

@@ -4,7 +4,9 @@ import React from "react";
 import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { useTournamentWizard } from "../TournamentWizardContext";
-import type { FeeTier } from "../../types";
+import type { FeeTier, PrizeRow } from "../../types";
+import { offsetsOf, toCents } from "../entryFees";
+import { countryName } from "@/lib/reference/countries";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import {
   VENUE_TIME_ZONES,
@@ -40,13 +42,8 @@ function fmtDateTime(local: string, timeZone: string, locale: Locale): string {
 function tierSubLabel(
   tier: FeeTier,
   t: ReturnType<typeof useTranslations<"Wizard.review">>,
-  locale: Locale,
 ): string {
   switch (tier.type) {
-    case "early_bird":
-      return tier.validUntil
-        ? t("until", { date: fmtDate(tier.validUntil, locale) })
-        : "";
     case "titled_players":
       return tier.titles.length > 0 ? tier.titles.join(", ") : "";
     case "rating_based":
@@ -59,6 +56,8 @@ function tierSubLabel(
         return t("ageYears", { from: tier.ageFrom, to: tier.ageTo });
       }
       return "";
+    case "nationality":
+      return tier.nationality ? countryName(tier.nationality) : "";
     case "oku":
       return "";
   }
@@ -212,6 +211,10 @@ export default function ReviewStep() {
           .join(", ")
       : null;
 
+  const hasAgeRule =
+    formatData.restrictions.some((r) => r.kind === "max_age") ||
+    feesData.tiers.some((tier) => tier.type === "age_based");
+
   const formatRows: [string, React.ReactNode][] = [
     [t("rows.format"), formatSummary || "—"],
     [t("rows.timeControl"), timeControl],
@@ -224,7 +227,7 @@ export default function ReviewStep() {
       t("rows.capacity"),
       formatData.maxParticipants
         ? t("players", { count: Number(formatData.maxParticipants) })
-        : "—",
+        : t("noLimit"),
     ],
     [t("rows.rating"), ratingLabels],
     [t("schedule"), t("scheduleItems", { count: formatData.schedule?.length ?? 0 })],
@@ -234,28 +237,62 @@ export default function ReviewStep() {
           React.ReactNode,
         ][])
       : []),
+    ...(hasAgeRule
+      ? ([
+          [
+            t("rows.ageCutoff"),
+            tWizard(`format.ageCutoff.${formatData.ageCutoff}.label`),
+          ],
+        ] as [string, React.ReactNode][])
+      : []),
   ];
 
   // ── Entry Fees ────────────────────────────────────────────
 
   const stdFee = Number(feesData.standardFee) || 0;
+  const periodPrices = (tier: FeeTier | null) => {
+    const normal = toCents(tier ? tier.amount : feesData.standardFee);
+    const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(feesData, tier);
+    return [
+      earlyBirdDiscountCents > 0 &&
+        t("earlyBirdPrice", {
+          amount: fmtRM((normal - earlyBirdDiscountCents) / 100),
+        }),
+      lateFeeCents > 0 &&
+        t("latePrice", { amount: fmtRM((normal + lateFeeCents) / 100) }),
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  };
   const allTiers = [
     {
       id: "standard",
       label: tChess("standardFee"),
       subLabel: "",
+      periods: periodPrices(null),
       organiserFee: stdFee,
     },
     ...feesData.tiers.map((tier) => ({
-      id: tier.type,
+      id: tier.id,
       label: tWizard(`tierTypes.${tier.type}`),
-      subLabel: tierSubLabel(tier, t, locale),
+      subLabel: tierSubLabel(tier, t),
+      periods: periodPrices(tier),
       organiserFee: Number(tier.amount) || 0,
     })),
   ];
 
   // ── Prizes ────────────────────────────────────────────────
 
+  const prizeValue = (row: Pick<PrizeRow, "amount" | "items" | "description">) =>
+    [
+      row.amount !== "" ? fmtRM(Number(row.amount)) : null,
+      ...(row.items ?? [])
+        .filter((item) => item !== "other")
+        .map((item) => tWizard(`prizes.items.${item}`)),
+      row.description,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "—";
   const hasCategories = prizesData.categories.length > 0;
   const hasSpecialPrizes = prizesData.specialPrizes.length > 0;
 
@@ -311,6 +348,11 @@ export default function ReviewStep() {
                       ({tier.subLabel})
                     </span>
                   )}
+                  {tier.periods && (
+                    <span className="text-text-disabled block text-xs">
+                      {tier.periods}
+                    </span>
+                  )}
                 </span>
                 <span className="text-right font-mono tabular-nums">
                   {isFree ? tWizard("fees.free") : fmtRM(tier.organiserFee)}
@@ -364,7 +406,7 @@ export default function ReviewStep() {
                         : placementLabel(row.placement, locale)}
                     </span>
                     <span className="font-mono tabular-nums">
-                      {row.amount !== "" ? fmtRM(Number(row.amount)) : "—"}
+                      {prizeValue(row)}
                     </span>
                   </div>
                 ))}
@@ -380,7 +422,7 @@ export default function ReviewStep() {
                 <div key={sp.id} className="flex justify-between py-0.5">
                   <span>{sp.name}</span>
                   <span className="font-mono tabular-nums">
-                    {sp.amount !== "" ? fmtRM(Number(sp.amount)) : "—"}
+                    {prizeValue(sp)}
                   </span>
                 </div>
               ))}

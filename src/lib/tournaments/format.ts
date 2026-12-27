@@ -10,11 +10,7 @@ const PAIRING_SYSTEM_LABELS: Record<PairingSystem, string> = {
   knockout: "Knockout",
 };
 
-export const FORMAT_COLUMN_KEYS = [
-  "time_control_category",
-  "rounds",
-  "format",
-] as const;
+export const FORMAT_COLUMN_KEYS = ["time_control_category", "format"] as const;
 export const TIME_CONTROL_COLUMN_KEYS = [
   "base_minutes",
   "increment_seconds",
@@ -23,7 +19,6 @@ export const TIME_CONTROL_COLUMN_KEYS = [
 
 export interface FormatColumns {
   time_control_category: TimeControlCategory | null;
-  rounds: number | null;
   format: PairingSystem | null;
 }
 
@@ -95,19 +90,23 @@ function smallint(raw: unknown, min: number): number | null | undefined {
 export function formatColumnsFromInput(input: {
   type?: unknown;
   system?: unknown;
-  rounds?: unknown;
 }): FormatColumns | null {
   const time_control_category = enumValue(TIME_CONTROL_CATEGORIES, input.type);
   const format = enumValue(PAIRING_SYSTEMS, input.system);
-  const rounds = input.rounds === 0 ? null : smallint(input.rounds, 1);
-  if (
-    time_control_category === undefined ||
-    format === undefined ||
-    rounds === undefined
-  ) {
+  if (time_control_category === undefined || format === undefined) {
     return null;
   }
-  return { time_control_category, rounds, format };
+  return { time_control_category, format };
+}
+
+export function roundsFromInput(raw: unknown): number | null | undefined {
+  return raw === 0 ? null : smallint(raw, 1);
+}
+
+export function maxParticipantsFromInput(
+  raw: unknown,
+): number | null | undefined {
+  return smallint(raw, 2);
 }
 
 export function timeControlColumnsFromInput(input: {

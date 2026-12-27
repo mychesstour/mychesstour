@@ -7,7 +7,10 @@ import {
   describeRecipientProblem,
 } from "@/services/payouts/recipient-problem";
 import { formatRinggit, parseSentinel } from "@/services/payouts/format";
-import { MIN_PAYOUT_CENTS } from "@/services/payouts/constants";
+import {
+  EARLY_PAYOUT_CLOSED_NOTE,
+  MIN_PAYOUT_CENTS,
+} from "@/services/payouts/constants";
 import { notifyAdminsOfEarlyRequest } from "@/services/payouts/notify";
 import { validateEarlyPayoutRequest } from "./validators";
 import { NextRequest, NextResponse } from "next/server";
@@ -141,17 +144,19 @@ async function handleGet(
     kind: p.early_payout_request_id === null ? "automatic" : "early",
     amount_cents: settledCents(p),
     status: p.status,
-    approval: "approved",
+    request_status: "approved",
     reason: p.request?.reason ?? null,
-    rejection_reason: null,
+    review_note: null,
     // In words: the stored value can hold CHIP's raw response.
     failure_reason:
       p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
-    receipt_url: p.chip_receipt_url,
+    chip_receipt_url: p.chip_receipt_url,
     created_at: p.created_at,
     processed_at: p.processed_at,
     is_beneficiary: beneficiaryOf.has(p.tournament_id),
   }));
+  const isClosed = (r: { status: string; review_note: string | null }) =>
+    r.status === "rejected" && r.review_note === EARLY_PAYOUT_CLOSED_NOTE;
   const unsent = (requests.data ?? []).map((r) => ({
     id: `request-${r.id}`,
     tournament_id: r.tournament_id,
@@ -159,11 +164,12 @@ async function handleGet(
     kind: "early",
     amount_cents: r.amount_cents,
     status: "pending",
-    approval: r.status,
+    request_status: isClosed(r) ? "closed" : r.status,
     reason: r.reason,
-    rejection_reason: r.status === "rejected" ? r.review_note : null,
+    review_note:
+      r.status === "rejected" && !isClosed(r) ? r.review_note : null,
     failure_reason: null,
-    receipt_url: null,
+    chip_receipt_url: null,
     created_at: r.requested_at,
     processed_at: null,
     is_beneficiary: false,

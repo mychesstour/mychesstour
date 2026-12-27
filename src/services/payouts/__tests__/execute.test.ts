@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { runAfterCallbacks } from "@/test/after";
 
 const {
   mockFrom,
@@ -9,9 +8,8 @@ const {
   isCalls,
   mockAccounts,
   mockCreate,
-  mockRequestBudget,
+  mockTopUp,
   mockSettle,
-  mockNotifyAdmins,
 } = vi.hoisted(() => {
   const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
   const updates: Array<Record<string, unknown>> = [];
@@ -49,9 +47,8 @@ const {
     mockRpc: vi.fn(),
     mockAccounts: vi.fn(),
     mockCreate: vi.fn(),
-    mockRequestBudget: vi.fn(),
+    mockTopUp: vi.fn(),
     mockSettle: vi.fn(),
-    mockNotifyAdmins: vi.fn(),
   };
 });
 
@@ -69,8 +66,7 @@ vi.mock("@/services/chip/send", async (importOriginal) => {
 });
 
 vi.mock("../settle", () => ({ settlePayout: mockSettle }));
-vi.mock("../send-budget", () => ({ requestSendBudget: mockRequestBudget }));
-vi.mock("../notify", () => ({ notifyAdminsOfPayout: mockNotifyAdmins }));
+vi.mock("../send-budget", () => ({ topUpSendBudget: mockTopUp }));
 
 import { ChipSendError } from "@/services/chip/send";
 import { executePayout } from "../execute";
@@ -122,18 +118,6 @@ function givenRpc({
   );
 }
 
-function requested(limitId: number) {
-  return {
-    state: "requested",
-    request: { id: 1, chip_send_limit_id: limitId },
-    chipSendLimitId: limitId,
-  };
-}
-
-function waiting(limitId: number) {
-  return { state: "waiting", request: { id: 1, chip_send_limit_id: limitId } };
-}
-
 const claimCalls = () =>
   mockRpc.mock.calls.filter(([name]) => name === "claim_payout_send");
 const released = () => updates.some((u) => u.status === "pending");
@@ -161,7 +145,7 @@ beforeEach(() => {
   mockAccounts.mockResolvedValue(balance(1000));
   mockCreate.mockResolvedValue(instruction());
   mockSettle.mockResolvedValue({ error: null, settled: true });
-  mockRequestBudget.mockResolvedValue(requested(77));
+  mockTopUp.mockResolvedValue({ short: 1, outcome: "requested", requested_cents: 10100 });
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
@@ -318,30 +302,17 @@ describe("awaiting budget", () => {
     givenPayout();
     mockAccounts.mockResolvedValue(balance(99.99));
     expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(mockRequestBudget).toHaveBeenCalledWith(10100, `Payout ${ID}`);
-    expect(updates).toContainEqual({ send_budget_request_id: 1 });
+    expect(mockTopUp).toHaveBeenCalledWith([ID], { includeParked: true });
+    expect(released()).toBe(false);
     expect(mockCreate).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
-  });
-
-  it("alerts the platform admins once, when the budget is requested", async () => {
-    givenPayout();
-    mockAccounts.mockResolvedValue(balance(1));
-    await executePayout(ID);
-    await runAfterCallbacks();
-    expect(mockNotifyAdmins).toHaveBeenCalledOnce();
-    expect(mockNotifyAdmins).toHaveBeenCalledWith(
-      ID,
-      "awaiting_budget",
-      expect.stringContaining("RM 101.00"),
-    );
   });
 
   it("requests budget when the balance covers the payout but not the fee", async () => {
     givenPayout();
     mockAccounts.mockResolvedValue(balance(100.99));
     expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(mockRequestBudget).toHaveBeenCalledWith(10100, `Payout ${ID}`);
+    expect(mockTopUp).toHaveBeenCalledWith([ID], { includeParked: true });
     expect(mockCreate).not.toHaveBeenCalled();
   });
 
@@ -351,35 +322,21 @@ describe("awaiting budget", () => {
     expect(await executePayout(ID)).toBe("sent");
   });
 
-  it("does not email approvers again while the request it waits on is pending", async () => {
-    givenPayout({ send_budget_request_id: 1 });
-    mockAccounts.mockResolvedValue(balance(1));
-    mockRequestBudget.mockResolvedValue(waiting(77));
-    expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(updates.some((u) => "send_budget_request_id" in u)).toBe(false);
-    await runAfterCallbacks();
-    expect(mockNotifyAdmins).not.toHaveBeenCalled();
-  });
-
-  it("points a payout that comes up short at the request already pending", async () => {
+  it("leaves the top-up to the daily run, which covers every short payout at once", async () => {
     givenPayout();
     mockAccounts.mockResolvedValue(balance(1));
-    mockRequestBudget.mockResolvedValue(waiting(5));
-    expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(updates).toContainEqual({ send_budget_request_id: 1 });
-    await runAfterCallbacks();
-    expect(mockNotifyAdmins).not.toHaveBeenCalled();
+    const short: string[] = ["earlier"];
+    expect(await executePayout(ID, { short })).toBe("awaiting_budget");
+    expect(short).toEqual(["earlier", ID]);
+    expect(mockTopUp).not.toHaveBeenCalled();
   });
 
   it("does not burn the row when the budget can't be requested", async () => {
     givenPayout();
     mockAccounts.mockResolvedValue(balance(1));
-    mockRequestBudget.mockResolvedValue({ state: "unknown" });
+    mockTopUp.mockResolvedValue({ short: 1, outcome: "unknown", requested_cents: null });
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockSettle).not.toHaveBeenCalled();
-    expect(updates.some((u) => "send_budget_request_id" in u)).toBe(false);
-    await runAfterCallbacks();
-    expect(mockNotifyAdmins).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -396,7 +353,7 @@ describe("awaiting budget", () => {
     givenPayout();
     mockCreate.mockRejectedValue(err);
     expect(await executePayout(ID)).toBe("awaiting_budget");
-    expect(mockRequestBudget).toHaveBeenCalledWith(10100, `Payout ${ID}`);
+    expect(mockTopUp).toHaveBeenCalledWith([ID], { includeParked: true });
     expect(mockSettle).not.toHaveBeenCalled();
   });
 });
@@ -667,15 +624,12 @@ describe("logging", () => {
     expect(logged("error")).toContain("500 available");
   });
 
-  it("logs a payout parked on budget, with the balance and the request", async () => {
+  it("logs a payout parked on budget, with the balance", async () => {
     givenPayout();
     mockAccounts.mockResolvedValue(balance(50));
     await executePayout(ID);
     expect(logged("warn")).toContain(
       "balance 5000 cents is below the 10000 cents payout plus 100 cents fee",
-    );
-    expect(logged("warn")).toContain(
-      "requested send limit 77 for 10100 cents (10000 payout + 100 fee)",
     );
   });
 

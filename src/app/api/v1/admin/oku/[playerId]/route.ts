@@ -65,7 +65,7 @@ async function handlePatch(
     );
   }
 
-  let body: { action?: string; rejection_reason?: string };
+  let body: { action?: string; review_note?: string };
   try {
     body = await request.json();
   } catch {
@@ -75,7 +75,7 @@ async function handlePatch(
     );
   }
 
-  const { action, rejection_reason } = body;
+  const { action, review_note } = body;
   if (action !== "approve" && action !== "reject") {
     return NextResponse.json(
       {
@@ -89,13 +89,13 @@ async function handlePatch(
   }
   if (
     action === "reject" &&
-    (typeof rejection_reason !== "string" || !rejection_reason.trim())
+    (typeof review_note !== "string" || !review_note.trim())
   ) {
     return NextResponse.json(
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "rejection_reason must be a non-empty string when rejecting",
+          message: "review_note must be a non-empty string when rejecting",
         },
       },
       { status: 400 },
@@ -109,7 +109,7 @@ async function handlePatch(
       status: action === "approve" ? "approved" : "rejected",
       reviewed_by: user.id,
       reviewed_at: new Date().toISOString(),
-      review_note: action === "reject" ? rejection_reason!.trim() : null,
+      review_note: action === "reject" ? review_note!.trim() : null,
     })
     .eq("player_id", playerId)
     .eq("status", "pending")

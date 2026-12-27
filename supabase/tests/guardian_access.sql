@@ -74,11 +74,13 @@ BEGIN
   -- organization other than the tournament's.
   INSERT INTO user_global_roles (user_id, role_id)
     SELECT v_adult, id FROM roles WHERE name = 'platform_admin';
-  INSERT INTO organizations (name, entity_type) VALUES ('ACCESS ADULT ORG', 'individual') RETURNING id INTO v_adult_org;
+  v_adult_org := test.organization('ACCESS ADULT ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_adult_org, 'standard');
   INSERT INTO organization_staff (organization_id, user_id, role_id)
     SELECT v_adult_org, v_adult, id FROM roles WHERE name = 'owner' AND scope = 'organization';
 
-  INSERT INTO organizations (name, entity_type) VALUES ('ACCESS ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('ACCESS ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   INSERT INTO tournaments (
     organization_id, name, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
@@ -118,7 +120,7 @@ BEGIN
            (v_reg_adult, (SELECT current_payment_id FROM registrations WHERE id = v_reg_adult), 'tournament_cancelled'),
            (v_reg_stranger, (SELECT current_payment_id FROM registrations WHERE id = v_reg_stranger), 'tournament_cancelled');
 
-  IF (SELECT user_id FROM payments WHERE id = v_pay_child) <> v_guardian THEN
+  IF (SELECT user_id FROM test.payment_lines WHERE id = v_pay_child) <> v_guardian THEN
     RAISE EXCEPTION 'SETUP FAIL: the child''s payment is not the guardian''s';
   END IF;
   IF NOT EXISTS (SELECT 1 FROM audit_logs WHERE table_name = 'users' AND record_id = v_adult::text) THEN
@@ -137,12 +139,12 @@ BEGIN
     RAISE EXCEPTION 'A1 FAIL: can_act_for allowed a stranger';
   END IF;
 
-  SELECT count(*) INTO v_count FROM players
-    WHERE id IN (test.pid(v_guardian), v_child, test.pid(v_adult), test.pid(v_helped));
+  SELECT count(*) INTO v_count FROM player_details
+    WHERE player_id IN (test.pid(v_guardian), v_child, test.pid(v_adult), test.pid(v_helped));
   IF v_count <> 4 THEN
     RAISE EXCEPTION 'A1 FAIL: guardian sees % of 4 own and dependent profiles', v_count;
   END IF;
-  IF EXISTS (SELECT 1 FROM players WHERE user_id = v_stranger) THEN
+  IF EXISTS (SELECT 1 FROM player_details WHERE player_id = test.pid(v_stranger)) THEN
     RAISE EXCEPTION 'A1 FAIL: guardian read a stranger''s profile';
   END IF;
 
@@ -207,7 +209,7 @@ BEGIN
   IF can_act_for(test.pid(v_guardian)) OR can_act_for(test.pid(v_child)) THEN
     RAISE EXCEPTION 'A3 FAIL: a dependent can act for their guardian, or another dependent';
   END IF;
-  SELECT count(*) INTO v_count FROM players;
+  SELECT count(*) INTO v_count FROM player_details;
   IF v_count <> 1 THEN
     RAISE EXCEPTION 'A3 FAIL: dependent sees % profiles (expected own only)', v_count;
   END IF;
@@ -228,7 +230,7 @@ BEGIN
   IF can_act_for(test.pid(v_child)) OR can_act_for(test.pid(v_adult)) THEN
     RAISE EXCEPTION 'A4 FAIL: can_act_for still allows a revoked or claimed guardianship';
   END IF;
-  IF EXISTS (SELECT 1 FROM players WHERE id IN (v_child, test.pid(v_adult))) THEN
+  IF EXISTS (SELECT 1 FROM player_details WHERE player_id IN (v_child, test.pid(v_adult))) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian still reads a former dependent''s profile';
   END IF;
   IF EXISTS (SELECT 1 FROM registrations WHERE id IN (v_reg_child, v_reg_adult))
@@ -238,7 +240,7 @@ BEGIN
   END IF;
   IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_guardian)
      OR NOT EXISTS (SELECT 1 FROM payments WHERE id = v_pay_child)
-     OR NOT EXISTS (SELECT 1 FROM players WHERE user_id = v_helped) THEN
+     OR NOT EXISTS (SELECT 1 FROM player_details WHERE player_id = test.pid(v_helped)) THEN
     RAISE EXCEPTION 'A4 FAIL: guardian lost their own rows, or an unrelated active dependent''s';
   END IF;
   RAISE NOTICE 'A4 PASS: revoked and claimed guardianships stop counting at once';

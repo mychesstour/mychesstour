@@ -7,7 +7,14 @@ import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 // Mocks
 // ---------------------------------------------------------------------------
 
-const { mockBuilder, mockFrom, mockGetClaims, mockRpc, mockInfo } = vi.hoisted(
+const {
+  mockBuilder,
+  mockFrom,
+  mockSessionFrom,
+  mockGetClaims,
+  mockRpc,
+  mockInfo,
+} = vi.hoisted(
   () => {
     function makeBuilder(finalResult: { data?: unknown; error?: unknown }) {
       const b: Record<string, unknown> = {};
@@ -34,11 +41,19 @@ const { mockBuilder, mockFrom, mockGetClaims, mockRpc, mockInfo } = vi.hoisted(
     // A single configurable builder used by all queries in a given test
     const mockBuilder = makeBuilder({ data: null, error: null });
     const mockFrom = vi.fn(() => mockBuilder);
+    const mockSessionFrom = vi.fn(() => mockBuilder);
     const mockGetClaims = vi.fn();
     const mockRpc = vi.fn();
     const mockInfo = vi.fn();
 
-    return { mockBuilder, mockFrom, mockGetClaims, mockRpc, mockInfo };
+    return {
+      mockBuilder,
+      mockFrom,
+      mockSessionFrom,
+      mockGetClaims,
+      mockRpc,
+      mockInfo,
+    };
   },
 );
 
@@ -53,6 +68,7 @@ vi.mock("@/services/supabase/admin", () => ({
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
+    from: mockSessionFrom,
   }),
 }));
 
@@ -98,8 +114,8 @@ function makeOrg(overrides: Record<string, unknown> = {}) {
     email: "chess@klca.com",
     phone: null,
     past_tournament_refs: null,
-    approval_status: "pending",
-    rejection_reason: null,
+    status: "pending",
+    review_note: null,
     created_by: USER_ID,
     created_at: "2026-01-01T00:00:00Z",
     updated_at: "2026-01-01T00:00:00Z",
@@ -169,6 +185,12 @@ describe("GET /api/v1/organizations/applications", () => {
       expect(json.error.code).toBe("UNAUTHORIZED");
     });
 
+    it("reads with the caller's own access, not the server key", async () => {
+      await GET(makeGetRequest());
+      expect(mockSessionFrom).toHaveBeenCalledWith("organizations");
+      expect(mockFrom).not.toHaveBeenCalledWith("organizations");
+    });
+
     it("queries only applications belonging to the authenticated user", async () => {
       setQueryResult([]);
       await GET(makeGetRequest());
@@ -197,7 +219,7 @@ describe("GET /api/v1/organizations/applications", () => {
       expect(Array.isArray(json.data)).toBe(true);
       expect(json.data).toHaveLength(1);
       expect(json.data[0].id).toBe(ORG_ID);
-      expect(json.data[0].approval_status).toBe("pending");
+      expect(json.data[0].status).toBe("pending");
     });
 
     it("returns empty array when user has no applications", async () => {
@@ -247,16 +269,16 @@ describe("GET /api/v1/organizations/applications", () => {
         {
           id: "bbbbbbbb-0000-0000-0000-000000000002",
           name: "Penang Chess Club",
-          approval_status: "rejected",
-          rejection_reason: "Insufficient history",
+          status: "rejected",
+          review_note: "Insufficient history",
           created_at: "2026-02-01T00:00:00Z",
           reviewed_at: "2026-02-03T00:00:00Z",
         },
         {
           id: ORG_ID,
           name: "KL Chess Association",
-          approval_status: "pending",
-          rejection_reason: null,
+          status: "pending",
+          review_note: null,
           created_at: "2026-01-01T00:00:00Z",
           reviewed_at: null,
         },
@@ -688,7 +710,7 @@ describe("POST /api/v1/organizations/applications", () => {
       expect(res.status).toBe(201);
       const json = await res.json();
       expect(json.data.id).toBe(ORG_ID);
-      expect(json.data.approval_status).toBe("pending");
+      expect(json.data.status).toBe("pending");
     });
 
     it("returns 201 when optional fields are provided", async () => {

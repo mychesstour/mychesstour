@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import {
   formatRm,
   formatRmExact,
-  toTitleCase,
+  feeTierName,
 } from "@/app/[locale]/tournaments/utils";
 
 export interface InProgressLine {
@@ -50,7 +50,7 @@ export default function PaymentInProgress({
   const money = (cents: number) =>
     cents === 0 ? formatRm(0, locale) : formatRmExact(cents, locale);
   const tier = (feeTier: string) =>
-    feeTier === "standard" ? tChess("standardFee") : toTitleCase(feeTier);
+    feeTier === "standard" ? tChess("standardFee") : feeTierName(feeTier);
   const [left, setLeft] = useState(() => remainingMs(unlockAt));
   const several = lines.length > 1;
 

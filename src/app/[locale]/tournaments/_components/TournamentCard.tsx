@@ -1,14 +1,14 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type { Tournament } from "../types";
-import { formatRm, getStartingFee, listFeeRows } from "../utils";
+import { formatRm, getStartingFee, spotsOf } from "../utils";
 import { formatCalendarDateRange, resolveTimeZone } from "@/lib/tournaments/datetime";
 import { useFormatLabel } from "./useFormatLabel";
 
 interface Props {
   tournament: Tournament;
   dimmed?: boolean;
-  /** ISO instant from the server, for which fee tiers have ended. */
+  /** ISO instant from the server, for what each fee costs now. */
   now: string;
 }
 
@@ -21,28 +21,23 @@ export default function TournamentCard({
   const tChess = useTranslations("Chess");
   const locale = useLocale();
   const formatLabel = useFormatLabel();
-  const spotsLeft = t.max_participants - t.current_participants;
-  const spotsRatio =
-    t.max_participants > 0 ? spotsLeft / t.max_participants : 0;
+  const spots = spotsOf(t);
   // The same price the tournament page leads with: a fee anyone can still
-  // register at, not an ended early bird or an under-12 tier (#258).
+  // register at, not an under-12 fee (#258).
   const nowDate = new Date(now);
   const startingFee = getStartingFee(t.entry_fees, nowDate);
-  const hasMultipleFees =
-    listFeeRows(t.entry_fees, nowDate).filter((row) => !row.expired).length > 1;
+  const hasMultipleFees = t.entry_fees.length > 1;
 
   const formatType = t.format?.type ?? "";
   const rounds = t.format?.rounds;
   const timeBase = t.time_control?.base_minutes;
   const timeInc = t.time_control?.increment_seconds;
 
-  let spotsLabel = tr("spotsLeft", { count: spotsLeft });
   let spotsClass = "spots-available";
 
-  if (spotsLeft === 0) {
-    spotsLabel = tr("full");
+  if (spots?.left === 0) {
     spotsClass = "spots-full";
-  } else if (spotsRatio <= 0.2 || spotsLeft <= 5) {
+  } else if (spots && (spots.ratio <= 0.2 || spots.left <= 5)) {
     spotsClass = "spots-low";
   }
 
@@ -58,7 +53,13 @@ export default function TournamentCard({
           {!t.is_fide_rated && !t.is_national_rated && (
             <span className="badge-unrated">{tChess("unrated")}</span>
           )}
-          <span className={`spots ${spotsClass}`}>{spotsLabel}</span>
+          {spots && (
+            <span className={`spots ${spotsClass}`}>
+              {spots.left === 0
+                ? tr("full")
+                : tr("spotsLeft", { count: spots.left })}
+            </span>
+          )}
         </div>
 
         {/* Title */}

@@ -1,4 +1,9 @@
-import { legacyEntryFees, type EntryFee } from "@/lib/tournaments/entry-fees";
+import type { AgeCutoff } from "@/lib/tournaments/age-cutoff";
+import {
+  ENTRY_FEE_COLUMNS,
+  sortedEntryFees,
+  type EntryFee,
+} from "@/lib/tournaments/entry-fees";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { isArchived, listedEndDateFloor } from "@/lib/tournaments/listing";
@@ -30,10 +35,10 @@ interface TournamentRow {
   max_rating: number | null;
   min_age: number | null;
   max_age: number | null;
-  age_cutoff_date: string | null;
+  age_cutoff: AgeCutoff | null;
   nationality: string | null;
   gender: "male" | "female" | null;
-  max_participants: number;
+  max_participants: number | null;
   status: string;
 }
 
@@ -49,8 +54,8 @@ async function handleGet() {
     .select(
       `id, slug, organization_id, name, venue_name, venue_state, timezone,
       start_date, end_date, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated,
-      max_rating, min_age, max_age, age_cutoff_date, nationality, gender, max_participants, status,
-      entry_fees:tournament_entry_fees(*)`,
+      max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, status,
+      entry_fees:tournament_entry_fees(${ENTRY_FEE_COLUMNS})`,
     )
     .eq("status", "published")
     .gte("end_date", listedEndDateFloor(now))
@@ -97,7 +102,7 @@ async function handleGet() {
       time_control: timeControlOf(t),
       is_fide_rated: t.is_fide_rated,
       is_national_rated: t.is_national_rated,
-      entry_fees: legacyEntryFees(t.entry_fees),
+      entry_fees: sortedEntryFees(t.entry_fees),
       restrictions: restrictionsOf(t),
       max_participants: t.max_participants,
       current_participants: participantCounts[t.id] ?? 0,

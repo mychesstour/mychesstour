@@ -112,8 +112,8 @@ export async function GET(
       data: {
         ...org,
         past_tournament_refs: application?.past_tournament_refs ?? null,
-        approval_status: application?.status ?? "pending",
-        rejection_reason:
+        status: application?.status ?? "pending",
+        review_note:
           application?.status === "rejected" ? application.review_note : null,
         reviewed_at: application?.reviewed_at ?? null,
       },

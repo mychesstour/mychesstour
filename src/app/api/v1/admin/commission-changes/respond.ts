@@ -4,6 +4,8 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { earliestIncreaseDate } from "@/lib/commission/rate";
+import { MIN_PAID_FEE_CENTS } from "@/lib/tournaments/entry-fees";
+import { formatRinggit } from "@/services/payouts/format";
 import type { CommissionChangeError } from "@/services/commission/schedule";
 
 export function fail(
@@ -61,7 +63,7 @@ export function commissionErrorResponse(
       return fail(
         400,
         "VALIDATION_ERROR",
-        "Choose a plan, a rate from 0 to 99.99 with at most 2 decimal places, and a minimum of RM 0 or more.",
+        `Choose a plan, a rate from 0 to 99.99 with at most 2 decimal places, and a minimum from RM 0 to ${formatRinggit(MIN_PAID_FEE_CENTS)}.`,
       );
     case "pending":
       return fail(

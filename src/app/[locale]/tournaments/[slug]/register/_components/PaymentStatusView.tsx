@@ -76,7 +76,7 @@ export default function PaymentStatusView({
       <RegistrationPending
         registrations={withRegistration.map((p) => ({
           id: p.registration!.id,
-          fee_tier: p.registration!.fee_tier,
+          tier: p.registration!.tier,
           name:
             players.length > 1
               ? p.isSelf

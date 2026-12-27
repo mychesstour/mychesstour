@@ -23,13 +23,15 @@ describe("refundState", () => {
 });
 
 describe("registrationRefund", () => {
-  it("returns the registration's refund", () => {
-    const refund = { id: "b" };
-    expect(registrationRefund([refund])).toBe(refund);
+  it("returns the refund of the registration's own payment, not of an extra one", () => {
+    const extra = { payment_id: 1 };
+    const refund = { payment_id: 2 };
+    expect(registrationRefund([extra, refund], 2)).toBe(refund);
+    expect(registrationRefund([extra], 2)).toBeNull();
   });
 
   it("is null when there is none", () => {
-    expect(registrationRefund([])).toBeNull();
-    expect(registrationRefund(null)).toBeNull();
+    expect(registrationRefund([], 2)).toBeNull();
+    expect(registrationRefund(null, 2)).toBeNull();
   });
 });

@@ -9,7 +9,7 @@ import type { AccountClaimState } from "@/services/guardianship/account-claims";
 
 export interface ClaimSummary {
   state: AccountClaimState;
-  email: string;
+  targetEmail: string;
   playerFirstName: string;
   guardianName: string;
 }
@@ -85,7 +85,7 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
       <Card heading={done ? t("readyTitle") : t("alreadyTitle")}>
         <Message>
           {t.rich(done ? "ready" : "already", {
-            email: claim.email,
+            email: claim.targetEmail,
             strong: (chunks) => <strong>{chunks}</strong>,
           })}
         </Message>
@@ -159,7 +159,7 @@ export default function ClaimClient({ token, claim, loadFailed }: Props) {
         {t.rich("intro", {
           player: claim.playerFirstName,
           guardian: claim.guardianName,
-          email: claim.email,
+          email: claim.targetEmail,
           strong: (chunks) => <strong>{chunks}</strong>,
         })}
       </Message>

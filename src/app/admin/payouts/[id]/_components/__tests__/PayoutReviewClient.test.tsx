@@ -21,15 +21,15 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
   return {
     id: ID,
     payout_id: null,
-    approval: "pending",
+    request_status: "pending",
     status: "pending",
     amount_cents: 400000,
     request_seq: 1,
     reason: "Venue deposit",
-    rejection_reason: null,
+    review_note: null,
     failure_reason: null,
     failure_detail: null,
-    created_at: "2026-11-01T02:00:00Z",
+    requested_at: "2026-11-01T02:00:00Z",
     reviewed_at: null,
     requested_by: { name: "Olivia Tan", email: "olivia@club.test" },
     reviewed_by: null,
@@ -44,7 +44,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
     organization: {
       id: "o1",
       name: "Selangor Chess",
-      approval_status: "approved",
+      application_status: "approved",
       entity_type: "society",
       registration_number: "PPM-001",
       agreement_version: "2026-08-02",
@@ -58,7 +58,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
       account_number_last4: "1234",
       status: "verified",
       is_active: true,
-      bank_holder_name: "PERSATUAN CATUR SELANGOR",
+      chip_bank_holder_name: "PERSATUAN CATUR SELANGOR",
       name_check: "match",
     },
     documents: [
@@ -84,7 +84,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
 beforeEach(() => {
   mockFetch.mockResolvedValue({
     ok: true,
-    json: async () => ({ data: { approval: "approved", outcome: "sent" } }),
+    json: async () => ({ data: { request_status: "approved", outcome: "sent" } }),
   });
 });
 
@@ -101,7 +101,7 @@ describe("PayoutReviewClient", () => {
     });
     render(
       <PayoutReviewClient
-        review={makeReview({ approval: "approved", payout_id: PAYOUT, can_resend: true })}
+        review={makeReview({ request_status: "approved", payout_id: PAYOUT, can_resend: true })}
       />,
     );
     fireEvent.click(screen.getByRole("button", { name: "Retry send" }));
@@ -117,7 +117,7 @@ describe("PayoutReviewClient", () => {
     render(
       <PayoutReviewClient
         review={makeReview({
-          approval: "approved",
+          request_status: "approved",
           status: "failed",
           payout_id: PAYOUT,
           can_retry: true,
@@ -198,7 +198,7 @@ describe("PayoutReviewClient", () => {
           bank_account: {
             ...makeReview().bank_account!,
             status: "name_mismatch",
-            bank_holder_name: "SOMEONE ELSE",
+            chip_bank_holder_name: "SOMEONE ELSE",
             name_check: "mismatch",
           },
         })}
@@ -284,8 +284,8 @@ describe("PayoutReviewClient", () => {
     render(
       <PayoutReviewClient
         review={makeReview({
-          approval: "rejected",
-          rejection_reason: "Send the invoice",
+          request_status: "rejected",
+          review_note: "Send the invoice",
           reviewed_at: "2026-11-02T00:00:00Z",
           reviewed_by: { name: "Hafiz" },
         })}
@@ -303,7 +303,7 @@ describe("PayoutReviewClient", () => {
     render(
       <PayoutReviewClient
         review={makeReview({
-          approval: "approved",
+          request_status: "approved",
           status: "failed",
           reviewed_at: "2026-11-02T00:00:00Z",
           failure_reason: "The transfer was rejected during processing.",

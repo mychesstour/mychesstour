@@ -47,16 +47,37 @@ const PRIZES = [
 ];
 
 const PARTICIPANTS = [
-  { player_id: "u1", name: "Aisyah Rahman", status: "confirmed" },
-  { player_id: "u2", name: "Pending Player", status: "pending_payment" },
-  { player_id: "u3", name: "Wei Jie Tan", status: "confirmed" },
+  {
+    player_id: "u1",
+    name: "Aisyah Rahman",
+    status: "confirmed",
+    charged_back: false,
+  },
+  {
+    player_id: "u2",
+    name: "Pending Player",
+    status: "pending_payment",
+    charged_back: false,
+  },
+  {
+    player_id: "u3",
+    name: "Wei Jie Tan",
+    status: "confirmed",
+    charged_back: false,
+  },
+  {
+    player_id: "u4",
+    name: "Charged Back",
+    status: "confirmed",
+    charged_back: true,
+  },
 ];
 
 const winner = (over: Record<string, unknown>) => ({
   prize_id: "open-2",
   player_id: "u1",
   winner_name: "Aisyah Rahman",
-  entered_at: "2026-12-07T00:00:00Z",
+  winner_entered_at: "2026-12-07T00:00:00Z",
   ...over,
 });
 

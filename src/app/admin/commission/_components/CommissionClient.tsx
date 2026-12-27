@@ -12,6 +12,7 @@ import {
   parseRate,
   parseRinggitToCents,
 } from "@/lib/commission/rate";
+import { MIN_PAID_FEE_CENTS } from "@/lib/tournaments/entry-fees";
 import { formatRinggit } from "@/services/payouts/format";
 import {
   PRICING_PLAN_LABELS,
@@ -150,13 +151,15 @@ function ScheduleForm({
       ? "Enter a rate from 0 to 99.99, with at most 2 decimal places."
       : minInput.trim() && minCents === null
         ? "Enter the minimum in RM, with at most 2 decimal places."
-        : rate !== null &&
-            minCents !== null &&
-            current !== null &&
-            rate === current.rate &&
-            minCents === current.min_cents
-          ? `The ${PRICING_PLAN_LABELS[plan]} plan is already ${termsLabel(current)}.`
-          : null;
+        : minCents !== null && minCents > MIN_PAID_FEE_CENTS
+          ? `The minimum can't be more than ${formatRinggit(MIN_PAID_FEE_CENTS)}, the lowest a paid entry can cost.`
+          : rate !== null &&
+              minCents !== null &&
+              current !== null &&
+              rate === current.rate &&
+              minCents === current.min_cents
+            ? `The ${PRICING_PLAN_LABELS[plan]} plan is already ${termsLabel(current)}.`
+            : null;
   const dateProblem =
     rate !== null && date && date < minDate
       ? isIncrease

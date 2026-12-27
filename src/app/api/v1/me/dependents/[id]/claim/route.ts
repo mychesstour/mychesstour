@@ -89,7 +89,7 @@ async function handlePost(
   const limited = await enforceRateLimit("accountClaim", request, guardianId);
   if (limited) return limited;
 
-  let body: { email?: unknown };
+  let body: { target_email?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -99,9 +99,11 @@ async function handlePost(
     );
   }
 
-  const email =
-    typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!validateEmail(email) || email.length > 255) {
+  const targetEmail =
+    typeof body?.target_email === "string"
+      ? body.target_email.trim().toLowerCase()
+      : "";
+  if (!validateEmail(targetEmail) || targetEmail.length > 255) {
     return NextResponse.json(
       {
         error: {
@@ -117,7 +119,7 @@ async function handlePost(
   const { data: claim, error } = await startAccountHandover({
     guardianId,
     dependentId: dependent.id,
-    email,
+    targetEmail,
     tokenHash: hashInvitationToken(token),
   });
   if (error) return accountClaimErrorResponse(error, "starting a handover");
@@ -125,7 +127,7 @@ async function handlePost(
   let emailSent = true;
   try {
     await sendAccountClaimEmail(
-      claim.email,
+      claim.target_email,
       {
         playerName: dependent.first_name,
         guardianName: await guardianName(guardianId),
@@ -141,7 +143,7 @@ async function handlePost(
   return NextResponse.json(
     {
       data: {
-        email: claim.email,
+        target_email: claim.target_email,
         expires_at: claim.expires_at,
         email_sent: emailSent,
       },

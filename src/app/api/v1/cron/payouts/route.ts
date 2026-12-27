@@ -15,6 +15,14 @@ import {
   checkChipSendBalance,
 } from "@/services/payouts/balance";
 import {
+  type TopUpResult,
+  topUpSendBudget,
+} from "@/services/payouts/send-budget";
+import {
+  type UnreviewedRequestStats,
+  closeUnreviewedEarlyRequests,
+} from "@/services/payouts/unreviewed";
+import {
   type BankRegistrationStats,
   registerPendingBankAccounts,
 } from "@/services/payouts/bank-account";
@@ -37,7 +45,9 @@ interface RunStats {
   bankAccounts: BankRegistrationStats | null;
   stuck: PassStats | null;
   retried: PassStats | null;
+  unreviewed: UnreviewedRequestStats | null;
   sweep: SweepStats | null;
+  topUp: TopUpResult | null;
   winnerReminders: WinnerReminderStats | null;
 }
 
@@ -62,8 +72,10 @@ async function runPass<T>(
  * .github/workflows/organizer-payouts.yml) that POSTs here with the shared
  * CRON_SECRET. Re-registers bank accounts still waiting on a CHIP Send verdict
  * (src/services/payouts/bank-account.ts), reconciles stuck payouts, retries
- * pending ones, then pays every tournament whose automatic payout has fallen due
- * (src/services/payouts/sweep.ts).
+ * pending ones, closes early payout requests nobody reviewed before the end
+ * (src/services/payouts/unreviewed.ts), then pays every tournament whose automatic payout has fallen due
+ * (src/services/payouts/sweep.ts), and asks CHIP for one top-up covering every
+ * payout the balance was too low for (src/services/payouts/send-budget.ts).
  *
  * Per-payout failures are counted and skipped, never failing the whole run. A pass
  * that couldn't run at all makes this a 500, so the scheduled job shows as failed,
@@ -93,14 +105,22 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   // In this order: an account CHIP verifies on the spot can be paid by this
   // run's sweep, and a payout the sweep parks on budget shouldn't be retried a
   // moment later by the pending pass.
+  const short: string[] = [];
   const stats: RunStats = {
     balance: await runPass("CHIP Send balance", checkChipSendBalance),
     bankAccounts: await runPass("pending bank account", () =>
       registerPendingBankAccounts(),
     ),
-    stuck: await runPass("stuck payout", () => reconcileStuckPayouts()),
-    retried: await runPass("pending payout", retryPendingPayouts),
-    sweep: await runPass("payable tournament", sweepPayableTournaments),
+    stuck: await runPass("stuck payout", () => reconcileStuckPayouts(short)),
+    retried: await runPass("pending payout", () => retryPendingPayouts(short)),
+    unreviewed: await runPass(
+      "unreviewed early payout request",
+      closeUnreviewedEarlyRequests,
+    ),
+    sweep: await runPass("payable tournament", () =>
+      sweepPayableTournaments(short),
+    ),
+    topUp: await runPass("CHIP Send top-up", () => topUpSendBudget(short)),
     winnerReminders: await runPass("winner reminder", sendWinnerReminders),
   };
 
@@ -111,7 +131,9 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     !stats.bankAccounts ||
     !stats.stuck ||
     !stats.retried ||
+    !stats.unreviewed ||
     !stats.sweep ||
+    !stats.topUp ||
     !stats.winnerReminders
   ) {
     return NextResponse.json(

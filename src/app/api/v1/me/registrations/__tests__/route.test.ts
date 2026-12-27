@@ -78,6 +78,7 @@ function makeRegistration(overrides: Record<string, unknown> = {}) {
     cancellation_reason: null,
     created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
+    current_payment_id: 71,
     tournaments: {
       id: "tournament-1",
       name: "KL Open Rapid 2026",
@@ -288,7 +289,7 @@ describe("GET /api/v1/me/registrations", () => {
       const item = json.data[0];
 
       expect(item.id).toBe("reg-1");
-      expect(item.fee_tier).toBe("standard");
+      expect(item.tier).toBe("standard");
       expect(item.status).toBe("confirmed");
       expect(item.created_at).toBe("2026-02-22T12:00:00Z");
       expect(item.confirmed_at).toBe("2026-02-22T12:01:30Z");
@@ -334,7 +335,7 @@ describe("GET /api/v1/me/registrations", () => {
       const res = await GET(makeRequest());
       const json = await res.json();
 
-      expect(json.data[0].fee_tier).toBe("titled_players");
+      expect(json.data[0].tier).toBe("titled_players");
       expect(json.data[0].entry_fee_cents).toBe(0);
     });
 
@@ -375,6 +376,39 @@ describe("GET /api/v1/me/registrations", () => {
       },
     );
 
+    it("offers a charged-back player no refund", async () => {
+      const reg = makeRegistration({
+        current_payment: { gross_amount_cents: 4000 },
+        refunds: [
+          {
+            created_at: "2026-03-10T00:00:00Z",
+            processed_at: null,
+            failed_at: null,
+            payment_id: 71,
+            payment: { gross_amount_cents: 4000 },
+          },
+        ],
+      });
+      setQueryResult([reg]);
+      mockReschedulesFor.mockResolvedValueOnce(
+        new Map([[reg.id, { open: true, choice: null }]]),
+      );
+      mockRpc.mockImplementation((fn: string) =>
+        Promise.resolve({
+          data:
+            fn === "charged_back_registrations"
+              ? [{ registration_id: reg.id, dispute_lost: false }]
+              : [],
+          error: null,
+        }),
+      );
+
+      const json = await (await GET(makeRequest())).json();
+
+      expect(json.data[0].reschedule.refundable).toBe(false);
+      expect(json.data[0].refund).toBeNull();
+    });
+
     it("passes the cancellation reason through", async () => {
       setQueryResult([
         makeRegistration({
@@ -399,12 +433,33 @@ describe("GET /api/v1/me/registrations", () => {
       expect(json.data[0].refund).toBeNull();
     });
 
+    it("leaves out the refund of an extra payment, which isn't for the entry", async () => {
+      setQueryResult([
+        makeRegistration({
+          refunds: [
+            {
+              payment_id: 70,
+              payment: { gross_amount_cents: 5500 },
+              created_at: "2026-03-10T00:00:00Z",
+              processed_at: null,
+              failed_at: null,
+            },
+          ],
+        }),
+      ]);
+
+      const json = await (await GET(makeRequest())).json();
+
+      expect(json.data[0].refund).toBeNull();
+    });
+
     it("returns the refund's state, amount and dates", async () => {
       setQueryResult([
         makeRegistration({
           tournaments: { ...makeRegistration().tournaments, status: "cancelled" },
           refunds: [
             {
+              payment_id: 71,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
               processed_at: "2026-03-11T00:00:00Z",
@@ -432,6 +487,7 @@ describe("GET /api/v1/me/registrations", () => {
         makeRegistration({
           refunds: [
             {
+              payment_id: 71,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
               processed_at: null,

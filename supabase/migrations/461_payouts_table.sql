@@ -62,10 +62,12 @@ CREATE UNIQUE INDEX uq_payouts_automatic_per_tournament
   ON payouts (tournament_id)
   WHERE (early_payout_request_id IS NULL) AND (status IN ('pending', 'processing'));
 
--- A request is paid by one transfer; only a failed one may be retried.
+-- A request is paid by one transfer; only a failed one may be retried. One
+-- that was retried and then completed after all keeps its superseded_by and
+-- isn't counted: that money left, so settle_payout must be able to book it.
 CREATE UNIQUE INDEX uq_payouts_per_early_request
   ON payouts (early_payout_request_id)
-  WHERE status <> 'failed';
+  WHERE (status <> 'failed') AND (superseded_by IS NULL);
 
 -- One early payout in flight per tournament.
 CREATE UNIQUE INDEX uq_payouts_live_early_per_tournament

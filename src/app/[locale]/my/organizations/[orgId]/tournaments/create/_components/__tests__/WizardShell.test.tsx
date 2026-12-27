@@ -60,12 +60,15 @@ const INITIAL: PersistedState = {
     fideRated: false,
     mcfRated: true,
     restrictions: [],
+    ageCutoff: "january_1",
     schedule: [],
   },
   feesData: {
     standardFee: 50,
     tiers: [],
-    standardLate: null,
+    earlyBird: null,
+    late: null,
+    sameOffsets: true,
     preservedFees: [],
   },
   prizesData: { categories: [], specialPrizes: [] },
@@ -512,6 +515,21 @@ describe("WizardShell — edit policy", () => {
     );
   });
 
+  it("clears the limit when the maximum is emptied", async () => {
+    await saveAt("published", {
+      ...INITIAL,
+      formatData: { ...INITIAL.formatData, maxParticipants: "" },
+    });
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(patchBody()).toHaveProperty("max_participants", null);
+  });
+
+  it("clears the restrictions once the last one is removed", async () => {
+    await saveAt("published");
+    await waitFor(() => expect(mockPush).toHaveBeenCalled());
+    expect(patchBody()).toHaveProperty("restrictions", []);
+  });
+
   // Not resent at their current value: leaving them out can't trip the freeze.
   it("leaves out what a payment locked", async () => {
     await saveAt("paid", {
@@ -542,22 +560,31 @@ describe("WizardShell — edit policy", () => {
       venue_name: INITIAL.basicInfoData.venueName,
       venue_city: INITIAL.basicInfoData.venueCity,
     });
-    expect(body).toHaveProperty("registration_deadline");
+    expect(body).not.toHaveProperty("registration_deadline");
+    expect(body).toHaveProperty("prizes");
+    expect(body).toHaveProperty("rounds", INITIAL.formatData.rounds);
     // Increase-only, not locked: the API refuses a decrease.
     expect(body).toHaveProperty("max_participants");
   });
 
-  it("sends only the description once the tournament has started", async () => {
-    await saveAt("ongoing", {
-      ...INITIAL,
-      basicInfoData: {
-        ...INITIAL.basicInfoData,
-        description: "Round 3 pairings are up.",
-      },
-    });
-    await waitFor(() => expect(mockPush).toHaveBeenCalled());
-    expect(patchBody()).toEqual({ description: "Round 3 pairings are up." });
-  });
+  it.each(["published", "paid"] as const)(
+    "sends the deadline of a %s tournament only when it moved",
+    async (editStage) => {
+      sessionStorage.setItem(
+        `tournament-wizard-${ORG_ID}-edit-${TOUR_ID}`,
+        JSON.stringify({
+          ...INITIAL,
+          formatData: {
+            ...INITIAL.formatData,
+            registrationDeadline: "2099-08-26T10:00",
+          },
+        }),
+      );
+      await saveAt(editStage);
+      await waitFor(() => expect(mockPush).toHaveBeenCalled());
+      expect(patchBody()).toHaveProperty("registration_deadline");
+    },
+  );
 
   // An empty patch is a 400 from the route; there's simply nothing to save.
   it("skips the request when nothing editable is left to send", async () => {

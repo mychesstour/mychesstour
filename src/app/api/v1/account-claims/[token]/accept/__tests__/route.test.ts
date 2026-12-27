@@ -31,7 +31,7 @@ function claim(overrides: Partial<AccountClaimView> = {}): AccountClaimView {
     dependentPlayerId: "d-1",
     tokenHash: "h".repeat(64),
     state: "pending",
-    email: "ada@example.com",
+    targetEmail: "ada@example.com",
     expiresAt: "2026-11-27T12:00:00Z",
     playerFirstName: "Ada",
     playerLastName: "Adult",
@@ -81,7 +81,9 @@ describe("POST /api/v1/account-claims/[token]/accept", () => {
       accept_terms: true,
       email: "attacker@example.com",
     });
-    expect(mockComplete.mock.calls[0][0].claim.email).toBe("ada@example.com");
+    expect(mockComplete.mock.calls[0][0].claim.targetEmail).toBe(
+      "ada@example.com",
+    );
   });
 
   it.each([

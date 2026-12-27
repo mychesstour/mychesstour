@@ -34,7 +34,7 @@ describe("AccountClaimPage", () => {
     mockGetClaim.mockResolvedValue({
       tokenHash: "h".repeat(64),
       state: "pending",
-      email: "ada@example.com",
+      targetEmail: "ada@example.com",
       expiresAt: "2026-11-27T12:00:00Z",
       playerFirstName: "Ada",
       playerLastName: "Adult",
@@ -50,7 +50,7 @@ describe("AccountClaimPage", () => {
       loadFailed: false,
       claim: {
         state: "pending",
-        email: "ada@example.com",
+        targetEmail: "ada@example.com",
         playerFirstName: "Ada",
         guardianName: "Gwen Guardian",
       },

@@ -276,8 +276,8 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
 
     const json = await res.json();
     expect(json.data).toEqual({
-      agreement_version: ORGANIZER_AGREEMENT_VERSION,
-      agreement_accepted_at: "2026-08-02T00:00:00Z",
+      version: ORGANIZER_AGREEMENT_VERSION,
+      accepted_at: "2026-08-02T00:00:00Z",
     });
   });
 
@@ -316,7 +316,7 @@ describe("POST /api/v1/organizations/[orgId]/agreement", () => {
     const json = await res.json();
 
     expect(res.status).toBe(200);
-    expect(json.data.agreement_accepted_at).toBe("2026-08-02T09:00:00Z");
+    expect(json.data.accepted_at).toBe("2026-08-02T09:00:00Z");
     expect(mockUpdateBuilder.insert).not.toHaveBeenCalled();
   });
 

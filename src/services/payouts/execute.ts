@@ -15,11 +15,8 @@ import {
   isRetryableStatus,
   redactDigits,
 } from "./send-errors";
-import { formatRinggit } from "./format";
-import { notifyAdminsOfPayout } from "./notify";
 import { settlePayout } from "./settle";
-import { requestSendBudget } from "./send-budget";
-import { afterResponse } from "@/lib/http/after-response";
+import { topUpSendBudget } from "./send-budget";
 
 export type ExecutePayoutResult =
   | "sent"
@@ -38,7 +35,6 @@ interface PayoutRow {
   status: string;
   processed_at: string | null;
   chip_send_instruction_id: number | null;
-  send_budget_request_id: number | null;
   tournament: { name: string | null } | null;
   recipient: { email: string | null } | null;
   bank: {
@@ -96,53 +92,20 @@ async function failPayout(
 }
 
 async function awaitBudget(
-  payout: PayoutRow,
-  amountCents: number,
+  payoutId: string,
+  short: string[] | undefined,
 ): Promise<ExecutePayoutResult> {
-  const requestCents = amountCents + CHIP_SEND_FEE_CENTS;
-  const budget = await requestSendBudget(requestCents, `Payout ${payout.id}`);
-  if (budget.state === "unknown") return "awaiting_budget";
-
-  const limitId =
-    budget.state === "waiting"
-      ? budget.request.chip_send_limit_id
-      : budget.chipSendLimitId;
-  const requestId = budget.request?.id ?? null;
-  if (requestId !== null && payout.send_budget_request_id !== requestId) {
-    const { error } = await supabaseAdmin
-      .from("payouts")
-      .update({ send_budget_request_id: requestId })
-      .eq("id", payout.id)
-      .is("processed_at", null);
-    if (error) {
-      console.error(
-        `Payout ${payout.id}: failed to point at send budget request ${requestId}`,
-        describeDbError(error),
-      );
-    }
-  }
-
-  if (budget.state === "requested") {
-    console.warn(
-      `Payout ${payout.id}: requested send limit ${limitId} for ${requestCents} cents (${amountCents} payout + ${CHIP_SEND_FEE_CENTS} fee); left pending until it is approved`,
-    );
-    afterResponse(() =>
-      notifyAdminsOfPayout(
-        payout.id,
-        "awaiting_budget",
-        `A CHIP Send budget increase of ${formatRinggit(requestCents)} (payout plus the ${formatRinggit(CHIP_SEND_FEE_CENTS)} transfer fee) is waiting for an approver.`,
-      ),
-    );
-  }
-
+  if (short) short.push(payoutId);
+  else await topUpSendBudget([payoutId], { includeParked: true });
   return "awaiting_budget";
 }
 
 export async function executePayout(
   payoutId: string,
+  { short }: { short?: string[] } = {},
 ): Promise<ExecutePayoutResult> {
   try {
-    return await execute(payoutId);
+    return await execute(payoutId, short);
   } catch (err) {
     console.error(
       `Payout ${payoutId}: unexpected error during execution`,
@@ -152,11 +115,14 @@ export async function executePayout(
   }
 }
 
-async function execute(payoutId: string): Promise<ExecutePayoutResult> {
+async function execute(
+  payoutId: string,
+  short: string[] | undefined,
+): Promise<ExecutePayoutResult> {
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select(
-      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, chip_send_instruction_id, send_budget_request_id,
+      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, chip_send_instruction_id,
        tournament:tournaments(name),
        recipient:organizations!payouts_recipient_org_id_fkey(email),
        bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(is_active, status, chip_bank_account_id)`,
@@ -197,7 +163,13 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
       return "error";
     }
     console.info(`Payout ${payoutId}: resuming an earlier send`);
-    return send(payout, chipBankAccountId, recipientEmail, payout.amount_cents);
+    return send(
+      payout,
+      chipBankAccountId,
+      recipientEmail,
+      payout.amount_cents,
+      short,
+    );
   }
 
   const { data: blocked, error: blockError } = await supabaseAdmin.rpc(
@@ -309,7 +281,7 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
     console.warn(
       `Payout ${payoutId}: CHIP Send balance ${balanceCents} cents is below the ${amountCents} cents payout plus ${CHIP_SEND_FEE_CENTS} cents fee`,
     );
-    return awaitBudget(payout, amountCents);
+    return awaitBudget(payoutId, short);
   }
 
   const { data: claimRefusal, error: claimError } = await supabaseAdmin.rpc(
@@ -332,7 +304,13 @@ async function execute(payoutId: string): Promise<ExecutePayoutResult> {
     return "blocked";
   }
 
-  return send(payout, bank.chip_bank_account_id, recipientEmail, amountCents);
+  return send(
+    payout,
+    bank.chip_bank_account_id,
+    recipientEmail,
+    amountCents,
+    short,
+  );
 }
 
 async function send(
@@ -340,6 +318,7 @@ async function send(
   chipBankAccountId: number,
   recipientEmail: string,
   amountCents: number,
+  short: string[] | undefined,
 ): Promise<ExecutePayoutResult> {
   const payoutId = payout.id;
   let instruction;
@@ -362,7 +341,7 @@ async function send(
           describeError(err),
         );
         await releaseClaim(payoutId);
-        return awaitBudget(payout, amountCents);
+        return awaitBudget(payoutId, short);
       }
       if (!isRetryableStatus(err.status)) {
         return failPayout(

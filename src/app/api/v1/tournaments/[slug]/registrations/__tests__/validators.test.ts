@@ -1,3 +1,4 @@
+import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
 import { describe, expect, it } from "vitest";
 import {
   checkParticipantAge,
@@ -6,14 +7,18 @@ import {
   checkRatedRequirements,
   normalizeRestrictions,
 } from "../validators";
-import type { EligibilityProfile, FeeTier } from "../validators";
+import type { EligibilityProfile } from "../validators";
+import { feeRow } from "@/test/entry-fees";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 
 // ---------------------------------------------------------------------------
 // Fixtures
 // ---------------------------------------------------------------------------
 
-const NOW = new Date("2026-05-12T00:00:00Z");
+const CUTOFF = ageCountingOf({
+  age_cutoff: "birthday",
+  start_date: "2026-05-12",
+});
 
 // Which rating list a check reads. A FIDE-rated event is judged on the FIDE
 // list for its format and an MCF-rated one on the national rating, with no
@@ -35,7 +40,7 @@ const UNRATED_EVENT = (formatType: string): RatingContext => ({
   isMcfRated: false,
 });
 
-// At NOW, DOB_18 yields age 18, DOB_17 yields age 17
+// On CUTOFF, DOB_18 yields age 18, DOB_17 yields age 17
 const DOB_18 = "2008-05-12";
 const DOB_17 = "2008-05-13";
 
@@ -52,7 +57,7 @@ function makeProfile(
     fide_blitz_rating: null,
     national_rating: null,
     fide_id: null,
-    mcf_id: null,
+    national_rating_id: null,
     nationality: null,
     ...overrides,
   };
@@ -168,7 +173,7 @@ describe("checkRestrictions", () => {
           { nationality: "MY" },
           makeProfile({ nationality: "MY" }),
           FIDE("rapid"),
-          NOW,
+          CUTOFF,
         ),
       ).toBeNull();
     });
@@ -178,7 +183,7 @@ describe("checkRestrictions", () => {
         { nationality: "MY" },
         makeProfile({ nationality: "SG" }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result?.status).toBe(422);
       const json = await result!.json();
@@ -191,7 +196,7 @@ describe("checkRestrictions", () => {
         { nationality: "MY" },
         makeProfile({ nationality: null }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result?.status).toBe(422);
       const json = await result!.json();
@@ -205,7 +210,7 @@ describe("checkRestrictions", () => {
         { gender: "female" },
         makeProfile({ gender: "male" }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
       const json = await result!.json();
@@ -218,7 +223,7 @@ describe("checkRestrictions", () => {
         { gender: "female" },
         makeProfile({ gender: "female" }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -228,7 +233,7 @@ describe("checkRestrictions", () => {
         { gender: "female" },
         null,
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
     });
@@ -240,14 +245,14 @@ describe("checkRestrictions", () => {
         { max_rating: null, min_age: null, max_age: null },
         makeProfile(),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
 
     it("returns null for empty restrictions object", () => {
       expect(
-        checkRestrictions({}, makeProfile(), FIDE("rapid"), NOW),
+        checkRestrictions({}, makeProfile(), FIDE("rapid"), CUTOFF),
       ).toBeNull();
     });
   });
@@ -262,7 +267,7 @@ describe("checkRestrictions", () => {
         { titles: ["GM", "IM"] },
         makeProfile({ title: "GM" }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -272,7 +277,7 @@ describe("checkRestrictions", () => {
         { titles: ["GM", "IM"] },
         makeProfile({ title: null }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).not.toBeNull();
       expect(result!.status).toBe(422);
@@ -285,7 +290,7 @@ describe("checkRestrictions", () => {
         { titles: ["GM", "IM"] },
         makeProfile({ title: "FM" }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
       const json = await result!.json();
@@ -307,7 +312,7 @@ describe("checkRestrictions", () => {
           fide_blitz_rating: null,
         }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -321,7 +326,7 @@ describe("checkRestrictions", () => {
           fide_blitz_rating: null,
         }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
       const json = await result!.json();
@@ -339,7 +344,7 @@ describe("checkRestrictions", () => {
           national_rating: null,
         }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -354,7 +359,7 @@ describe("checkRestrictions", () => {
           national_rating: 1900,
         }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -368,7 +373,7 @@ describe("checkRestrictions", () => {
           fide_blitz_rating: null,
         }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -383,7 +388,7 @@ describe("checkRestrictions", () => {
           national_rating: 1900,
         }),
         MCF("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
     });
@@ -399,7 +404,7 @@ describe("checkRestrictions", () => {
             national_rating: 1900,
           }),
           UNRATED_EVENT("rapid"),
-          NOW,
+          CUTOFF,
         )!.status,
       ).toBe(422);
 
@@ -413,7 +418,7 @@ describe("checkRestrictions", () => {
             national_rating: null,
           }),
           UNRATED_EVENT("rapid"),
-          NOW,
+          CUTOFF,
         )!.status,
       ).toBe(422);
     });
@@ -427,7 +432,7 @@ describe("checkRestrictions", () => {
           fide_blitz_rating: 1600,
         }),
         FIDE("blitz"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -441,7 +446,7 @@ describe("checkRestrictions", () => {
           fide_blitz_rating: null,
         }),
         FIDE("classical"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
     });
@@ -457,7 +462,7 @@ describe("checkRestrictions", () => {
         { min_age: 16, max_age: 20 },
         makeProfile({ date_of_birth: DOB_18 }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result).toBeNull();
     });
@@ -467,7 +472,7 @@ describe("checkRestrictions", () => {
         { min_age: 18 },
         makeProfile({ date_of_birth: null }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
       const json = await result!.json();
@@ -479,7 +484,7 @@ describe("checkRestrictions", () => {
         { min_age: 18 },
         makeProfile({ date_of_birth: DOB_17 }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
       const json = await result!.json();
@@ -492,7 +497,7 @@ describe("checkRestrictions", () => {
         { max_age: 17 },
         makeProfile({ date_of_birth: DOB_18 }),
         FIDE("rapid"),
-        NOW,
+        CUTOFF,
       );
       expect(result!.status).toBe(422);
       const json = await result!.json();
@@ -500,24 +505,20 @@ describe("checkRestrictions", () => {
       expect(json.error.message).toContain("17");
     });
 
-    it("returns null when player is exactly at the age boundary", () => {
-      expect(
+    it("counts min_age as inclusive and max_age as exclusive", () => {
+      const check = (
+        restrictions: { min_age?: number; max_age?: number },
+        date_of_birth: string,
+      ) =>
         checkRestrictions(
-          { min_age: 18 },
-          makeProfile({ date_of_birth: DOB_18 }),
+          restrictions,
+          makeProfile({ date_of_birth }),
           FIDE("rapid"),
-          NOW,
-        ),
-      ).toBeNull();
-
-      expect(
-        checkRestrictions(
-          { max_age: 18 },
-          makeProfile({ date_of_birth: DOB_18 }),
-          FIDE("rapid"),
-          NOW,
-        ),
-      ).toBeNull();
+          CUTOFF,
+        );
+      expect(check({ min_age: 18 }, DOB_18)).toBeNull();
+      expect(check({ max_age: 18 }, DOB_18)?.status).toBe(422);
+      expect(check({ max_age: 18 }, DOB_17)).toBeNull();
     });
   });
 });
@@ -529,82 +530,10 @@ describe("checkRestrictions", () => {
 describe("checkFeeTierEligibility", () => {
   describe("no tier restrictions", () => {
     it("returns null for a standard tier with no restrictions", () => {
-      const tier: FeeTier = {};
+      const tier = feeRow();
       expect(
-        checkFeeTierEligibility(tier, makeProfile(), NOW, FIDE("classical")),
+        checkFeeTierEligibility(tier, makeProfile(), CUTOFF, FIDE("classical")),
       ).toBeNull();
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // Gender
-  // -------------------------------------------------------------------------
-
-  describe("gender restriction", () => {
-    it("returns 400 when tier is female-only and player is male", async () => {
-      const tier: FeeTier = { gender: "female" };
-      const result = checkFeeTierEligibility(
-        tier,
-        makeProfile({ gender: "male" }),
-        NOW,
-        FIDE("classical"),
-      );
-      expect(result!.status).toBe(400);
-      const json = await result!.json();
-      expect(json.error.code).toBe("INVALID_FEE_TIER");
-      expect(json.error.message).toContain("female");
-    });
-
-    it("returns null when tier is female-only and player is female", () => {
-      const tier: FeeTier = { gender: "female" };
-      const result = checkFeeTierEligibility(
-        tier,
-        makeProfile({ gender: "female" }),
-        NOW,
-        FIDE("classical"),
-      );
-      expect(result).toBeNull();
-    });
-  });
-
-  // -------------------------------------------------------------------------
-  // OKU
-  // -------------------------------------------------------------------------
-
-  describe("OKU restriction", () => {
-    it("returns 400 when tier is OKU-only and player is not verified", async () => {
-      const tier: FeeTier = { oku: true };
-      const result = checkFeeTierEligibility(
-        tier,
-        makeProfile({ oku_verified: null }),
-        NOW,
-        FIDE("classical"),
-      );
-      expect(result!.status).toBe(400);
-      const json = await result!.json();
-      expect(json.error.code).toBe("INVALID_FEE_TIER");
-    });
-
-    it("returns 400 when the player's OKU is only pending (not yet verified)", async () => {
-      const tier: FeeTier = { oku: true };
-      const result = checkFeeTierEligibility(
-        tier,
-        makeProfile({ oku_verified: false }),
-        NOW,
-        FIDE("classical"),
-      );
-      expect(result!.status).toBe(400);
-    });
-
-    it("returns null when tier is OKU-only and player is verified OKU", () => {
-      const tier: FeeTier = { oku: true };
-      const result = checkFeeTierEligibility(
-        tier,
-        makeProfile({ oku_verified: true }),
-        NOW,
-        FIDE("classical"),
-      );
-      expect(result).toBeNull();
     });
   });
 
@@ -614,11 +543,11 @@ describe("checkFeeTierEligibility", () => {
 
   describe("title restriction", () => {
     it("returns 400 when tier requires titles and player has no title", async () => {
-      const tier: FeeTier = { titles: ["GM", "IM"] };
+      const tier = feeRow({ titles: ["GM", "IM"] });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ title: null }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -627,22 +556,22 @@ describe("checkFeeTierEligibility", () => {
     });
 
     it("returns 400 when tier requires titles and player has wrong title", async () => {
-      const tier: FeeTier = { titles: ["GM", "IM"] };
+      const tier = feeRow({ titles: ["GM", "IM"] });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ title: "FM" }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
     });
 
     it("returns null when player has a title matching the tier", () => {
-      const tier: FeeTier = { titles: ["GM", "IM", "FM"] };
+      const tier = feeRow({ titles: ["GM", "IM", "FM"] });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ title: "FM" }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result).toBeNull();
@@ -655,7 +584,7 @@ describe("checkFeeTierEligibility", () => {
 
   describe("rating restriction", () => {
     it("returns null when the player's rating is inside the tier range", () => {
-      const tier: FeeTier = { rating_min: 1500, rating_max: 1800 };
+      const tier = feeRow({ min_rating: 1500, max_rating: 1800 });
       expect(
         checkFeeTierEligibility(
           tier,
@@ -664,14 +593,14 @@ describe("checkFeeTierEligibility", () => {
             fide_rapid_rating: null,
             fide_blitz_rating: null,
           }),
-          NOW,
+          CUTOFF,
           FIDE("classical"),
         ),
       ).toBeNull();
     });
 
-    it("returns 400 when the player's rating is below the tier's rating_min", async () => {
-      const tier: FeeTier = { rating_min: 1800 };
+    it("returns 400 when the player's rating is below the tier's min_rating", async () => {
+      const tier = feeRow({ min_rating: 1800 });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({
@@ -679,7 +608,7 @@ describe("checkFeeTierEligibility", () => {
           fide_rapid_rating: null,
           fide_blitz_rating: null,
         }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -688,8 +617,8 @@ describe("checkFeeTierEligibility", () => {
       expect(json.error.message).toContain("1800");
     });
 
-    it("returns 400 when the player's rating exceeds the tier's rating_max", async () => {
-      const tier: FeeTier = { rating_max: 1799 };
+    it("returns 400 when the player's rating exceeds the tier's max_rating", async () => {
+      const tier = feeRow({ max_rating: 1799 });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({
@@ -697,7 +626,7 @@ describe("checkFeeTierEligibility", () => {
           fide_rapid_rating: null,
           fide_blitz_rating: null,
         }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -709,26 +638,26 @@ describe("checkFeeTierEligibility", () => {
     it("treats the tier bounds as inclusive", () => {
       expect(
         checkFeeTierEligibility(
-          { rating_min: 1500, rating_max: 1800 },
+          feeRow({ min_rating: 1500, max_rating: 1800 }),
           makeProfile({
             fide_standard_rating: 1500,
             fide_rapid_rating: null,
             fide_blitz_rating: null,
           }),
-          NOW,
+          CUTOFF,
           FIDE("classical"),
         ),
       ).toBeNull();
 
       expect(
         checkFeeTierEligibility(
-          { rating_min: 1500, rating_max: 1800 },
+          feeRow({ min_rating: 1500, max_rating: 1800 }),
           makeProfile({
             fide_standard_rating: 1800,
             fide_rapid_rating: null,
             fide_blitz_rating: null,
           }),
-          NOW,
+          CUTOFF,
           FIDE("classical"),
         ),
       ).toBeNull();
@@ -736,14 +665,14 @@ describe("checkFeeTierEligibility", () => {
 
     it("blocks an unrated player from a tier with a floor", async () => {
       const result = checkFeeTierEligibility(
-        { rating_min: 1500 },
+        feeRow({ min_rating: 1500 }),
         makeProfile({
           fide_standard_rating: null,
           fide_rapid_rating: null,
           fide_blitz_rating: null,
           national_rating: null,
         }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -755,17 +684,48 @@ describe("checkFeeTierEligibility", () => {
     it("admits an unrated player to a tier that only caps the rating", () => {
       expect(
         checkFeeTierEligibility(
-          { rating_max: 1500 },
+          feeRow({ max_rating: 1500 }),
           makeProfile({
             fide_standard_rating: null,
             fide_rapid_rating: null,
             fide_blitz_rating: null,
             national_rating: null,
           }),
-          NOW,
+          CUTOFF,
           FIDE("classical"),
         ),
       ).toBeNull();
+    });
+
+    it("keeps a nationality fee for players of that country", async () => {
+      const check = (nationality: string | null) =>
+        checkFeeTierEligibility(
+          feeRow({ tier: "nationality", nationality: "MY" }),
+          makeProfile({ nationality }),
+          CUTOFF,
+          FIDE("classical"),
+        );
+      expect(check("MY")).toBeNull();
+      expect(check("SG")!.status).toBe(400);
+      expect((await check("SG")!.json()).error.message).toContain("Malaysia");
+      expect(check(null)!.status).toBe(422);
+    });
+
+    it("keeps the OKU fee for players with a verified OKU card", async () => {
+      const oku = feeRow({ tier: "oku" });
+      const check = (oku_verified: boolean | null) =>
+        checkFeeTierEligibility(
+          oku,
+          makeProfile({ oku_verified }),
+          CUTOFF,
+          FIDE("classical"),
+        );
+      expect(check(true)).toBeNull();
+      for (const unverified of [false, null]) {
+        const result = check(unverified);
+        expect(result!.status).toBe(400);
+        expect((await result!.json()).error.message).toContain("OKU");
+      }
     });
 
     it("ignores the national rating on a FIDE-rated tournament", async () => {
@@ -780,17 +740,17 @@ describe("checkFeeTierEligibility", () => {
 
       expect(
         checkFeeTierEligibility(
-          { rating_max: 1500 },
+          feeRow({ max_rating: 1500 }),
           profile,
-          NOW,
+          CUTOFF,
           FIDE("classical"),
         ),
       ).toBeNull();
 
       const result = checkFeeTierEligibility(
-        { rating_min: 1500 },
+        feeRow({ min_rating: 1500 }),
         profile,
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -806,9 +766,9 @@ describe("checkFeeTierEligibility", () => {
       });
 
       const result = checkFeeTierEligibility(
-        { rating_max: 1500 },
+        feeRow({ max_rating: 1500 }),
         profile,
-        NOW,
+        CUTOFF,
         MCF("classical"),
       );
       expect(result!.status).toBe(400);
@@ -817,21 +777,21 @@ describe("checkFeeTierEligibility", () => {
     it("takes whichever rating exists when neither federation rates the event", () => {
       expect(
         checkFeeTierEligibility(
-          { rating_min: 1500 },
+          feeRow({ min_rating: 1500 }),
           makeProfile({
             fide_standard_rating: null,
             fide_rapid_rating: null,
             fide_blitz_rating: null,
             national_rating: 1600,
           }),
-          NOW,
+          CUTOFF,
           UNRATED_EVENT("classical"),
         ),
       ).toBeNull();
     });
 
     it("judges a blitz tournament on the blitz rating, not the standard one", () => {
-      const tier: FeeTier = { rating_max: 1500 };
+      const tier = feeRow({ max_rating: 1500 });
       const profile = makeProfile({
         fide_standard_rating: 2000,
         fide_rapid_rating: null,
@@ -839,10 +799,11 @@ describe("checkFeeTierEligibility", () => {
       });
 
       expect(
-        checkFeeTierEligibility(tier, profile, NOW, FIDE("blitz")),
+        checkFeeTierEligibility(tier, profile, CUTOFF, FIDE("blitz")),
       ).toBeNull();
       expect(
-        checkFeeTierEligibility(tier, profile, NOW, FIDE("classical"))!.status,
+        checkFeeTierEligibility(tier, profile, CUTOFF, FIDE("classical"))!
+          .status,
       ).toBe(400);
     });
   });
@@ -853,11 +814,11 @@ describe("checkFeeTierEligibility", () => {
 
   describe("age restriction", () => {
     it("returns 422 when date_of_birth is missing for age-restricted tier", async () => {
-      const tier: FeeTier = { age_max: 18 };
+      const tier = feeRow({ max_age: 18 });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ date_of_birth: null }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(422);
@@ -866,11 +827,11 @@ describe("checkFeeTierEligibility", () => {
     });
 
     it("returns 400 when player is below the tier's min_age", async () => {
-      const tier: FeeTier = { age_min: 18 };
+      const tier = feeRow({ min_age: 18 });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ date_of_birth: DOB_17 }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -879,11 +840,11 @@ describe("checkFeeTierEligibility", () => {
     });
 
     it("returns 400 when player exceeds the tier's max_age", async () => {
-      const tier: FeeTier = { age_max: 17 };
+      const tier = feeRow({ max_age: 17 });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ date_of_birth: DOB_18 }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result!.status).toBe(400);
@@ -891,32 +852,32 @@ describe("checkFeeTierEligibility", () => {
       expect(json.error.code).toBe("INVALID_FEE_TIER");
     });
 
-    it("returns null when player is exactly at the tier age boundary", () => {
+    it("counts min_age as inclusive and max_age as exclusive", () => {
       expect(
         checkFeeTierEligibility(
-          { age_min: 18 },
+          feeRow({ min_age: 18 }),
           makeProfile({ date_of_birth: DOB_18 }),
-          NOW,
+          CUTOFF,
           FIDE("classical"),
         ),
       ).toBeNull();
 
       expect(
         checkFeeTierEligibility(
-          { age_max: 18 },
+          feeRow({ max_age: 18 }),
           makeProfile({ date_of_birth: DOB_18 }),
-          NOW,
+          CUTOFF,
           FIDE("classical"),
-        ),
-      ).toBeNull();
+        )?.status,
+      ).toBe(400);
     });
 
     it("returns null for an under-19 tier when player is 18 (within range)", () => {
-      const tier: FeeTier = { age_min: 0, age_max: 19 };
+      const tier = feeRow({ min_age: 0, max_age: 19 });
       const result = checkFeeTierEligibility(
         tier,
         makeProfile({ date_of_birth: DOB_18 }),
-        NOW,
+        CUTOFF,
         FIDE("classical"),
       );
       expect(result).toBeNull();
@@ -957,7 +918,7 @@ describe("checkRatedRequirements", () => {
   it("returns 422 when an MCF-rated tournament player has no MCF ID", async () => {
     const result = checkRatedRequirements(
       { is_fide_rated: false, is_national_rated: true },
-      makeProfile({ mcf_id: null }),
+      makeProfile({ national_rating_id: null }),
     );
     expect(result?.status).toBe(422);
     const json = await result!.json();
@@ -968,7 +929,7 @@ describe("checkRatedRequirements", () => {
     expect(
       checkRatedRequirements(
         { is_fide_rated: false, is_national_rated: true },
-        makeProfile({ mcf_id: 12345 }),
+        makeProfile({ national_rating_id: 12345 }),
       ),
     ).toBeNull();
   });
@@ -976,7 +937,7 @@ describe("checkRatedRequirements", () => {
   it("flags the missing FIDE ID first when both ratings are required", async () => {
     const result = checkRatedRequirements(
       { is_fide_rated: true, is_national_rated: true },
-      makeProfile({ fide_id: null, mcf_id: null }),
+      makeProfile({ fide_id: null, national_rating_id: null }),
     );
     const json = await result!.json();
     expect(json.error.message).toMatch(/FIDE ID/);
@@ -1039,7 +1000,7 @@ describe("naming the player when a guardian registers them (#714)", () => {
         restrictions,
         makeProfile({ date_of_birth: "2015-01-01" }),
         UNRATED_EVENT("rapid"),
-        NOW,
+        CUTOFF,
         AINA,
       ),
     ).toBeNull();
@@ -1049,11 +1010,11 @@ describe("naming the player when a guardian registers them (#714)", () => {
           restrictions,
           makeProfile({ date_of_birth: "2000-01-01" }),
           UNRATED_EVENT("rapid"),
-          NOW,
+          CUTOFF,
           AINA,
         ),
       ),
-    ).toBe("Aina must not turn 18 before the tournament start date to enter");
+    ).toBe("Aina must be under 18 years old on 12 May 2026 to enter");
   });
 
   it("names the dependent for a missing date of birth or nationality", async () => {
@@ -1063,7 +1024,7 @@ describe("naming the player when a guardian registers them (#714)", () => {
           { min_age: 8 },
           makeProfile(),
           UNRATED_EVENT("rapid"),
-          NOW,
+          CUTOFF,
           AINA,
         ),
       ),
@@ -1076,7 +1037,7 @@ describe("naming the player when a guardian registers them (#714)", () => {
           { nationality: "MYS" },
           makeProfile(),
           UNRATED_EVENT("rapid"),
-          NOW,
+          CUTOFF,
           AINA,
         ),
       ),
@@ -1089,22 +1050,20 @@ describe("naming the player when a guardian registers them (#714)", () => {
     expect(
       await messageOf(
         checkFeeTierEligibility(
-          { age_max: 12 },
+          feeRow({ max_age: 12 }),
           makeProfile({ date_of_birth: DOB_17 }),
-          NOW,
+          CUTOFF,
           UNRATED_EVENT("rapid"),
           AINA,
         ),
       ),
-    ).toBe(
-      "Aina must not turn 12 before the tournament start date for this tier",
-    );
+    ).toBe("Aina must be under 12 years old on 12 May 2026 for this fee");
     expect(
       await messageOf(
         checkFeeTierEligibility(
-          { rating_min: 1500 },
+          feeRow({ min_rating: 1500 }),
           makeProfile(),
-          NOW,
+          CUTOFF,
           FIDE("rapid"),
           AINA,
         ),

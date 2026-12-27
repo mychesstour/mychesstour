@@ -1,18 +1,26 @@
 "use client";
 
 import { useCallback, useEffect, useId, useMemo, useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type messages from "@/i18n/messages/en.json";
 import type { FormatData, Restriction, RestrictionKind } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import LockedFieldset from "../LockedFieldset";
 import ScheduleEditor from "../ScheduleEditor";
-import { scheduleRowErrors } from "../schedule";
+import { latestDeadline, scheduleRowErrors } from "../schedule";
 import { newRowId } from "../rowId";
 import { RESTRICTION_KINDS } from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
-import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
+import {
+  formatCalendarDate,
+  getTodayInTimeZone,
+} from "@/lib/tournaments/datetime";
+import {
+  AGE_CUTOFFS,
+  ageCountingOf,
+  earliestBirthDate,
+} from "@/lib/tournaments/age-cutoff";
 import { timeControlFitsCategory } from "@/lib/tournaments/format";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
@@ -47,7 +55,12 @@ function validate(
   {
     startDateLocked = false,
     capacityFloor = null,
-  }: { startDateLocked?: boolean; capacityFloor?: number | null } = {},
+    deadlineFloor = null,
+  }: {
+    startDateLocked?: boolean;
+    capacityFloor?: number | null;
+    deadlineFloor?: string | null;
+  } = {},
 ): FieldErrors {
   const errors: FieldErrors = {};
 
@@ -101,21 +114,28 @@ function validate(
   if (!data.registrationDeadline) {
     errors.registrationDeadline = "deadlineRequired";
   } else if (
-    data.startDate &&
-    data.registrationDeadline.slice(0, 10) > data.startDate
+    (data.startDate &&
+      data.registrationDeadline.slice(0, 10) > data.startDate) ||
+    data.registrationDeadline >
+      (latestDeadline(data.schedule) ?? data.registrationDeadline)
   ) {
     errors.registrationDeadline = "deadlineOrder";
+  } else if (
+    deadlineFloor !== null &&
+    data.registrationDeadline < deadlineFloor
+  ) {
+    errors.registrationDeadline = "deadlineEarlier";
   }
 
-  if (data.maxParticipants === "") {
-    errors.maxParticipants = "maxRequired";
-  } else if (Number(data.maxParticipants) < 2) {
-    errors.maxParticipants = "maxMin";
-  } else if (
-    capacityFloor !== null &&
-    Number(data.maxParticipants) < capacityFloor
-  ) {
-    errors.maxParticipants = "maxFloor";
+  if (data.maxParticipants !== "") {
+    if (Number(data.maxParticipants) < 2) {
+      errors.maxParticipants = "maxMin";
+    } else if (
+      capacityFloor !== null &&
+      Number(data.maxParticipants) < capacityFloor
+    ) {
+      errors.maxParticipants = "maxFloor";
+    }
   }
 
   const restrictionErrors: Record<string, ErrorKey> = {};
@@ -148,6 +168,7 @@ export default function FormatStep() {
     registerStepHandler,
     isLocked,
     capacityFloor,
+    deadlineFloor,
   } = useTournamentWizard();
 
   // Memoized so it is a stable dependency of attemptNext below.
@@ -170,7 +191,11 @@ export default function FormatStep() {
 
   // Errors are derived from the form — no need to mirror them into state.
   const errors = showErrors
-    ? validate(form, timeZone, { startDateLocked, capacityFloor })
+    ? validate(form, timeZone, {
+        startDateLocked,
+        capacityFloor,
+        deadlineFloor,
+      })
     : NO_ERRORS;
   const errorText = (key: ErrorKey | undefined) =>
     key ? t(`errors.${key}`, { floor: capacityFloor ?? 0 }) : null;
@@ -216,26 +241,45 @@ export default function FormatStep() {
     }));
   };
 
+  const scheduleLocked = isLocked("schedule");
+
   const attemptNext = useCallback(async () => {
     setShowErrors(true);
     const fieldErrors = validate(form, timeZone, {
       startDateLocked,
       capacityFloor,
+      deadlineFloor,
     });
     const hasErrors =
       Object.keys(fieldErrors).filter((k) => k !== "restrictions").length > 0 ||
       Object.keys(fieldErrors.restrictions ?? {}).length > 0 ||
+      (!scheduleLocked && form.schedule.length === 0) ||
       Object.keys(
         scheduleRowErrors(form.schedule, form.startDate, form.endDate),
       ).length > 0;
     if (hasErrors) return;
     setFormatData(form);
     goNext();
-  }, [form, timeZone, startDateLocked, capacityFloor, setFormatData, goNext]);
+  }, [
+    form,
+    timeZone,
+    startDateLocked,
+    capacityFloor,
+    deadlineFloor,
+    scheduleLocked,
+    setFormatData,
+    goNext,
+  ]);
 
   useEffect(() => {
     registerStepHandler(1, attemptNext);
   }, [registerStepHandler, attemptNext]);
+
+  const locale = useLocale();
+  const maxAge = Number(
+    form.restrictions.find((r) => r.kind === "max_age")?.value,
+  );
+  const exampleAge = Number.isInteger(maxAge) && maxAge > 0 ? maxAge : 12;
 
   return (
     <div>
@@ -301,34 +345,35 @@ export default function FormatStep() {
             )}
           </div>
         </div>
-
-        {/* Number of Rounds */}
-        <div className="form-group">
-          <div className="label-row">
-            <label htmlFor={`${uid}-rounds`} className="input-label">
-              {t("rounds")}
-            </label>
-            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-              *
-            </span>
-          </div>
-          <input
-            id={`${uid}-rounds`}
-            type="number"
-            className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
-            value={form.rounds === "" ? "" : String(form.rounds)}
-            min={1}
-            max={20}
-            onChange={(e) => {
-              const raw = e.target.value;
-              field("rounds", raw === "" ? "" : Number(raw));
-            }}
-          />
-          {showErrors && errors.rounds && (
-            <p className="input-hint error">{errorText(errors.rounds)}</p>
-          )}
-        </div>
       </LockedFieldset>
+
+      {/* Number of Rounds */}
+      <div className="form-group">
+        <div className="label-row">
+          <label htmlFor={`${uid}-rounds`} className="input-label">
+            {t("rounds")}
+          </label>
+          <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+            *
+          </span>
+        </div>
+        <input
+          id={`${uid}-rounds`}
+          type="number"
+          disabled={isLocked("rounds")}
+          className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
+          value={form.rounds === "" ? "" : String(form.rounds)}
+          min={1}
+          max={20}
+          onChange={(e) => {
+            const raw = e.target.value;
+            field("rounds", raw === "" ? "" : Number(raw));
+          }}
+        />
+        {showErrors && errors.rounds && (
+          <p className="input-hint error">{errorText(errors.rounds)}</p>
+        )}
+      </div>
 
       <SectionHeader>{t("timeControl")}</SectionHeader>
 
@@ -465,12 +510,17 @@ export default function FormatStep() {
             type="datetime-local"
             className={`input ${showErrors && errors.registrationDeadline ? "input-error" : ""}`}
             value={form.registrationDeadline}
+            min={deadlineFloor ?? undefined}
             onChange={(e) => field("registrationDeadline", e.target.value)}
             disabled={isLocked("registration_deadline")}
           />
-          {showErrors && errors.registrationDeadline && (
+          {showErrors && errors.registrationDeadline ? (
             <p className="input-hint error">
               {errorText(errors.registrationDeadline)}
+            </p>
+          ) : (
+            <p className="input-hint">
+              {t(deadlineFloor ? "deadlineHintPublished" : "deadlineHint")}
             </p>
           )}
         </div>
@@ -480,13 +530,11 @@ export default function FormatStep() {
             <label htmlFor={`${uid}-max-participants`} className="input-label">
               {t("maxParticipants")}
             </label>
-            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-              *
-            </span>
           </div>
           <input
             id={`${uid}-max-participants`}
             type="number"
+            aria-describedby={`${uid}-max-participants-hint`}
             className={`input w-32 ${showErrors && errors.maxParticipants ? "input-error" : ""}`}
             value={
               form.maxParticipants === "" ? "" : String(form.maxParticipants)
@@ -498,17 +546,16 @@ export default function FormatStep() {
             }}
             disabled={isLocked("max_participants")}
           />
-          {showErrors && errors.maxParticipants ? (
-            <p className="input-hint error">
-              {errorText(errors.maxParticipants)}
-            </p>
-          ) : (
-            capacityFloor !== null && (
-              <p className="input-hint">
-                {t("capacityFloor", { floor: capacityFloor })}
-              </p>
-            )
-          )}
+          <p
+            id={`${uid}-max-participants-hint`}
+            className={`input-hint ${showErrors && errors.maxParticipants ? "error" : ""}`}
+          >
+            {showErrors && errors.maxParticipants
+              ? errorText(errors.maxParticipants)
+              : capacityFloor !== null
+                ? t("capacityFloor", { floor: capacityFloor })
+                : t("maxParticipantsHint")}
+          </p>
         </div>
       </div>
 
@@ -633,6 +680,56 @@ export default function FormatStep() {
         >
           {t("addRestriction")}
         </button>
+
+        <fieldset className="mt-5">
+          <legend className="font-lato text-text-secondary text-sm font-medium">
+            {t("ageCutoff.label")}
+          </legend>
+          <p className="font-lato text-text-muted mt-1 mb-3 text-xs">
+            {t("ageCutoff.hint")}
+          </p>
+          <div className="flex flex-col gap-3">
+            {AGE_CUTOFFS.map((cutoff) => (
+              <label
+                key={cutoff}
+                className="font-lato text-text-body flex cursor-pointer items-start gap-2 text-sm"
+              >
+                <input
+                  type="radio"
+                  name="age-cutoff"
+                  className="accent-gold-bright mt-0.5 h-4 w-4 cursor-pointer"
+                  checked={form.ageCutoff === cutoff}
+                  onChange={() => setForm((f) => ({ ...f, ageCutoff: cutoff }))}
+                />
+                <span>
+                  {t(`ageCutoff.${cutoff}.label`)}
+                  <span className="text-text-muted block text-xs">
+                    {t(`ageCutoff.${cutoff}.hint`, { age: exampleAge })}
+                    {form.startDate && (
+                      <>
+                        {" "}
+                        {t("ageCutoff.example", {
+                          age: exampleAge,
+                          date: formatCalendarDate(
+                            earliestBirthDate(
+                              exampleAge,
+                              ageCountingOf({
+                                age_cutoff: cutoff,
+                                start_date: form.startDate,
+                              }),
+                            ),
+                            undefined,
+                            locale,
+                          ),
+                        })}
+                      </>
+                    )}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
       </LockedFieldset>
 
       <SectionHeader>{t("scheduleTitle")}</SectionHeader>
@@ -643,7 +740,7 @@ export default function FormatStep() {
         startDate={form.startDate}
         endDate={form.endDate}
         timeZone={timeZone}
-        locked={isLocked("schedule")}
+        locked={scheduleLocked}
         showErrors={showErrors}
       />
     </div>

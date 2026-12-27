@@ -237,32 +237,36 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>30 hari selepas permintaan pemadaman akaun</td>
               </tr>
               <tr>
-                <td>Rekod kewangan / bayaran</td>
+                <td>Profil pemain awam</td>
                 <td>
-                  7 tahun dari tarikh transaksi (keperluan Akta Cukai
-                  Pendapatan)
+                  Dipadamkan bersama akaun anda, walaupun anda mempunyai ID FIDE
+                  atau ID penarafan kebangsaan. FIDE dan persekutuan kebangsaan
+                  menerbitkan rekod mereka sendiri tentang anda, yang tidak
+                  dapat kami padamkan
                 </td>
               </tr>
               <tr>
-                <td>Keputusan &amp; pasangan kejohanan</td>
-                <td>Disimpan selama-lamanya (bukan data peribadi)</td>
+                <td>Rekod kewangan / bayaran</td>
+                <td>
+                  Sekurang-kurangnya 7 tahun dari tarikh transaksi (keperluan
+                  Akta Cukai Pendapatan)
+                </td>
               </tr>
               <tr>
-                <td>Rekod pendaftaran</td>
+                <td>Keputusan, pasangan dan rekod pendaftaran kejohanan</td>
                 <td>
-                  Medan peribadi dianonimkan selepas pemadaman akaun; fakta
-                  kewangan disimpan selama 7 tahun
+                  Disimpan selama-lamanya. Selepas akaun dipadamkan, rekod ini
+                  tidak lagi memaparkan nama anda
                 </td>
               </tr>
               <tr>
                 <td>Rekod audit dan sejarah perubahan</td>
                 <td>
-                  Sejarah bayaran, bayaran balik, pembayaran kepada penganjur,
-                  hadiah, akaun bank dan kejohanan disimpan selama 7 tahun.
-                  Sejarah perubahan lain dipadamkan selepas 1 tahun. Bagi
-                  pendaftaran yang tidak pernah dibayar, dipadamkan 30 hari
-                  selepas pendaftaran kejohanan ditutup. Medan peribadi
-                  dianonimkan bersama akaun
+                  1 tahun, kemudian dipadamkan. Apabila akaun dipadamkan,
+                  sejarah perubahannya dipadamkan bersamanya, kecuali sejarah
+                  bayaran dan rekod kewangan lain serta pendaftaran yang
+                  disahkan, yang kekal sehingga genap 1 tahun dengan medan
+                  peribadi dianonimkan
                 </td>
               </tr>
               <tr>
@@ -276,10 +280,11 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
               <tr>
                 <td>Dokumen pengesahan perniagaan (penganjur)</td>
                 <td>
-                  Sehingga 1 tahun selepas perkongsian penganjur tamat, atau
-                  selepas permohonan penganjur ditolak. Disimpan lebih lama
-                  hanya selagi pembayaran, tuntutan balik, pertikaian atau
-                  obligasi undang-undang masih memerlukannya
+                  6 bulan selepas organisasi dipadamkan (30 hari jika ia tidak
+                  pernah menerbitkan kejohanan), atau 30 hari selepas
+                  permohonannya ditolak, melainkan ia dihantar semula. Disimpan
+                  lebih lama hanya selagi pembayaran, tuntutan balik, pertikaian
+                  atau obligasi undang-undang masih memerlukannya
                 </td>
               </tr>
             </tbody>

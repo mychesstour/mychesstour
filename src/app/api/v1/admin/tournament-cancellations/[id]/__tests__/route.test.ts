@@ -161,7 +161,9 @@ function setNoUser() {
   mockGetClaims.mockResolvedValue({ data: { claims: null }, error: null });
 }
 
-// Dispatches supabaseAdmin.rpc. The route's only RPC is the review itself;
+let chargedBackRows: { registration_id: string; dispute_lost: boolean }[] = [];
+
+// Dispatches supabaseAdmin.rpc: the review, and the chargeback lookup;
 // individual tests can still call mockAdminRpc.mockResolvedValue(...) to force
 // its outcome.
 function setAdminRpcDispatch(
@@ -170,7 +172,13 @@ function setAdminRpcDispatch(
     error: null,
   },
 ) {
-  mockAdminRpc.mockImplementation(() => Promise.resolve(reviewResult));
+  mockAdminRpc.mockImplementation((fn: string) =>
+    Promise.resolve(
+      fn === "charged_back_registrations"
+        ? { data: chargedBackRows, error: null }
+        : reviewResult,
+    ),
+  );
 }
 
 // ---------------------------------------------------------------------------
@@ -390,12 +398,39 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
       aboutPlayer: null,
+      refundDue: true,
     }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("siti@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: null,
+      refundDue: true,
     }, "en");
+  });
+
+  it("promises no refund to a player whose bank returned the money", async () => {
+    mockRegistrationsBuilder.result = {
+      data: [
+        { id: "reg-ali", player_id: "ali-id", payment: null },
+        { id: "reg-siti", player_id: "siti-id", payment: null },
+      ],
+      error: null,
+    };
+    chargedBackRows = [{ registration_id: "reg-ali", dispute_lost: false }];
+    await PATCH(makeRequest({ action: "approve" }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+    await runAfterCallbacks();
+    chargedBackRows = [];
+
+    expect(
+      Object.fromEntries(
+        mockSendCancellationEmail.mock.calls.map(([to, params]) => [
+          to,
+          params.refundDue,
+        ]),
+      ),
+    ).toEqual({ "ali@example.com": false, "siti@example.com": true });
   });
 
   it("emails a dependent's guardians and payer, naming the dependent (#716)", async () => {
@@ -428,16 +463,19 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Aina Rahman",
+      refundDue: true,
     }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("mum@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Nur Rahman",
+      refundDue: true,
     }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("uncle@example.com", {
       recipientName: "Hadi",
       tournamentName: "KL Open 2026",
       aboutPlayer: "Nur Rahman",
+      refundDue: true,
     }, "en");
   });
 
@@ -677,6 +715,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     // review_tournament_cancellation queues them; the refund sweep fires them.
     expect(mockAdminRpc.mock.calls.map(([name]) => name)).toEqual([
       "review_tournament_cancellation",
+      "charged_back_registrations",
     ]);
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockNotifyRefund).not.toHaveBeenCalled();

@@ -75,7 +75,7 @@ BEGIN
     ) AS r(id uuid);
 
     SELECT id INTO v_t FROM dblink('race_a', format(
-      $q$INSERT INTO tournaments (
+      $q$WITH t AS (INSERT INTO tournaments (
            organization_id, name, venue_name, venue_state, venue_city,
            start_date, end_date, registration_deadline,
            time_control_category, rounds, format, base_minutes, increment_seconds, max_participants, status, slug, published_at, registration_closed_at
@@ -85,7 +85,9 @@ BEGIN
            'classical', 9, 'swiss',
            90, 30,
            4, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
-         ) RETURNING id$q$, v_org)
+         ) RETURNING id),
+         f AS (INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) SELECT id, 1, 'standard', 4000 FROM t)
+         SELECT id FROM t$q$, v_org)
     ) AS r(id uuid);
 
     PERFORM * FROM dblink('race_a', format(

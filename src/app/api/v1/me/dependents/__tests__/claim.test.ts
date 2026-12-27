@@ -75,16 +75,16 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     relationship: "carer",
     basis: "authorised",
     authorisation_method: "guardian_attestation",
-    added_at: "2026-11-24T00:00:00Z",
+    created_at: "2026-11-24T00:00:00Z",
     date_of_birth: "1990-01-01",
     gender: null,
     nationality: null,
     fide_id: null,
-    mcf_id: null,
+    national_rating_id: null,
     title: null,
     national_rating: null,
     oku_status: "none",
-    oku_rejection_reason: null,
+    oku_review_note: null,
     ...overrides,
   };
 }
@@ -109,7 +109,10 @@ beforeEach(() => {
   });
   mockGetDependent.mockResolvedValue({ ok: true, data: view() });
   mockStart.mockResolvedValue({
-    data: { email: "ada@example.com", expires_at: "2026-11-27T12:00:00Z" },
+    data: {
+      target_email: "ada@example.com",
+      expires_at: "2026-11-27T12:00:00Z",
+    },
     error: null,
   });
   mockCancel.mockResolvedValue({ data: true, error: null });
@@ -119,12 +122,12 @@ beforeEach(() => {
 
 describe("POST /api/v1/me/dependents/[id]/claim", () => {
   it("starts a handover and emails the player a link whose token isn't stored", async () => {
-    const res = await start({ email: " Ada@Example.com " });
+    const res = await start({ target_email: " Ada@Example.com " });
 
     expect(res.status).toBe(201);
     expect(await res.json()).toEqual({
       data: {
-        email: "ada@example.com",
+        target_email: "ada@example.com",
         expires_at: "2026-11-27T12:00:00Z",
         email_sent: true,
       },
@@ -132,7 +135,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
     const args = mockStart.mock.calls[0][0];
     expect(args).toMatchObject({
       guardianId: GUARDIAN,
-      email: "ada@example.com",
+      targetEmail: "ada@example.com",
     });
     expect(args.dependentId).toBe(ADULT_ID);
     const sent = mockSendClaim.mock.calls[0];
@@ -148,7 +151,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
 
   it("still reports the claim when the email doesn't go out", async () => {
     mockSendClaim.mockRejectedValue(new Error("resend down"));
-    const res = await start({ email: "ada@example.com" });
+    const res = await start({ target_email: "ada@example.com" });
     expect(res.status).toBe(201);
     expect((await res.json()).data.email_sent).toBe(false);
   });
@@ -158,7 +161,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
       data: null,
       error: { message: "EMAIL_TAKEN: an account already uses this email" },
     });
-    const res = await start({ email: "ada@example.com" });
+    const res = await start({ target_email: "ada@example.com" });
 
     expect(res.status).toBe(409);
     const json = await res.json();
@@ -172,18 +175,18 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
       data: null,
       error: { message: "UNDER_18: a player must be 18 or over" },
     });
-    expect((await start({ email: "kid@example.com" })).status).toBe(422);
+    expect((await start({ target_email: "kid@example.com" })).status).toBe(422);
   });
 
   it("refuses an invalid address before calling the database", async () => {
-    const res = await start({ email: "not-an-email" });
+    const res = await start({ target_email: "not-an-email" });
     expect(res.status).toBe(400);
     expect(mockStart).not.toHaveBeenCalled();
   });
 
   it("404s for anyone who isn't the active guardian", async () => {
     mockGetDependent.mockResolvedValue({ ok: true, data: null });
-    const res = await start({ email: "ada@example.com" });
+    const res = await start({ target_email: "ada@example.com" });
     expect(res.status).toBe(404);
     expect(mockStart).not.toHaveBeenCalled();
     expect(mockSendClaim).not.toHaveBeenCalled();
@@ -191,7 +194,7 @@ describe("POST /api/v1/me/dependents/[id]/claim", () => {
 
   it("is rate limited", async () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(60);
-    const res = await start({ email: "ada@example.com" });
+    const res = await start({ target_email: "ada@example.com" });
     expect(res.status).toBe(429);
     expect(mockStart).not.toHaveBeenCalled();
   });

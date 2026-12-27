@@ -40,13 +40,14 @@ describe("organizer tournament wizard in Bahasa Malaysia", () => {
   it("explains why the wizard is locked", () => {
     const t = malayTranslator("Wizard.lockReason");
     expect(t("ongoing")).toBe(
-      "Kejohanan ini telah bermula. Hanya penerangan masih boleh disunting.",
+      "Kejohanan ini telah bermula dan tidak boleh disunting lagi.",
     );
   });
 
   it("names fee tiers and restriction kinds", () => {
     const t = malayTranslator("Wizard");
-    expect(t("tierTypes.early_bird")).toBe("Awal");
+    expect(t("tierTypes.nationality")).toBe("Kewarganegaraan");
+    expect(t("fees.period.early")).toBe("Awal");
     expect(t("restrictionKinds.max_rating")).toBe("Rating Maksimum");
   });
 

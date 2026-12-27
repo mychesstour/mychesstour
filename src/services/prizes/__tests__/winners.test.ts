@@ -47,7 +47,7 @@ describe("listTournamentWinners", () => {
           prize_id: "p-1",
           player_id: "u1",
           winner_name: "Aisyah Rahman",
-          entered_at: "2026-12-07T00:00:00Z",
+          winner_entered_at: "2026-12-07T00:00:00Z",
         },
       ],
     });
@@ -85,6 +85,11 @@ describe("describeWinnerRefusal", () => {
         "TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_registered",
       ),
     ).toBe("The winner must be a confirmed participant of this tournament.");
+    expect(
+      describeWinnerRefusal(
+        "TOURNAMENT_WINNER_NOT_ALLOWED: winner_charged_back",
+      ),
+    ).toMatch(/charged back, so they aren't eligible/);
     expect(
       describeWinnerRefusal("TOURNAMENT_WINNER_NOT_ALLOWED: something_new"),
     ).toBe("This winner can't be entered now.");

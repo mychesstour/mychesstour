@@ -22,7 +22,7 @@ export interface OkuReview {
   name: string;
   email: string;
   oku_status: OkuReviewStatus;
-  oku_rejection_reason: string | null;
+  oku_review_note: string | null;
   submitted_at: string;
   reviewed_at: string | null;
   document_url: string | null;
@@ -67,7 +67,7 @@ export default async function AdminOkuDetailPage({
     name: `${player.first_name} ${player.last_name}`.trim(),
     email: player.account?.email ?? player.contact_email ?? "",
     oku_status: okuStatusOf(verification) as OkuReviewStatus,
-    oku_rejection_reason: okuReviewNoteOf(verification),
+    oku_review_note: okuReviewNoteOf(verification),
     submitted_at: verification.submitted_at,
     reviewed_at: verification.reviewed_at,
     document_url: documentUrl,

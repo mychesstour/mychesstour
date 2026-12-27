@@ -33,7 +33,7 @@ function registration(
       time_control: { base_minutes: 10, increment_seconds: 5 } as PlayerRegistration["tournament"]["time_control"],
       status: tournamentStatus,
     },
-    fee_tier: "standard",
+    tier: "standard",
     entry_fee_cents: 5000,
     status: "confirmed",
     cancellation_reason: null,

@@ -35,7 +35,8 @@ DECLARE
   v_reason       text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('VERIFY ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('VERIFY ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_user_a := test.account('verify-a@test.local', 'A', 'T');
   v_user_b := test.account('verify-b@test.local', 'B', 'T');
   v_user_c := test.account('verify-c@test.local', 'C', 'T');
@@ -57,6 +58,9 @@ BEGIN
     90, 30,
     100, 'published', 't-' || gen_random_uuid(), LEAST(now(), (now() + interval '20 days') - interval '1 day'), (now() + interval '20 days')
   ) RETURNING id INTO v_tournament;
+  UPDATE tournaments SET age_cutoff = 'birthday' WHERE id = v_tournament;
+  INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents, min_age)
+  VALUES (v_tournament, 1, 'standard', 4000, NULL), (v_tournament, 2, 'age_based', 2000, 30);
 
   -- ===== S1 (#1): decline, then retry-success on the SAME payment ===========
   v_res   := test.create_registration_with_payment(test.pid(v_user_a), v_tournament, 'standard', 4000);
@@ -70,7 +74,7 @@ BEGIN
     RAISE EXCEPTION 'S1 FAIL: the rescuing paid settle should report newly_confirmed, got %', v_res;
   END IF;
 
-  SELECT status, payment_method INTO v_pay, v_method FROM payments WHERE id = v_pay_a;
+  SELECT status, payment_method INTO v_pay, v_method FROM test.payment_lines WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
     RAISE EXCEPTION 'S1 FAIL: payment=% registration=% (expected paid/confirmed)', v_pay, v_regst;
@@ -91,7 +95,7 @@ BEGIN
 
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross);   -- late paid for the superseded A
 
-  SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
+  SELECT status INTO v_pay   FROM test.payment_lines      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
     RAISE EXCEPTION 'S2 FAIL: paymentA=% registration=% (expected paid/confirmed)', v_pay, v_regst;
@@ -114,7 +118,7 @@ BEGIN
   IF (v_res->>'newly_confirmed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'S3a FAIL: duplicate paid settle must not report newly_confirmed, got %', v_res;
   END IF;
-  SELECT status, payment_method INTO v_pay, v_method FROM payments WHERE id = v_pay_a;
+  SELECT status, payment_method INTO v_pay, v_method FROM test.payment_lines WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
     RAISE EXCEPTION 'S3a FAIL: payment=% registration=%', v_pay, v_regst;
@@ -137,7 +141,7 @@ BEGIN
   IF (v_res->>'amount_mismatch')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'S3b FAIL: expected amount_mismatch=true';
   END IF;
-  SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
+  SELECT status INTO v_pay   FROM test.payment_lines      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'pending' OR v_regst <> 'pending_payment' THEN
     RAISE EXCEPTION 'S3b FAIL: payment=% registration=% (expected pending/pending_payment)', v_pay, v_regst;
@@ -151,7 +155,7 @@ BEGIN
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true,  v_gross);  -- paid
   PERFORM test.settle_registration_payment(v_pay_a, false, NULL);     -- stray late failure
-  SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
+  SELECT status INTO v_pay   FROM test.payment_lines      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
     RAISE EXCEPTION 'S3c FAIL: payment=% registration=% (expected paid/confirmed)', v_pay, v_regst;
@@ -170,7 +174,7 @@ BEGIN
   IF v_rows <> 1 THEN
     RAISE EXCEPTION 'S4 FAIL: expected 1 expired registration, got %', v_rows;
   END IF;
-  SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
+  SELECT status INTO v_pay   FROM test.payment_lines      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_regst <> 'cancelled' OR v_pay <> 'pending' THEN
     RAISE EXCEPTION 'S4 FAIL: registration=% payment=% (expected cancelled/pending)', v_regst, v_pay;
@@ -179,7 +183,7 @@ BEGIN
 
   -- ===== S5: a late paid rescues a just-expired registration ===============
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross);  -- reuse S4's expired row
-  SELECT status INTO v_pay   FROM payments      WHERE id = v_pay_a;
+  SELECT status INTO v_pay   FROM test.payment_lines      WHERE id = v_pay_a;
   SELECT status INTO v_regst FROM registrations WHERE id = v_reg;
   IF v_pay <> 'paid' OR v_regst <> 'confirmed' THEN
     RAISE EXCEPTION 'S5 FAIL: payment=% registration=% (expected paid/confirmed)', v_pay, v_regst;
@@ -202,16 +206,17 @@ BEGIN
     RAISE EXCEPTION 'S6 FAIL: first paid attempt should report newly_confirmed, got %', v_res;
   END IF;
   v_res := test.settle_registration_payment(v_pay_a, true, v_gross);
-  SELECT status INTO v_pay FROM payments WHERE id = v_pay_a;
+  SELECT status INTO v_pay FROM test.payment_lines WHERE id = v_pay_a;
   IF v_pay <> 'paid' OR (v_res->>'newly_confirmed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'S6 FAIL: second paid attempt payment=% result=% (expected paid, not newly_confirmed)', v_pay, v_res;
   END IF;
   RAISE NOTICE 'S6 PASS — a second paid attempt does not re-confirm';
 
   -- ===== S7: each attempt records the tier it was charged at ===============
-  -- The player's tier changes between a failed attempt and the retry (e.g. a
-  -- corrected DOB moves them off the junior rate). The ledger must keep both
-  -- tiers; registrations.fee_tier only follows the current attempt.
+  -- The player's fee row changes between a failed attempt and the retry (e.g.
+  -- a corrected DOB moves them off the age-based rate). Each payment line
+  -- keeps the entry_fee_id it was charged at; the registration's follows the
+  -- current attempt.
   v_res   := test.create_registration_with_payment(test.pid(v_user_h), v_tournament, 'age_based', 2000);
   v_reg   := (v_res->>'registration_id')::uuid;
   v_pay_a := (v_res->>'payment_id')::bigint;
@@ -219,13 +224,15 @@ BEGIN
   v_res   := test.start_new_payment_attempt(v_reg, 'standard', 4000);
   v_pay_b := (v_res->>'payment_id')::bigint;
 
-  SELECT fee_tier INTO v_tier_a FROM payments WHERE id = v_pay_a;
-  SELECT fee_tier INTO v_tier_b FROM payments WHERE id = v_pay_b;
+  SELECT f.tier INTO v_tier_a FROM payments p JOIN tournament_entry_fees f
+    ON f.tournament_id = p.tournament_id AND f.id = p.entry_fee_id WHERE p.id = v_pay_a;
+  SELECT f.tier INTO v_tier_b FROM payments p JOIN tournament_entry_fees f
+    ON f.tournament_id = p.tournament_id AND f.id = p.entry_fee_id WHERE p.id = v_pay_b;
   IF v_tier_a IS DISTINCT FROM 'age_based' OR v_tier_b IS DISTINCT FROM 'standard' THEN
     RAISE EXCEPTION 'S7 FAIL: payment tiers A=% B=% (expected age_based/standard)', v_tier_a, v_tier_b;
   END IF;
-  IF (SELECT fee_tier FROM registrations WHERE id = v_reg) <> 'standard' THEN
-    RAISE EXCEPTION 'S7 FAIL: registration fee_tier should follow the current attempt';
+  IF (SELECT entry_fee_id FROM registrations WHERE id = v_reg) <> 1 THEN
+    RAISE EXCEPTION 'S7 FAIL: the registration''s entry_fee_id should follow the current attempt';
   END IF;
   RAISE NOTICE 'S7 PASS — each attempt keeps the tier it was charged at';
 

@@ -25,17 +25,17 @@ export type PlayerProfile = {
   gender: Gender | null;
   nationality: string | null;
   oku_status: OkuStatus;
-  oku_rejection_reason: string | null;
+  oku_review_note: string | null;
   fide_id: number | null;
   fide_rating: FideRatings | null;
   // When fide_rating/title were last fetched from FIDE (null = never synced).
-  fide_rating_synced_at: string | null;
+  fide_rating_updated_at: string | null;
   // Whether the stored name matched the FIDE profile at last sync (null = unchecked).
   fide_name_verified: boolean | null;
   // Raw name FIDE reported ("Last, First"), shown to admins on a mismatch.
-  fide_verified_name: string | null;
+  fide_name: string | null;
   title: ChessTitle | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   national_rating: number | null;
 };
 
@@ -56,7 +56,7 @@ export type PublicPlayerProfile = {
   fide_id: number | null;
   fide_rating: FideRatings | null;
   title: ChessTitle | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
   national_rating: number | null;
   tournaments_joined: number;
 };
@@ -66,5 +66,5 @@ export type UpdateProfilePayload = {
   gender?: Gender | null;
   nationality?: string | null;
   fide_id?: number | null;
-  mcf_id?: number | null;
+  national_rating_id?: number | null;
 };

@@ -7,11 +7,6 @@ import {
   chipChargebackEvent,
 } from "@/services/chip/chip";
 import {
-  PURGE_PROFILE,
-  TOURNAMENTS_LIST_TAG,
-  tournamentTag,
-} from "@/lib/tournaments/cache-tags";
-import {
   findCheckoutAttempt,
   settleCheckoutAttempt,
 } from "@/services/checkout/settle";
@@ -26,7 +21,7 @@ import {
   notifyRefundSettlement,
   type SettleRefundResult,
 } from "@/services/refunds/notify";
-import { revalidateTag } from "next/cache";
+import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
 import type { RelatedObject } from "@/services/chip/interfaces/common";
@@ -153,6 +148,9 @@ async function handleChargebackEvent(
       chargebackId: result.chargeback_id,
       tournamentId: result.tournament_id,
     });
+    if (event === "chargeback_reversed") {
+      await purgeTournamentPages(result.tournament_id);
+    }
   } else if (result.reason === "already_recorded") {
     console.info(`CHIP webhook: ${event} already recorded`, {
       chipPaymentId,
@@ -366,16 +364,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       paidAmount: payload.purchase?.total,
     });
   } else if (paid) {
-    const { data: tournament } = await supabaseAdmin
-      .from("tournaments")
-      .select("slug")
-      .eq("id", attempt.tournament_id)
-      .maybeSingle();
-
-    revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
-    if (tournament?.slug) {
-      revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
-    }
+    await purgeTournamentPages(attempt.tournament_id);
 
     followUpCheckoutSettlement(
       attempt.tournament_id,

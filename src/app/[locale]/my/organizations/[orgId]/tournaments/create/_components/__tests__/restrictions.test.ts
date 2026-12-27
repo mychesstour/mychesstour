@@ -94,14 +94,14 @@ describe("enforcement integration", () => {
       { kind: "nationality", value: "MY" },
       { kind: "max_age", value: "18" },
     ]);
-    const stored = restrictionColumnsFromInput(persisted, "2027-03-01");
+    const stored = restrictionColumnsFromInput(persisted);
     expect(stored.ok).toBe(true);
     expect(
       normalizeRestrictions(stored.ok ? restrictionsOf(stored.columns) : null),
     ).toEqual({
       nationality: "MY",
       max_age: 18,
-      age_cutoff_date: "2027-01-01",
+      age_cutoff: "january_1",
     });
   });
 });

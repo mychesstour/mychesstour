@@ -16,8 +16,8 @@
 --       player row, which has a different id
 --   I2  with no guardianship, can_act_for() is the self check on the player
 --       id; the caller's account id never authorises anything
---   I3  per-player isolation on players, registrations, payments and
---       refunds
+--   I3  per-player isolation on player_details, registrations, payments and
+--       refunds (players itself is public)
 --   I4  users: own row visible, others not
 --   I5  user_global_roles and audit_logs stay self-only: the caller sees the
 --       audit rows of their own account and their own player row
@@ -25,8 +25,9 @@
 --       players.user_id
 --   I7  a session with no account resolves to no player and sees nothing
 --   I8  a signup writes one users row and one player row, linked
---   I9  deleting an account deletes its player row and keeps the financial
---       rows: the registration and the payment stay, with no person on them
+--   I9  deleting an account deletes its player row; an account that paid
+--       for a checkout can't be deleted while the attempt is kept (payer
+--       RESTRICT), and the registration and payment stay
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs, so it
@@ -59,7 +60,8 @@ DECLARE
   v_c          uuid := gen_random_uuid();
 BEGIN
   -- ---- fixtures (service role: RLS not enforced) --------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('IDENTITY ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('IDENTITY ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
 
   PERFORM test.account('identity-a@test.local', 'A', 'T', v_a);
   PERFORM test.account('identity-b@test.local', 'B', 'T', v_b);
@@ -129,9 +131,9 @@ BEGIN
   RAISE NOTICE 'I2 PASS — can_act_for() authorises the own player only, never an account id';
 
   -- ===== I3 ================================================================
-  SELECT count(*) INTO v_count FROM players;
-  IF v_count <> 1 OR NOT EXISTS (SELECT 1 FROM players WHERE id = v_pa) THEN
-    RAISE EXCEPTION 'I3 FAIL: players visible=% (expected own only)', v_count;
+  SELECT count(*) INTO v_count FROM player_details;
+  IF v_count <> 1 OR NOT EXISTS (SELECT 1 FROM player_details WHERE player_id = v_pa) THEN
+    RAISE EXCEPTION 'I3 FAIL: player details visible=% (expected own only)', v_count;
   END IF;
 
   SELECT count(*) INTO v_count FROM registrations;
@@ -210,7 +212,7 @@ BEGIN
   IF app_player_id() IS NOT NULL THEN
     RAISE EXCEPTION 'I7 FAIL: a sub with no account resolved to a player';
   END IF;
-  IF EXISTS (SELECT 1 FROM registrations) OR EXISTS (SELECT 1 FROM players) THEN
+  IF EXISTS (SELECT 1 FROM registrations) OR EXISTS (SELECT 1 FROM player_details) THEN
     RAISE EXCEPTION 'I7 FAIL: a session with no account read rows (must fail closed)';
   END IF;
   RAISE NOTICE 'I7 PASS — a session with no account resolves NULL and every policy fails closed';
@@ -232,16 +234,23 @@ BEGIN
   RAISE NOTICE 'I8 PASS — a signup writes one account and its own player row';
 
   -- ===== I9 ================================================================
-  DELETE FROM user_global_roles WHERE user_id = v_b;
-  DELETE FROM users WHERE id = v_b;
-  IF EXISTS (SELECT 1 FROM players WHERE id = v_pb) THEN
+  DELETE FROM users WHERE id = v_c;
+  IF EXISTS (SELECT 1 FROM players WHERE user_id = v_c) THEN
     RAISE EXCEPTION 'I9 FAIL: the deleted account''s player row survived';
   END IF;
-  IF NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_b AND player_id IS NULL)
-     OR NOT EXISTS (SELECT 1 FROM payments WHERE id = v_pay_b AND user_id IS NULL AND status = 'paid') THEN
-    RAISE EXCEPTION 'I9 FAIL: the registration or payment did not survive the account';
+  DELETE FROM user_global_roles WHERE user_id = v_b;
+  BEGIN
+    DELETE FROM users WHERE id = v_b;
+    RAISE EXCEPTION 'I9 FAIL: an account that paid for a checkout was deleted';
+  EXCEPTION WHEN foreign_key_violation THEN
+    IF SQLERRM NOT LIKE '%checkout_attempts_payer_user_id_fkey%' THEN RAISE; END IF;
+  END;
+  IF NOT EXISTS (SELECT 1 FROM players WHERE id = v_pb)
+     OR NOT EXISTS (SELECT 1 FROM registrations WHERE id = v_reg_b AND player_id = v_pb)
+     OR NOT EXISTS (SELECT 1 FROM test.payment_lines WHERE id = v_pay_b AND user_id = v_b AND status = 'paid') THEN
+    RAISE EXCEPTION 'I9 FAIL: the payer''s player, registration or payment changed';
   END IF;
-  RAISE NOTICE 'I9 PASS — the financial rows outlive the account';
+  RAISE NOTICE 'I9 PASS — an account goes with its player row; a payer''s account stays with its money records';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

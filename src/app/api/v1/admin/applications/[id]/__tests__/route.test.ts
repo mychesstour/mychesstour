@@ -202,8 +202,8 @@ describe("GET /api/v1/admin/applications/:id", () => {
     });
     const { data } = await res.json();
     expect(data).toMatchObject({
-      approval_status: "pending",
-      rejection_reason: null,
+      status: "pending",
+      review_note: null,
       reviewed_at: null,
       past_tournament_refs: "Penang Open 2025 — 80 participants",
     });
@@ -308,7 +308,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       data: {
         id: APP_ID,
         name: "Penang Chess Club",
-        approval_status: "approved",
+        status: "approved",
         reviewed_at: "2026-05-01T00:00:00Z",
       },
       error: null,
@@ -451,7 +451,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       });
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json.data.approval_status).toBe("approved");
+      expect(json.data.status).toBe("approved");
     });
 
     it("registers the payout bank account with CHIP Send after the response", async () => {
@@ -529,7 +529,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
         data: {
           id: APP_ID,
           name: "Penang Chess Club",
-          approval_status: "rejected",
+          status: "rejected",
           reviewed_at: "2026-05-01T00:00:00Z",
         },
         error: null,
@@ -543,7 +543,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       );
       expect(res.status).toBe(200);
       const json = await res.json();
-      expect(json.data.approval_status).toBe("rejected");
+      expect(json.data.status).toBe("rejected");
     });
 
     it("does not register a bank account for a rejected application", async () => {
@@ -629,7 +629,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
 
     it("sends nothing again when an approved application is approved twice", async () => {
       mockAdminRpc.mockResolvedValue({
-        data: { id: APP_ID, approval_status: "approved", already_reviewed: true },
+        data: { id: APP_ID, status: "approved", already_reviewed: true },
         error: null,
       });
       const res = await PATCH(makePatchRequest(), {

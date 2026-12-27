@@ -21,7 +21,7 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "gender, nationality, fide_id, mcf_id:national_rating_id, ...player_details(date_of_birth)";
+  "gender, nationality, fide_id, national_rating_id, ...player_details(date_of_birth)";
 
 export const MCF_COUNTRY = "MY";
 
@@ -30,7 +30,7 @@ export interface ExistingProfileFields {
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;
-  mcf_id: number | null;
+  national_rating_id: number | null;
 }
 
 export interface ProfileFieldsResult {
@@ -57,7 +57,7 @@ function setOnceError(field: string): string {
 
 function readPositiveInteger(
   body: Record<string, unknown>,
-  field: "fide_id" | "mcf_id",
+  field: "fide_id" | "national_rating_id",
   existing: number | null | undefined,
   update: UpdateProfilePayload,
   errors: string[],
@@ -119,7 +119,13 @@ export function validateProfileFields(
   }
 
   readPositiveInteger(body, "fide_id", existing?.fide_id, update, errors);
-  readPositiveInteger(body, "mcf_id", existing?.mcf_id, update, errors);
+  readPositiveInteger(
+    body,
+    "national_rating_id",
+    existing?.national_rating_id,
+    update,
+    errors,
+  );
 
   if ("national_rating" in body) {
     errors.push("national_rating is read from MCF and cannot be edited");
@@ -251,14 +257,15 @@ export async function resolveNewFideId(
 }
 
 export function splitProfileUpdate(update: UpdateProfilePayload) {
-  const { mcf_id, date_of_birth, ...rest } = update;
+  const { national_rating_id, date_of_birth, ...rest } = update;
   const players =
-    mcf_id === undefined
+    national_rating_id === undefined
       ? rest
       : {
           ...rest,
-          national_rating_id: mcf_id,
-          national_rating_country: mcf_id === null ? null : MCF_COUNTRY,
+          national_rating_id,
+          national_rating_country:
+            national_rating_id === null ? null : MCF_COUNTRY,
         };
   const details = date_of_birth == null ? {} : { date_of_birth };
   return { players, details };
@@ -269,11 +276,15 @@ export async function checkNationalIdListed(
   existing: Partial<ExistingProfileFields> | null,
   context: string,
 ): Promise<NextResponse | null> {
-  if (update.mcf_id == null || update.mcf_id === existing?.mcf_id) return null;
+  if (
+    update.national_rating_id == null ||
+    update.national_rating_id === existing?.national_rating_id
+  )
+    return null;
   const { data, error } = await supabaseAdmin
     .from("national_players")
     .select("id")
-    .eq("id", update.mcf_id)
+    .eq("id", update.national_rating_id)
     .eq("country", MCF_COUNTRY)
     .maybeSingle();
   if (error) {
@@ -284,30 +295,33 @@ export async function checkNationalIdListed(
     {
       error: {
         code: "VALIDATION_ERROR",
-        message: errorText("mcfNotFound", { id: update.mcf_id }),
+        message: errorText("mcfNotFound", { id: update.national_rating_id }),
       },
     },
     { status: 400 },
   );
 }
 
-type PlayerIdField = "fide_id" | "mcf_id";
+type PlayerIdField = "fide_id" | "national_rating_id";
 
-const PLAYER_ID_FIELDS: readonly PlayerIdField[] = ["fide_id", "mcf_id"];
+const PLAYER_ID_FIELDS: readonly PlayerIdField[] = [
+  "fide_id",
+  "national_rating_id",
+];
 
 const PLAYER_ID_LABELS: Record<PlayerIdField, string> = {
   fide_id: "FIDE ID",
-  mcf_id: "MCF ID",
+  national_rating_id: "MCF ID",
 };
 
 const PLAYER_ID_INDEXES: Record<PlayerIdField, string> = {
   fide_id: "uq_players_fide_id",
-  mcf_id: "uq_players_national_rating",
+  national_rating_id: "uq_players_national_rating",
 };
 
 const PLAYER_ID_FILTERS: Record<PlayerIdField, (value: number) => string> = {
   fide_id: (value) => `fide_id.eq.${value}`,
-  mcf_id: (value) =>
+  national_rating_id: (value) =>
     `and(national_rating_country.eq.${MCF_COUNTRY},national_rating_id.eq.${value})`,
 };
 
@@ -344,7 +358,7 @@ export async function checkPlayerIdsAvailable(
 
   const { data, error } = await supabaseAdmin
     .from("players")
-    .select("fide_id, mcf_id:national_rating_id")
+    .select("fide_id, national_rating_id")
     .neq("id", playerId)
     .or(
       changed

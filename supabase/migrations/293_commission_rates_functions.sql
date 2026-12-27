@@ -5,6 +5,20 @@
 -- can get around it.
 -- =============================================================================
 
+-- The lowest a paid entry can cost, in sen: RM5. The one definition: an entry
+-- fee and its early-bird price can't be lower (321), and a plan's minimum
+-- commission can't be higher, so commission never exceeds the fee it comes out
+-- of. Lower it only once every plan's minimum is at or under the new value.
+-- MIN_PAID_FEE_CENTS (src/lib/tournaments/entry-fees.ts) must match.
+CREATE FUNCTION min_paid_entry_cents()
+RETURNS integer
+LANGUAGE sql
+IMMUTABLE
+SET search_path = public
+AS $$
+  SELECT 500;
+$$;
+
 -- A plan's commission terms (the change row: rate and min_cents) in effect
 -- at a moment. A cancelled change never took effect (cancel_commission_change
 -- refuses one that has), so it is skipped at every moment. NULL when the plan
@@ -29,7 +43,8 @@ $$;
 --   COMMISSION_FORBIDDEN (42501)          p_admin_id lacks
 --                                         platform.commission.schedule
 --   INVALID_COMMISSION_RATE (22023)       rate outside 0–99.99 or more than
---                                         2 decimals, or a negative minimum
+--                                         2 decimals, or a minimum that is
+--                                         negative or over min_paid_entry_cents()
 --   COMMISSION_CHANGE_PENDING (P0001)     the plan already has a change not
 --                                         yet in effect; cancel it first
 --   COMMISSION_RATE_UNCHANGED (P0001)     same rate and minimum as now
@@ -57,9 +72,9 @@ BEGIN
   PERFORM assert_global_permission(p_admin_id, 'platform.commission.schedule', 'COMMISSION_FORBIDDEN');
   IF p_plan IS NULL
      OR p_rate IS NULL OR p_rate < 0 OR p_rate > 99.99 OR p_rate <> round(p_rate, 2)
-     OR p_min_cents IS NULL OR p_min_cents < 0 THEN
-    RAISE EXCEPTION 'INVALID_COMMISSION_RATE: a plan, a rate from 0 to 99.99 with at most 2 decimal places and a minimum of 0 or more are required, got % / % / %',
-      p_plan, p_rate, p_min_cents
+     OR p_min_cents IS NULL OR p_min_cents < 0 OR p_min_cents > min_paid_entry_cents() THEN
+    RAISE EXCEPTION 'INVALID_COMMISSION_RATE: a plan, a rate from 0 to 99.99 with at most 2 decimal places and a minimum from 0 to % sen are required, got % / % / %',
+      min_paid_entry_cents(), p_plan, p_rate, p_min_cents
       USING ERRCODE = '22023';
   END IF;
 

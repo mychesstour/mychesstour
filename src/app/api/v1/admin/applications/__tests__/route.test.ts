@@ -249,8 +249,8 @@ describe("GET /api/v1/admin/applications", () => {
       expect(app).toHaveProperty("description");
       expect(app).toHaveProperty("email");
       expect(app).toHaveProperty("phone");
-      expect(app).toHaveProperty("approval_status");
-      expect(app).toHaveProperty("rejection_reason");
+      expect(app).toHaveProperty("status");
+      expect(app).toHaveProperty("review_note");
       expect(app).toHaveProperty("created_at");
       expect(app).toHaveProperty("reviewed_at");
     });
@@ -312,17 +312,17 @@ describe("GET /api/v1/admin/applications", () => {
         (a: { id: string }) => a.id === ORG_ID_1,
       );
       expect(pending.name).toBe("Penang Chess Club");
-      expect(pending.approval_status).toBe("pending");
+      expect(pending.status).toBe("pending");
       expect(pending.reviewed_at).toBeNull();
     });
 
-    it("includes rejection_reason for rejected applications", async () => {
+    it("includes review_note for rejected applications", async () => {
       const res = await GET(makeRequest());
       const { data } = await res.json();
       const rejected = data.applications.find(
         (a: { id: string }) => a.id === ORG_ID_3,
       );
-      expect(rejected.rejection_reason).toBe(
+      expect(rejected.review_note).toBe(
         "Insufficient information provided",
       );
     });

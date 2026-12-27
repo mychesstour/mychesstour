@@ -43,7 +43,8 @@ DECLARE
   v_state       text;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
-  INSERT INTO organizations (name, entity_type) VALUES ('REGISTER DEPENDENT ORG', 'individual') RETURNING id INTO v_org;
+  v_org := test.organization('REGISTER DEPENDENT ORG');
+  INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   v_guardian := test.account('regdep-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
   v_stranger := test.account('regdep-stranger@test.local', 'Stan', 'Stranger', gen_random_uuid());
   v_helper := test.account('regdep-helper@test.local', 'Hana', 'Helper', gen_random_uuid());
@@ -88,7 +89,7 @@ BEGIN
 
   SELECT r.player_id, p.user_id AS payer
     INTO v_row
-    FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+    FROM registrations r JOIN test.payment_lines p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.player_id IS DISTINCT FROM test.pid(v_child)
      OR v_row.payer IS DISTINCT FROM v_guardian
@@ -99,7 +100,7 @@ BEGIN
 
   -- ===== R2 ===============================================================
   v_res := test.create_registration_with_payment(test.pid(v_stranger), v_tournament, 'standard', 4000);
-  SELECT user_id AS payer INTO v_row FROM payments
+  SELECT user_id AS payer INTO v_row FROM test.payment_lines
     WHERE id = (v_res->>'payment_id')::bigint;
   IF v_row.payer IS DISTINCT FROM v_stranger THEN
     RAISE EXCEPTION 'R2 FAIL: a self registration was paid by %', v_row.payer;
@@ -138,7 +139,7 @@ BEGIN
 
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_helper);
   SELECT p.user_id AS payer INTO v_row
-    FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+    FROM registrations r JOIN test.payment_lines p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.payer IS DISTINCT FROM v_helper THEN
     RAISE EXCEPTION 'R5 FAIL: after the helper''s retry the row is %', row_to_json(v_row);
@@ -147,7 +148,7 @@ BEGIN
   PERFORM test.settle_registration_payment((v_res->>'payment_id')::bigint, false, NULL);
   v_res := test.start_new_payment_attempt(v_reg, 'standard', 4000, p_payer_user_id => v_adult);
   SELECT p.user_id AS payer INTO v_row
-    FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+    FROM registrations r JOIN test.payment_lines p ON p.id = r.current_payment_id
     WHERE r.id = v_reg;
   IF v_row.payer IS DISTINCT FROM v_adult THEN
     RAISE EXCEPTION 'R5 FAIL: after the player''s own retry the row is %', row_to_json(v_row);

@@ -78,9 +78,10 @@ interface Participant {
   name: string;
   fide_id: number | null;
   rating: number | null;
-  fee_tier: string;
+  tier: string;
   status: string;
-  created_at: string;
+  charged_back: boolean;
+  registered_at: string;
 }
 
 interface Refund {
@@ -88,6 +89,7 @@ interface Refund {
   player_name: string;
   amount_cents: number;
   state: RefundState;
+  paid_twice: boolean;
   created_at: string;
   processed_at: string | null;
 }
@@ -135,6 +137,9 @@ const STATUS_CLASS: Record<TournamentStatus, string> = {
   cancelled: "bg-danger/15 text-danger border border-danger/20",
 };
 
+const NOT_ELIGIBLE_CLASS =
+  "bg-danger/15 text-danger border border-danger/20 whitespace-nowrap";
+
 const REG_STATUSES = ["confirmed", "pending_payment"] as const;
 type RegStatus = (typeof REG_STATUSES)[number];
 
@@ -163,8 +168,8 @@ function toTitleCase(str: string): string {
   return str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// Refunds to this tournament's players (today: one per paid player when the
-// tournament is cancelled). Explains why the tournament's revenue, and so its
+// Refunds to this tournament's players (a cancellation, a date change or an
+// entry paid for twice). Explains why the tournament's revenue, and so its
 // payout, dropped (#511).
 function RefundsSection({
   refunds,
@@ -223,6 +228,11 @@ function RefundsSection({
                 >
                   <td className="font-lato text-text-primary px-4 py-3 text-sm font-semibold">
                     {r.player_name}
+                    {r.paid_twice && (
+                      <span className="text-text-muted block text-xs font-normal">
+                        {t("refundPaidTwice")}
+                      </span>
+                    )}
                   </td>
                   <td className="font-lato text-text-secondary px-4 py-3 text-right text-sm whitespace-nowrap">
                     {formatRinggit(r.amount_cents, locale)}
@@ -379,9 +389,8 @@ export default function TournamentManageClient({
       : isOneOf(TIER_TYPES, tier)
         ? tWizard(`tierTypes.${tier}`)
         : toTitleCase(tier);
-  // Offered while the edit policy leaves anything editable: up to the end date
-  // (only the description, once started), never once cancelled. Past the end
-  // date the PATCH route refuses every field, so offering the button would
+  // Offered while the edit policy leaves anything editable: up to the start
+  // date, never once cancelled. From the start date the PATCH route refuses every field, so offering the button would
   // just walk the organizer into a 409. "ongoing" and "completed" are
   // date-derived and never stored, so the status column alone can't answer
   // this; resolve today in the venue's own timezone, exactly as the server
@@ -412,6 +421,8 @@ export default function TournamentManageClient({
 
   // The whole roster, whatever the search box holds: it seeds pairing software.
   const exportUrl = `/api/v1/organizations/${orgId}/tournaments/${tournament.id}/participants/export`;
+
+  const notEligible = participants.filter((p) => p.charged_back).length;
 
   const filtered = participants.filter(
     (p) =>
@@ -486,7 +497,7 @@ export default function TournamentManageClient({
           value={stats.total}
           note={
             tournament.max_participants === null
-              ? t("stats.capacityNotSet")
+              ? t("stats.noCapacityLimit")
               : t("stats.capacity", { count: tournament.max_participants })
           }
         />
@@ -551,7 +562,7 @@ export default function TournamentManageClient({
       <div>
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 className="font-cinzel text-text-primary text-base font-bold tracking-wide">
-            {t("participants", { count: stats.total })}
+            {t("participants", { count: participants.length })}
           </h2>
           {participants.length > 0 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -584,6 +595,12 @@ export default function TournamentManageClient({
             </div>
           )}
         </div>
+
+        {notEligible > 0 && (
+          <p role="status" className="font-lato text-danger mb-3 text-xs">
+            {t("notEligibleNote", { count: notEligible })}
+          </p>
+        )}
 
         {participants.length === 0 ? (
           <div className="card px-5 py-10 text-center">
@@ -631,16 +648,21 @@ export default function TournamentManageClient({
                   </tr>
                 ) : (
                   filtered.map((p) => {
-                    const regStatus = isOneOf(REG_STATUSES, p.status)
+                    const regStatus = p.charged_back
                       ? {
-                          label: t(`regStatus.${p.status}`),
-                          className: REG_STATUS_CLASS[p.status],
+                          label: t("notEligible"),
+                          className: NOT_ELIGIBLE_CLASS,
                         }
-                      : {
-                          label: toTitleCase(p.status),
-                          className:
-                            "bg-bg-raised text-text-muted border border-border",
-                        };
+                      : isOneOf(REG_STATUSES, p.status)
+                        ? {
+                            label: t(`regStatus.${p.status}`),
+                            className: REG_STATUS_CLASS[p.status],
+                          }
+                        : {
+                            label: toTitleCase(p.status),
+                            className:
+                              "bg-bg-raised text-text-muted border border-border",
+                          };
                     return (
                       <tr
                         key={p.id}
@@ -668,7 +690,7 @@ export default function TournamentManageClient({
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-lato text-text-secondary text-sm">
-                            {feeTierLabel(p.fee_tier)}
+                            {feeTierLabel(p.tier)}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -681,7 +703,7 @@ export default function TournamentManageClient({
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-lato text-text-secondary text-sm">
                             {formatInstantDate(
-                              p.created_at,
+                              p.registered_at,
                               resolveTimeZone(tournament.timezone),
                               { withZone: false, locale },
                             )}

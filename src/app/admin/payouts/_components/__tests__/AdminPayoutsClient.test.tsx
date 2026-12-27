@@ -96,11 +96,11 @@ describe("AdminPayoutsClient early payouts", () => {
     request_id: 4,
     kind: "early",
     status: "pending",
-    approval: "pending",
+    request_status: "pending",
     amount_cents: 250000,
     failure_reason: null,
     failure_detail: null,
-    receipt_url: null,
+    chip_receipt_url: null,
     awaiting_budget: false,
     can_resend: false,
     can_retry: false,
@@ -124,7 +124,7 @@ describe("AdminPayoutsClient early payouts", () => {
   it("labels a rejected request as rejected, not pending", () => {
     render(
       <AdminPayoutsClient
-        data={{ candidates: [], payouts: [{ ...EARLY, approval: "rejected" }] }}
+        data={{ candidates: [], payouts: [{ ...EARLY, request_status: "rejected" }] }}
       />,
     );
     expect(screen.getByText("Rejected")).toBeTruthy();
@@ -147,10 +147,10 @@ describe("AdminPayoutsClient early payouts", () => {
               payout_id: "p-1",
               request_id: null,
               kind: "automatic",
-              approval: "approved",
+              request_status: "approved",
               can_resend: true,
             },
-            { ...EARLY, id: "other", approval: "approved" },
+            { ...EARLY, id: "other", request_status: "approved" },
           ],
         }}
       />,
@@ -180,7 +180,7 @@ describe("AdminPayoutsClient early payouts", () => {
               id: "p-2",
               payout_id: "p-2",
               status: "failed",
-              approval: "approved",
+              request_status: "approved",
               can_retry: true,
             },
           ],
@@ -202,7 +202,7 @@ describe("AdminPayoutsClient early payouts", () => {
         data={{
           candidates: [],
           payouts: [
-            { ...EARLY, request_id: null, kind: "automatic", approval: "approved" },
+            { ...EARLY, request_id: null, kind: "automatic", request_status: "approved" },
           ],
         }}
       />,
@@ -219,7 +219,7 @@ describe("AdminPayoutsClient early payouts", () => {
             {
               ...EARLY,
               kind: "automatic",
-              approval: "approved",
+              request_status: "approved",
               status: "failed",
               failure_reason: "The transfer could not be completed.",
               failure_detail: 'chip_send_400: {"message":"invalid bank account"}',

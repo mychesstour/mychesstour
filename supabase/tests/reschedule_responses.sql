@@ -10,7 +10,8 @@
 --   RS2 refusals: someone who can't act for the player
 --       (RESCHEDULE_CHOICE_FORBIDDEN), a refund already taken, a passed
 --       deadline, a cancelled tournament, a refund of a free entry
---       (nothing_to_refund; keep still works), no response (P0002), no choice
+--       (nothing_to_refund; keep still works), a refund of an entry whose
+--       money went back through a chargeback (charged_back), no response (P0002), no choice
 --       (22023)
 --   RS3 CHECKs: a refund choice needs its refund, a responder needs a time,
 --       a choice needs a time
@@ -153,7 +154,7 @@ BEGIN
   v_reg_kid := (v_res->'items'->1->>'registration_id')::uuid;
   v_res := pg_temp.paid(v_b, v_t, test.player_of(v_b));
   v_reg_b := (v_res->'items'->0->>'registration_id')::uuid;
-  v_req := pg_temp.approved_reschedule(v_t, now() + interval '7 days');
+  v_req := pg_temp.approved_reschedule(v_t, now() + interval '3 days');
 
   -- ===== RS1: keep, then refund =============================================
   v_res := choose_reschedule_option(v_reg_kid, v_a, 'keep');
@@ -180,6 +181,13 @@ BEGIN
     pg_temp.error_of(pg_temp.choose_sql(v_reg_a, v_b, 'keep')), 'P0001%RESCHEDULE_CHOICE_FORBIDDEN%');
   PERFORM pg_temp.expect_error('RS2 already refunded',
     pg_temp.error_of(pg_temp.choose_sql(v_reg_kid, v_a, 'keep')), 'P0001%already_refunded%');
+  UPDATE checkout_attempts SET chip_purchase_id = 'rs-cb'
+  WHERE id = (SELECT p.checkout_attempt_id FROM payments p JOIN registrations r ON r.current_payment_id = p.id WHERE r.id = v_reg_b);
+  PERFORM record_chargeback('rs-cb-1', 'rs-cb', (SELECT gross_amount_cents FROM payments
+    WHERE id = (SELECT current_payment_id FROM registrations WHERE id = v_reg_b)));
+  PERFORM pg_temp.expect_error('RS2 charged back',
+    pg_temp.error_of(pg_temp.choose_sql(v_reg_b, v_b, 'refund')), 'P0001%charged_back%');
+  PERFORM record_chargeback_reversal('rs-cb-1', 'rs-cb');
   PERFORM pg_temp.expect_error('RS2 no choice',
     pg_temp.error_of(pg_temp.choose_sql(v_reg_a, v_a, NULL)), '22023%');
   UPDATE payments SET gross_amount_cents = 0, platform_fee_cents = 0, net_amount_cents = 0
@@ -190,7 +198,7 @@ BEGIN
   UPDATE tournament_reschedule_requests SET choice_deadline = now() - interval '1 minute' WHERE id = v_req;
   PERFORM pg_temp.expect_error('RS2 deadline',
     pg_temp.error_of(pg_temp.choose_sql(v_reg_a, v_a, 'refund')), 'P0001%deadline_passed%');
-  UPDATE tournament_reschedule_requests SET choice_deadline = now() + interval '7 days' WHERE id = v_req;
+  UPDATE tournament_reschedule_requests SET choice_deadline = now() + interval '3 days' WHERE id = v_req;
   UPDATE tournaments SET status = 'cancelled' WHERE id = v_t;
   PERFORM pg_temp.expect_error('RS2 cancelled',
     pg_temp.error_of(pg_temp.choose_sql(v_reg_a, v_a, 'refund')), 'P0001%tournament_cancelled%');

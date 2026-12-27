@@ -132,7 +132,7 @@ describe("PATCH /api/v1/admin/oku/:playerId", () => {
       error: null,
     });
     const res = await PATCH(
-      makeReq(USER, { action: "reject", rejection_reason: "Blurry scan" }),
+      makeReq(USER, { action: "reject", review_note: "Blurry scan" }),
       { params: Promise.resolve({ playerId: USER }) },
     );
     expect(res.status).toBe(200);

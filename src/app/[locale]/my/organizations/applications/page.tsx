@@ -4,7 +4,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import ApplicationsClient from "./_components/ApplicationsClient";
 import type { OrgApplication } from "./types";
 import {
@@ -24,7 +24,8 @@ export default async function MyOrganizationsPage() {
     redirect(await localePath("/auth/login"));
   }
 
-  const { data } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data } = await supabase
     .from("organizations")
     .select(`id, name, created_at, ${APPLICATIONS_EMBED}`)
     .eq("created_by", claims.id)

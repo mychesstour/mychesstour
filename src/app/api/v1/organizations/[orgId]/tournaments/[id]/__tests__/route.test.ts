@@ -179,7 +179,8 @@ const VALID_PATCH_BODY = {
   // derives the timezone from it, so "Kuala Lumpur" is not a state.
   venue_state: "W.P. Kuala Lumpur",
   venue_city: "Jalan Pinang, 50088 KL",
-  format: { type: "rapid", system: "swiss", rounds: 9 },
+  format: { type: "rapid", system: "swiss" },
+  rounds: 9,
   time_control: { base_minutes: 15, increment_seconds: 10, delay_seconds: 0 },
   start_date: "2099-09-01",
   end_date: "2099-09-02",
@@ -305,8 +306,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     });
 
     it.each([
-      { format: { type: "bullet", system: "swiss", rounds: 7 } },
-      { format: { type: "rapid", system: "swiss", rounds: 1.5 } },
+      { format: { type: "bullet", system: "swiss" }, rounds: 7 },
+      { format: { type: "rapid", system: "swiss" }, rounds: 1.5 },
       { time_control: { base_minutes: -5 } },
     ])("returns 400 for a format or time control outside the lists: %j", async (body) => {
       setUser();
@@ -325,7 +326,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setTournamentUpdateResult(UPDATED_TOURNAMENT);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          format: { type: "Rapid", system: "Round Robin", rounds: 9 },
+          format: { type: "Rapid", system: "Round Robin" },
+          rounds: 9,
           time_control: { base_minutes: 15, increment_seconds: 10 },
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
@@ -557,7 +559,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
           max_rating: null,
           min_age: null,
           max_age: 12,
-          age_cutoff_date: "2099-01-01",
+          age_cutoff: "january_1",
           nationality: "MY",
           gender: null,
         }),
@@ -574,7 +576,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       });
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          format: { type: "blitz", system: "swiss", rounds: 9 },
+          format: { type: "blitz", system: "swiss" },
+          rounds: 9,
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
@@ -915,7 +918,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
           name: "Renamed Tournament",
           entry_fees: toEntryFees(
             fromEntryFees(stored, "Asia/Kuala_Lumpur"),
-            "Asia/Kuala_Lumpur",
+            { timeZone: "Asia/Kuala_Lumpur" },
           ),
           max_participants: PUBLISHED.max_participants,
         }),
@@ -1030,7 +1033,8 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setPaidRegistrationCount(1);
       const res = await PATCH(
         makeRequest(ORG_ID, TOUR_ID, {
-          format: { type: "rapid", system: "swiss", rounds: 9 },
+          format: { type: "rapid", system: "knockout" },
+          rounds: 9,
           time_control: {
             base_minutes: 15,
             increment_seconds: 10,
@@ -1043,19 +1047,87 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect((await res.json()).error.details).toEqual(["format"]);
     });
 
-    it("still allows moving the registration deadline after a payment", async () => {
+    it("allows changing the rounds after a payment", async () => {
       setUser();
-      setTournamentFetchResult(PUBLISHED);
+      setTournamentFetchResult({ ...PUBLISHED, rounds: 7 });
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
       setPaidRegistrationCount(1);
-      const res = await PATCH(
-        makeRequest(ORG_ID, TOUR_ID, {
-          registration_deadline: "2099-08-15T00:00:00Z",
-        }),
-        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
-      );
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { rounds: 9 }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
       expect(res.status).toBe(200);
+      expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith({
+        rounds: 9,
+      });
     });
+
+    it("409s on changing the rounds once the tournament has started", async () => {
+      setUser();
+      setTournamentFetchResult({
+        ...PUBLISHED,
+        rounds: 7,
+        start_date: "2020-01-01",
+        end_date: "2099-09-02",
+      });
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { rounds: 9 }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["rounds"]);
+    });
+
+    it.each([
+      [0, 60_000, 200],
+      [1, 60_000, 200],
+      [0, -60_000, 409],
+      [1, -60_000, 409],
+    ])(
+      "only moves a published deadline later (%i paid, %i ms)",
+      async (paid, ms, status) => {
+        setUser();
+        setTournamentFetchResult(PUBLISHED);
+        setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+        setPaidRegistrationCount(paid);
+        const res = await PATCH(
+          makeRequest(ORG_ID, TOUR_ID, {
+            registration_deadline: new Date(
+              Date.parse(PUBLISHED.registration_deadline) + ms,
+            ).toISOString(),
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+        );
+
+        expect(res.status).toBe(status);
+        if (status === 200) return;
+        const { error } = await res.json();
+        expect(error.details).toEqual(["registration_deadline"]);
+        expect(error.message).toMatch(/can only move later/);
+      },
+    );
+
+    it.each([
+      [0, 20000, 200],
+      [1, 40000, 200],
+      [1, 20000, 409],
+    ])(
+      "lets prizes grow, not shrink, after a payment (%i paid, %i cents)",
+      async (paid, cash_cents, status) => {
+        setUser();
+        setTournamentFetchResult(PUBLISHED);
+        setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+        setPaidRegistrationCount(paid);
+        const res = await PATCH(
+          makeRequest(ORG_ID, TOUR_ID, {
+            prizes: [{ name: "Open", prizes: [{ placement: 1, cash_cents }] }],
+          }),
+          { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+        );
+
+        expect(res.status).toBe(status);
+        if (status === 200) return;
+        expect((await res.json()).error.message).toMatch(/only be added to/);
+      },
+    );
 
     // Cosmetic fields never lock on payment, so there is nothing to ask the
     // database about.
@@ -1071,7 +1143,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockFrom).not.toHaveBeenCalledWith("checkout_attempts");
     });
 
-    it("allows a description edit once the tournament has started", async () => {
+    it("409s on a description edit once the tournament has started", async () => {
       setUser();
       setTournamentFetchResult(ONGOING_TODAY);
       setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
@@ -1081,7 +1153,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         }),
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
-      expect(res.status).toBe(200);
+      expect(res.status).toBe(409);
     });
 
     it("names the refused field when a started tournament is renamed", async () => {
@@ -1095,7 +1167,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
       );
       expect(res.status).toBe(409);
-      expect((await res.json()).error.details).toEqual(["name"]);
+      expect((await res.json()).error.details).toEqual(["name", "description"]);
     });
 
     it("allows resending unchanged values once the tournament has started", async () => {
@@ -1143,7 +1215,41 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(409);
       const body = await res.json();
       expect(body.error.details).toEqual(["max_participants"]);
-      expect(body.error.message).toMatch(/capacity can only be increased/i);
+      expect(body.error.message).toMatch(/capacity and prizes can only be increased/i);
+    });
+
+    it("allows removing the limit after a payment", async () => {
+      setUser();
+      setTournamentFetchResult(PUBLISHED);
+      setTournamentUpdateResult({ ...UPDATED_TOURNAMENT, status: "published" });
+      setPaidRegistrationCount(1);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, { max_participants: null }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(200);
+    });
+
+    it("409s on adding a limit after a payment", async () => {
+      setUser();
+      setTournamentFetchResult({ ...PUBLISHED, max_participants: null });
+      setPaidRegistrationCount(1);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, { max_participants: 500 }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.details).toEqual(["max_participants"]);
+    });
+
+    it("400s on a maximum below 2 instead of removing the limit", async () => {
+      setUser();
+      setTournamentFetchResult(PUBLISHED);
+      const res = await PATCH(
+        makeRequest(ORG_ID, TOUR_ID, { max_participants: 1 }),
+        { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) },
+      );
+      expect(res.status).toBe(400);
     });
 
     it("allows lowering capacity before anyone has paid", async () => {
@@ -1239,6 +1345,37 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       ]);
     });
 
+    it("422s when an edit empties the schedule", async () => {
+      const schedule = [
+        {
+          title: "Round 1",
+          starts_at: "2099-09-01T09:00:00",
+          ends_at: "2099-09-01T13:00:00",
+        },
+      ];
+      const res = await patchListed({ schedule: [] }, { ...LISTED, schedule });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.details).toEqual([
+        "Add at least one item to the schedule",
+      ]);
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
+    it("allows new dates without the schedule, which moves with them", async () => {
+      const schedule = [
+        {
+          title: "Round 1",
+          starts_at: "2099-09-01T09:00:00",
+          ends_at: "2099-09-01T13:00:00",
+        },
+      ];
+      const res = await patchListed(
+        { start_date: "2099-09-05", end_date: "2099-09-06" },
+        { ...LISTED, schedule },
+      );
+      expect(res.status).toBe(200);
+    });
+
     it("422s when an edit moves the start date into the past", async () => {
       const today = getTodayInTimeZone(LISTED.timezone);
       const res = await patchListed({ start_date: today, end_date: today });
@@ -1248,13 +1385,13 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
     });
 
-    it("422s when an edit moves the deadline into the past", async () => {
+    it("409s when an edit moves the deadline into the past", async () => {
       const res = await patchListed({
         registration_deadline: "2020-01-01T00:00:00Z",
       });
-      expect(res.status).toBe(422);
+      expect(res.status).toBe(409);
       expect((await res.json()).error.details).toEqual([
-        "Registration deadline must be a future date",
+        "registration_deadline",
       ]);
     });
 
@@ -1426,6 +1563,18 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
   });
 
   describe("database errors", () => {
+    it.each([
+      ["23514", "REGISTRATION_DEADLINE_LATE: 1 hour", 422],
+      ["23505", 'violates "uq_tournaments_name_published"', 409],
+    ])("maps %s %s to a %i", async (code, message, status) => {
+      setUser();
+      setTournamentUpdateResult(null, { code, message });
+      const res = await PATCH(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(status);
+    });
+
     it("returns 500 when the update fails", async () => {
       setUser();
       setTournamentUpdateResult(null, { message: "DB constraint violation" });
@@ -1538,6 +1687,19 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
+    it("409s prizes a payment made final in the meantime", async () => {
+      setUser();
+      setTournamentUpdateResult(null, {
+        code: "P0001",
+        message: "PRIZES_REDUCED: tournament x",
+      });
+      const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { prizes: [] }), {
+        params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+      });
+      expect(res.status).toBe(409);
+      expect((await res.json()).error.message).toMatch(/only be added to/);
+    });
+
     it("409s prizes once a winner is recorded", async () => {
       setUser();
       setTournamentUpdateResult(null, {
@@ -1644,6 +1806,85 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(res.status).toBe(422);
     });
 
+    describe("the age cutoff", () => {
+      const patchWith = async (
+        stored: Record<string, unknown>,
+        body: Record<string, unknown>,
+      ) => {
+        setUser();
+        setTournamentFetchResult({
+          ...EXISTING_TOURNAMENT,
+          max_age: 12,
+          ...stored,
+        });
+        return PATCH(makeRequest(ORG_ID, TOUR_ID, body), {
+          params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
+        });
+      };
+
+      it("changes on its own", async () => {
+        const res = await patchWith(
+          { age_cutoff: "january_1" },
+          { age_cutoff: "december_31" },
+        );
+        expect(res.status).toBe(200);
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+          expect.objectContaining({ age_cutoff: "december_31" }),
+        );
+      });
+
+      it("isn't touched when the start date moves", async () => {
+        const res = await patchWith(
+          { age_cutoff: "birthday" },
+          { start_date: "2099-09-02" },
+        );
+        expect(res.status).toBe(200);
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+          expect.not.objectContaining({ age_cutoff: expect.anything() }),
+        );
+      });
+
+      it("survives an edit to the restrictions that doesn't mention it", async () => {
+        const res = await patchWith(
+          { age_cutoff: "december_31" },
+          { restrictions: [{ type: "age", max: 14 }] },
+        );
+        expect(res.status).toBe(200);
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenCalledWith(
+          expect.objectContaining({ max_age: 14, age_cutoff: "december_31" }),
+        );
+      });
+
+      it("goes with the last age rule, and stays for an age-based fee", async () => {
+        const stored = {
+          max_rating: 1600,
+          age_cutoff: "december_31",
+          fees: [feeRow({ tier: "age_based", max_age: 12 })],
+        };
+        await patchWith(stored, { restrictions: [] });
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({
+            max_age: null,
+            max_rating: null,
+            age_cutoff: "december_31",
+          }),
+        );
+        await patchWith({ ...stored, fees: [] }, { restrictions: [] });
+        expect(mockTournamentUpdateBuilder.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ max_age: null, age_cutoff: null }),
+        );
+      });
+
+      it("refuses a value outside the list", async () => {
+        const res = await patchWith(
+          { age_cutoff: "january_1" },
+          { age_cutoff: "easter" },
+        );
+        expect(res.status).toBe(400);
+        expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
+      });
+    });
+
     it("gives the tournament an age cutoff when an age-based fee is added", async () => {
       setUser();
       await PATCH(
@@ -1658,7 +1899,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockRpc).toHaveBeenCalledWith(
         "update_tournament",
         expect.objectContaining({
-          p_columns: { age_cutoff_date: expect.stringMatching(/-01-01$/) },
+          p_columns: { age_cutoff: "january_1" },
         }),
       );
     });
@@ -1667,7 +1908,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       setTournamentFetchResult({
         ...EXISTING_TOURNAMENT,
-        age_cutoff_date: "2099-01-01",
+        age_cutoff: "january_1",
         fees: [
           feeRow({ amount_cents: 4000 }),
           feeRow({ id: 2, tier: "age_based", amount_cents: 2000, max_age: 12 }),
@@ -1688,7 +1929,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         p_user_id: appIdFor(USER_ID),
         p_columns: expect.objectContaining({
           name: "No Age Fee",
-          age_cutoff_date: null,
+          age_cutoff: null,
         }),
         p_fees: [
           expect.objectContaining({ tier: "standard", amount_cents: 4000 }),

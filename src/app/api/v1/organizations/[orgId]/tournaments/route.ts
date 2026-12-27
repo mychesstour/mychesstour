@@ -1,3 +1,4 @@
+import { DEFAULT_AGE_CUTOFF, isAgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   getAuthClaims,
@@ -14,10 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
-import {
-  ageCutoffDate,
-  restrictionColumnsFromInput,
-} from "@/lib/tournaments/restrictions";
+import { restrictionColumnsFromInput } from "@/lib/tournaments/restrictions";
 import {
   parseEntryFees,
   replaceEntryFees,
@@ -32,6 +30,8 @@ import {
 } from "@/app/api/v1/organizations/_lib/prizes";
 import {
   formatColumnsFromInput,
+  maxParticipantsFromInput,
+  roundsFromInput,
   timeControlColumnsFromInput,
   timeControlFitsCategory,
 } from "@/lib/tournaments/format";
@@ -42,7 +42,6 @@ const UUID_RE =
 interface FormatInput {
   type?: string;
   system?: string;
-  rounds?: number;
 }
 
 interface TimeControlInput {
@@ -67,6 +66,7 @@ interface CreateTournamentBody {
   venue_country?: unknown;
   // No `timezone`: it is derived from venue_country + venue_state, not accepted.
   format?: FormatInput;
+  rounds?: unknown;
   time_control?: TimeControlInput;
   start_date?: unknown;
   end_date?: unknown;
@@ -77,6 +77,7 @@ interface CreateTournamentBody {
   entry_fees?: unknown;
   prizes?: unknown;
   restrictions?: Restriction[];
+  age_cutoff?: unknown;
   schedule?: unknown;
 }
 
@@ -218,10 +219,18 @@ async function handlePost(
   const end_date = optionalText(body.end_date);
   const registration_deadline = optionalText(body.registration_deadline);
 
-  const max_participants =
-    typeof body.max_participants === "number" && body.max_participants >= 2
-      ? body.max_participants
-      : null;
+  const max_participants = maxParticipantsFromInput(body.max_participants);
+  if (max_participants === undefined) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("maxParticipantsInvalid"),
+        },
+      },
+      { status: 400 },
+    );
+  }
 
   const is_fide_rated =
     typeof body.is_fide_rated === "boolean" ? body.is_fide_rated : false;
@@ -231,8 +240,9 @@ async function handlePost(
       : false;
 
   const format = formatColumnsFromInput(body.format ?? {});
+  const rounds = roundsFromInput(body.rounds);
   const time_control = timeControlColumnsFromInput(body.time_control ?? {});
-  if (!format || !time_control) {
+  if (!format || rounds === undefined || !time_control) {
     return NextResponse.json(
       {
         error: {
@@ -270,7 +280,19 @@ async function handlePost(
   const prizes = parsePrizes(body.prizes ?? []);
   if (!prizes.ok) return prizes.response;
 
-  const restricted = restrictionColumnsFromInput(body.restrictions, start_date);
+  const ageCutoff = body.age_cutoff ?? DEFAULT_AGE_CUTOFF;
+  if (!isAgeCutoff(ageCutoff)) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "VALIDATION_ERROR",
+          message: errorText("invalidRestrictions"),
+        },
+      },
+      { status: 400 },
+    );
+  }
+  const restricted = restrictionColumnsFromInput(body.restrictions, ageCutoff);
   if (!restricted.ok) {
     return NextResponse.json(
       {
@@ -287,10 +309,10 @@ async function handlePost(
     );
   }
   if (
-    restricted.columns.age_cutoff_date === null &&
+    restricted.columns.age_cutoff === null &&
     entryFees.fees.some((f) => f.tier === "age_based")
   ) {
-    restricted.columns.age_cutoff_date = ageCutoffDate(start_date);
+    restricted.columns.age_cutoff = ageCutoff;
   }
 
   const { data: tournament, error: insertError } = await supabaseAdmin
@@ -308,6 +330,7 @@ async function handlePost(
       end_date,
       registration_deadline,
       ...format,
+      rounds,
       ...time_control,
       is_fide_rated,
       is_national_rated,

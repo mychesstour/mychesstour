@@ -2,7 +2,7 @@ import type { Database } from "@/services/supabase/database.types";
 
 export type PrizeItem = Database["public"]["Enums"]["prize_item"];
 
-const PRIZE_ITEMS: readonly PrizeItem[] = [
+export const PRIZE_ITEMS: readonly PrizeItem[] = [
   "trophy",
   "medal",
   "certificate",
@@ -190,6 +190,29 @@ export function samePrizeCategories(
     const keys = category.prizes.map(prizeKey).sort();
     const otherKeys = other.prizes.map(prizeKey).sort();
     return keys.every((key, i) => key === otherKeys[i]);
+  });
+}
+
+function keepsPrize(before: PrizeInput, after: PrizeInput): boolean {
+  return (
+    after.placement === before.placement &&
+    (after.cash_cents ?? 0) >= (before.cash_cents ?? 0) &&
+    before.items.every((item) => after.items.includes(item)) &&
+    (after.description ?? "").includes(before.description ?? "")
+  );
+}
+
+export function prizesOnlyImproved(
+  before: readonly PrizeCategoryInput[],
+  after: readonly PrizeCategoryInput[],
+): boolean {
+  const key = (name: string) => name.trim().toLowerCase();
+  const byName = new Map(after.map((c) => [key(c.name), c.prizes]));
+  return before.every((category) => {
+    const prizes = byName.get(key(category.name)) ?? [];
+    return category.prizes.every((prize) =>
+      prizes.some((next) => keepsPrize(prize, next)),
+    );
   });
 }
 
