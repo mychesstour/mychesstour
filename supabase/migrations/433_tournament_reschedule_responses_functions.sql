@@ -90,11 +90,11 @@ BEGIN
 
     INSERT INTO refunds (registration_id, payment_id, reason, created_at)
     VALUES (p_registration_id, v_payment_id, 'tournament_rescheduled', v_now)
-    ON CONFLICT (registration_id) DO NOTHING
+    ON CONFLICT (payment_id) DO NOTHING
     RETURNING id INTO v_refund_id;
 
     IF v_refund_id IS NULL THEN
-      SELECT id INTO v_refund_id FROM refunds WHERE registration_id = p_registration_id;
+      SELECT id INTO v_refund_id FROM refunds WHERE payment_id = v_payment_id;
     END IF;
 
     UPDATE registrations

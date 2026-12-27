@@ -83,7 +83,7 @@ BEGIN
         AND r.status = 'confirmed'
         AND c.status = 'paid'
         AND NOT is_payment_charged_back(p.id)
-        AND NOT EXISTS (SELECT 1 FROM refunds f WHERE f.registration_id = r.id);
+        AND NOT EXISTS (SELECT 1 FROM refunds f WHERE f.payment_id = p.id);
 
       -- A refund already waiting is still owed from the same money. One can
       -- wait after a payout when a dispute closed as lost is reversed.
@@ -131,7 +131,7 @@ BEGIN
       AND c.status = 'paid'
       AND p.gross_amount_cents > 0
       AND NOT is_payment_charged_back(p.id)
-    ON CONFLICT (registration_id) DO NOTHING;
+    ON CONFLICT (payment_id) DO NOTHING;
   END IF;
 
   RETURN jsonb_build_object(

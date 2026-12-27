@@ -55,6 +55,7 @@ interface ManageRefund {
   player_name: string;
   amount_cents: number;
   state: RefundState;
+  paid_twice: boolean;
   created_at: string;
   /** When it cleared; set exactly when state is "refunded". */
   processed_at: string | null;
@@ -306,7 +307,7 @@ async function loadTournamentManageData(
     const { data: refundRows, error: refundErr } = await supabaseAdmin
       .from("refunds")
       .select(
-        "id, registration_id, created_at, processed_at, failed_at, registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
+        "id, registration_id, reason, created_at, processed_at, failed_at, registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
       )
       .eq("registration.tournament_id", id)
       .order("created_at", { ascending: true });
@@ -322,6 +323,7 @@ async function loadTournamentManageData(
       player_name: names.get(r.registration_id) ?? "Player",
       amount_cents: r.payment.gross_amount_cents,
       state: refundState(r),
+      paid_twice: r.reason === "duplicate_payment",
       created_at: r.created_at,
       processed_at: r.processed_at,
     }));

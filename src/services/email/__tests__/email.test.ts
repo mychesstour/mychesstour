@@ -1159,6 +1159,24 @@ describe("sendRefundOutcomeEmail", () => {
     expect(sent().html).toContain("you paid for Aina Rahman&#39;s entry to");
   });
 
+  it("explains a refund of a second payment for the same entry (#1006)", async () => {
+    await sendRefundOutcomeEmail("p@example.com", { ...base, duplicate: true, completed: true }, "en");
+    expect(sent().html).toContain(
+      "|Your entry was paid for twice, so the extra payment is being returned. This doesn&#39;t change your entry. Your refund for|",
+    );
+
+    mockSend.mockClear();
+    await sendRefundOutcomeEmail("g@example.com", {
+      ...base,
+      aboutPlayer: "Aina Rahman",
+      duplicate: true,
+      completed: false,
+    }, "ms");
+    expect(sent().html).toContain(
+      "|Penyertaan Aina Rahman telah dibayar dua kali, jadi bayaran lebihan itu dikembalikan. Penyertaan itu tidak berubah. Kami cuba membayar balik",
+    );
+  });
+
   it("names the dependent when a refund fails (#716)", async () => {
     await sendRefundOutcomeEmail("g@example.com", {
       ...base,

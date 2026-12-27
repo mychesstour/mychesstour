@@ -18,7 +18,12 @@
 --   H6  a late paid during a reschedule's choice window, from a checkout
 --       started before the approval, opens a choice; one started after doesn't
 --   H7  a paid line whose registration is already confirmed on another payment
---       returns duplicate_payment and changes nothing about the registration
+--       returns duplicate_payment, changes nothing about the registration and
+--       queues a refund of the second line, which the sweep sends; the payout
+--       waits for it, and the organizer is owed one entry again once it settles
+--       (#1006)
+--   H8  a tournament cancelled after that refunds the entry's own line too, and
+--       each CHIP refund id settles its own line
 --
 -- HOW TO RUN: paste into the Supabase SQL editor AFTER applying the current
 -- migrations. Runs inside a transaction that ROLLBACKs, so it builds throwaway
@@ -88,6 +93,8 @@ DECLARE
   v_status   text;
   v_req      integer;
   v_pay      bigint;
+  v_line2    bigint;
+  v_refund   integer;
 BEGIN
   v_owner := test.account('ch-owner@test.local', 'O', 'T');
   SELECT array_agg(test.account(format('ch-player-%s@test.local', i), 'P' || i, 'T') ORDER BY i)
@@ -259,7 +266,54 @@ BEGIN
      OR (SELECT status::text FROM registrations WHERE id = v_reg) <> 'confirmed' THEN
     RAISE EXCEPTION 'H7 FAIL: the duplicate moved the registration';
   END IF;
-  RAISE NOTICE 'H7 PASS — a second paid line for a confirmed registration returns duplicate_payment';
+  SELECT id INTO v_line2 FROM payments WHERE checkout_attempt_id = v_attempt;
+  SELECT id INTO v_refund FROM refunds
+  WHERE registration_id = v_reg AND payment_id = v_line2 AND reason = 'duplicate_payment'
+    AND processed_at IS NULL;
+  IF v_refund IS NULL OR (SELECT count(*) FROM refunds WHERE registration_id = v_reg) <> 1 THEN
+    RAISE EXCEPTION 'H7 FAIL: the second payment''s refund was not queued';
+  END IF;
+  IF tournament_payout_block_reason(v_t) IS DISTINCT FROM 'refund_pending' THEN
+    RAISE EXCEPTION 'H7 FAIL: the payout should wait for the refund, got %', tournament_payout_block_reason(v_t);
+  END IF;
+  UPDATE checkout_attempts SET chip_purchase_id = 'dup-extra' WHERE id = v_attempt;
+  UPDATE checkout_attempts SET chip_purchase_id = 'dup-entry' WHERE id = v_attempt2;
+  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '0', 100) WHERE refund_id = v_refund) THEN
+    RAISE EXCEPTION 'H7 FAIL: the sweep does not send the refund';
+  END IF;
+  v_res := claim_refund_fire(v_refund, interval '10 minutes');
+  IF v_res->>'original_chip_purchase_id' IS DISTINCT FROM 'dup-extra'
+     OR (v_res->>'refund_amount_cents')::integer <> 4000 THEN
+    RAISE EXCEPTION 'H7 FAIL: the refund is not of the second purchase: %', v_res;
+  END IF;
+  PERFORM settle_refund(v_refund, 'dup-refund', true);
+  v_res := settle_checkout_attempt(v_attempt, true, 4000);
+  IF (SELECT count(*) FROM refunds WHERE registration_id = v_reg) <> 1
+     OR tournament_payout_block_reason(v_t) IS NOT NULL
+     OR (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t)
+        <> (SELECT net_amount_cents FROM payments WHERE id = v_pay) THEN
+    RAISE EXCEPTION 'H7 FAIL: the organizer should be owed one entry after the refund, owed %',
+      (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t);
+  END IF;
+  RAISE NOTICE 'H7 PASS — a second paid line for a confirmed registration is refunded and never paid out';
+
+  -- ===== H8: the tournament is cancelled after a double payment ==============
+  INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
+  VALUES (v_t, v_owner, 'Venue lost') RETURNING id INTO v_req;
+  PERFORM review_tournament_cancellation(v_req, test.admin('ch-h8-admin@test.local'), 'approve', NULL);
+  IF NOT EXISTS (SELECT 1 FROM refunds
+                 WHERE payment_id = v_pay AND reason = 'tournament_cancelled' AND processed_at IS NULL) THEN
+    RAISE EXCEPTION 'H8 FAIL: the entry''s own payment was not queued for refund';
+  END IF;
+  v_res := record_out_of_band_refund('dup-extra', 'dup-other', 4000);
+  IF (v_res->>'recorded')::boolean THEN
+    RAISE EXCEPTION 'H8 FAIL: the second payment was refunded twice: %', v_res;
+  END IF;
+  PERFORM settle_refund((SELECT id FROM refunds WHERE payment_id = v_pay), 'entry-refund', true);
+  IF (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> 0 THEN
+    RAISE EXCEPTION 'H8 FAIL: nothing should be owed once both payments are back';
+  END IF;
+  RAISE NOTICE 'H8 PASS — both payments go back when the tournament is cancelled, once each';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

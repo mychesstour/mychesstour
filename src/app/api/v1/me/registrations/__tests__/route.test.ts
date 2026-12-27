@@ -78,6 +78,7 @@ function makeRegistration(overrides: Record<string, unknown> = {}) {
     cancellation_reason: null,
     created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
+    current_payment_id: 71,
     tournaments: {
       id: "tournament-1",
       name: "KL Open Rapid 2026",
@@ -383,6 +384,7 @@ describe("GET /api/v1/me/registrations", () => {
             created_at: "2026-03-10T00:00:00Z",
             processed_at: null,
             failed_at: null,
+            payment_id: 71,
             payment: { gross_amount_cents: 4000 },
           },
         ],
@@ -431,12 +433,33 @@ describe("GET /api/v1/me/registrations", () => {
       expect(json.data[0].refund).toBeNull();
     });
 
+    it("leaves out the refund of an extra payment, which isn't for the entry", async () => {
+      setQueryResult([
+        makeRegistration({
+          refunds: [
+            {
+              payment_id: 70,
+              payment: { gross_amount_cents: 5500 },
+              created_at: "2026-03-10T00:00:00Z",
+              processed_at: null,
+              failed_at: null,
+            },
+          ],
+        }),
+      ]);
+
+      const json = await (await GET(makeRequest())).json();
+
+      expect(json.data[0].refund).toBeNull();
+    });
+
     it("returns the refund's state, amount and dates", async () => {
       setQueryResult([
         makeRegistration({
           tournaments: { ...makeRegistration().tournaments, status: "cancelled" },
           refunds: [
             {
+              payment_id: 71,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
               processed_at: "2026-03-11T00:00:00Z",
@@ -464,6 +487,7 @@ describe("GET /api/v1/me/registrations", () => {
         makeRegistration({
           refunds: [
             {
+              payment_id: 71,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
               processed_at: null,

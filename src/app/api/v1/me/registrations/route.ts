@@ -49,6 +49,7 @@ type TournamentRow = {
 };
 
 type RefundRow = {
+  payment_id: number;
   created_at: string;
   payment: { gross_amount_cents: number };
   processed_at: string | null;
@@ -227,7 +228,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
-      refunds!refunds_registration_id_fkey (created_at, processed_at, failed_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
+      refunds!refunds_registration_id_fkey (payment_id, created_at, processed_at, failed_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
     )
     .in("player_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
@@ -271,9 +272,9 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const formatted = rows.map((row) => {
-    // Today only a tournament cancellation creates a refund (#477), so this is
-    // how a player follows the money the cancellation email promised (#511).
-    const refund = registrationRefund(row.refunds);
+    // The refund of the entry itself: how a player follows the money the
+    // cancellation email promised (#511). An extra payment's refund isn't shown.
+    const refund = registrationRefund(row.refunds, row.current_payment_id);
 
     const dependentName = dependentNames.get(row.player_id ?? "");
 

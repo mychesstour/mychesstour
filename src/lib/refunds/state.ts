@@ -9,8 +9,9 @@ export function refundState(refund: {
   return "processing";
 }
 
-export function registrationRefund<T>(
+export function registrationRefund<T extends { payment_id: number }>(
   refunds: readonly T[] | null | undefined,
+  currentPaymentId: number | null,
 ): T | null {
-  return refunds?.[0] ?? null;
+  return refunds?.find((r) => r.payment_id === currentPaymentId) ?? null;
 }

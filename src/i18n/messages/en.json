@@ -1785,6 +1785,7 @@
     },
     "refunds": "Refunds ({count})",
     "refundsExplain": "{summary}. Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it. Refunds that have cleared are deducted from this tournament's revenue.",
+    "refundPaidTwice": "Paid twice. The entry stays.",
     "refundsFailed": "A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them.",
     "chargebacks": "Chargebacks ({count})",
     "chargebacksExplain": "A payer disputed these payments with their card issuer or e-wallet, and the money was taken back. A chargeback comes off this tournament's revenue as a refund would, unless the dispute is reversed. While one is disputed, payouts for this tournament are on hold. The players stay on the participant list, but are marked as not eligible to play unless the dispute is reversed. A place is freed once the dispute is lost.",
@@ -2326,6 +2327,7 @@
       "subject": "{subject, select, self {You''re registered for {tournament}} other {{player} is registered for {tournament}}}"
     },
     "refund": {
+      "duplicate": "{subject, select, self {Your entry was paid for twice, so the extra payment is being returned. This doesn''t change your entry.} other {{player}''s entry was paid for twice, so the extra payment is being returned. This doesn''t change the entry.}}",
       "lead": "{completed, select, yes {{subject, select, self {Your refund for} other {The refund for {player}''s entry to}}} other {{subject, select, self {We tried to refund {amount} for} other {We tried to refund {amount} for {player}''s entry to}}}}",
       "footerReason": "{subject, select, self {You received this email because you were registered for} other {You received this email because you paid for {player}''s entry to}}",
       "subject": "{completed, select, yes {{subject, select, self {Your refund for {tournament} is on its way} other {The refund for {player}''s entry to {tournament} is on its way}}} other {{subject, select, self {Action needed: your refund for {tournament} was not completed} other {Action needed: the refund for {player}''s entry to {tournament} was not completed}}}}"

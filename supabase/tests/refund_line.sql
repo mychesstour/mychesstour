@@ -150,13 +150,13 @@ BEGIN
   -- ===== L3: the registration's own line, once ==============================
   PERFORM pg_temp.expect_error('L3 another registration''s line',
     pg_temp.error_of(format(
-      'INSERT INTO refunds (registration_id, payment_id, reason) VALUES (%L, %s, ''tournament_cancelled'')', v_reg_kid, v_line_a)),
+      'INSERT INTO refunds (registration_id, payment_id, reason) VALUES (%L, %s, ''tournament_cancelled'')', v_reg_a, v_line_kid)),
     '23503%refunds_payment_id_registration_id_fkey%');
   PERFORM pg_temp.expect_error('L3 twice',
     pg_temp.error_of(format(
       'INSERT INTO refunds (registration_id, payment_id, reason) VALUES (%L, %s, ''chip_dashboard'')', v_reg_a, v_line_a)),
-    '23505%uq_refunds_per_registration%');
-  RAISE NOTICE 'L3 PASS — the line is the registration''s own, and a registration has one refund';
+    '23505%uq_refunds_per_payment%');
+  RAISE NOTICE 'L3 PASS — the line is the registration''s own, and a line has one refund';
 
   -- ===== L4: RLS ============================================================
   SET LOCAL ROLE authenticated;

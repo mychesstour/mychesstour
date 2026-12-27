@@ -1785,6 +1785,7 @@
     },
     "refunds": "Bayaran Balik ({count})",
     "refundsExplain": "{summary}. Setiap pemain mendapat semula yuran penyertaan mereka sepenuhnya, dan MY Chess Tour melepaskan komisennya. Bayaran balik yang telah selesai ditolak daripada hasil kejohanan ini.",
+    "refundPaidTwice": "Dibayar dua kali. Penyertaan kekal.",
     "refundsFailed": "Bayaran balik yang gagal masih terhutang kepada pemain, dan sokongan MY Chess Tour akan menguruskannya dengan mereka.",
     "chargebacks": "Caj balik ({count})",
     "chargebacksExplain": "Pembayar telah mempertikaikan bayaran ini dengan pengeluar kad atau e-dompet mereka, dan wang itu telah diambil balik. Caj balik ditolak daripada hasil kejohanan ini seperti bayaran balik, melainkan pertikaian itu diterbalikkan. Selagi ada yang masih dipertikaikan, pembayaran kepada anda bagi kejohanan ini ditangguhkan. Pemain kekal dalam senarai peserta, tetapi ditanda sebagai tidak layak bermain melainkan pertikaian itu diterbalikkan. Tempat mereka dibuka semula apabila pertikaian itu kalah.",
@@ -2326,6 +2327,7 @@
       "subject": "{subject, select, self {Anda telah berdaftar untuk {tournament}} other {{player} telah berdaftar untuk {tournament}}}"
     },
     "refund": {
+      "duplicate": "{subject, select, self {Penyertaan anda telah dibayar dua kali, jadi bayaran lebihan itu dikembalikan. Penyertaan anda tidak berubah.} other {Penyertaan {player} telah dibayar dua kali, jadi bayaran lebihan itu dikembalikan. Penyertaan itu tidak berubah.}}",
       "lead": "{completed, select, yes {{subject, select, self {Bayaran balik anda untuk} other {Bayaran balik bagi penyertaan {player} ke}}} other {{subject, select, self {Kami cuba membayar balik {amount} untuk} other {Kami cuba membayar balik {amount} bagi penyertaan {player} ke}}}}",
       "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk} other {Anda menerima e-mel ini kerana anda telah membayar penyertaan {player} ke}}",
       "subject": "{completed, select, yes {{subject, select, self {Bayaran balik anda untuk {tournament} sedang diproses} other {Bayaran balik bagi penyertaan {player} ke {tournament} sedang diproses}}} other {{subject, select, self {Tindakan diperlukan: bayaran balik anda untuk {tournament} tidak berjaya} other {Tindakan diperlukan: bayaran balik bagi penyertaan {player} ke {tournament} tidak berjaya}}}}"

@@ -21,17 +21,18 @@ export async function notifyRefundSettlement(
     const { data, error } = await supabaseAdmin
       .from("refunds")
       .select(
-        `payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents),
+        `reason,
+         payment:payments!refunds_payment_id_registration_id_fkey(
+           gross_amount_cents,
+           ...checkout_attempts!checkout_attempt_id(
+             payment_method,
+             payer_user_id,
+             payer:users!payer_user_id(email, locale, ...players!user_id(first_name))
+           )
+         ),
          registration:registrations!refunds_registration_id_fkey(
            participant:players!player_id(first_name, last_name, user_id),
-           tournament:tournaments(name),
-           payment:payments!current_payment_id(
-             ...checkout_attempts!checkout_attempt_id(
-               payment_method,
-               payer_user_id,
-               payer:users!payer_user_id(email, locale, ...players!user_id(first_name))
-             )
-           )
+           tournament:tournaments(name)
          )`,
       )
       .eq("id", refundId)
@@ -45,7 +46,7 @@ export async function notifyRefundSettlement(
     }
 
     const row = data;
-    const payer = row.registration?.payment?.payer;
+    const payer = row.payment.payer;
     const email = payer?.email;
     if (!email) {
       console.error(`Refund ${refundId}: no payer address for the refund outcome email`);
@@ -54,9 +55,9 @@ export async function notifyRefundSettlement(
 
     const registration = row.registration;
     const paidForSomeoneElse =
-      registration?.payment?.payer_user_id != null &&
-      registration.participant != null &&
-      registration.payment.payer_user_id !== registration.participant.user_id;
+      row.payment.payer_user_id != null &&
+      registration?.participant != null &&
+      row.payment.payer_user_id !== registration.participant.user_id;
 
     const locale = recipientLocale(payer?.locale);
     await sendRefundOutcomeEmail(
@@ -71,10 +72,11 @@ export async function notifyRefundSettlement(
           translatorFor(locale)("Emails.tournamentFallback"),
         amountCents: row.payment.gross_amount_cents,
         paymentMethod: describePaymentMethod(
-          row.registration?.payment?.payment_method,
+          row.payment.payment_method,
           locale,
         ),
         completed,
+        duplicate: row.reason === "duplicate_payment",
       },
       locale,
     );

@@ -246,6 +246,9 @@ GRANT EXECUTE ON FUNCTION review_tournament_reschedule(integer, uuid, text, text
 --           confirmed is confirmed and pointed at its line. That includes a
 --           registration whose attempt was superseded or expired: real
 --           money wins. A mismatch changes nothing and is reported for ops.
+--           A line whose registration was already confirmed (or withdrawn) on
+--           another line is a second payment: it gets a 'duplicate_payment'
+--           refund at once, which holds the payout until it settles (#1006).
 --           On a tournament cancelled since, each newly confirmed paid line
 --           gets its refund queued at once; during a reschedule's choice
 --           window, a checkout started before the approval gets the same
@@ -337,6 +340,14 @@ BEGIN
           END IF;
         END LOOP;
 
+        INSERT INTO refunds (registration_id, payment_id, reason)
+        SELECT p.registration_id, p.id, 'duplicate_payment'
+        FROM payments p
+        WHERE p.checkout_attempt_id = p_checkout_attempt_id
+          AND p.registration_id = ANY (v_duplicates)
+          AND p.gross_amount_cents > 0
+        ON CONFLICT (payment_id) DO NOTHING;
+
         IF v_tournament.status = 'cancelled' AND cardinality(v_newly) > 0 THEN
           WITH queued AS (
             INSERT INTO refunds (registration_id, payment_id, reason)
@@ -345,7 +356,7 @@ BEGIN
             WHERE p.checkout_attempt_id = p_checkout_attempt_id
               AND p.registration_id = ANY (v_newly)
               AND p.gross_amount_cents > 0
-            ON CONFLICT (registration_id) DO NOTHING
+            ON CONFLICT (payment_id) DO NOTHING
             RETURNING registration_id
           )
           SELECT COALESCE(array_agg(registration_id), ARRAY[]::uuid[]) INTO v_refunded FROM queued;
@@ -612,7 +623,7 @@ BEGIN
   JOIN tournaments t   ON t.id = r.tournament_id AND t.status = 'cancelled'
   WHERE l.type = 'chargeback_reversal'
     AND l.chargeback_id = v_cb.id
-    AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.registration_id = r.id);
+    AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.payment_id = p.id);
 
   RETURN jsonb_build_object(
     'recorded',       true,
@@ -702,8 +713,8 @@ REVOKE EXECUTE ON FUNCTION list_chargebacks(uuid) FROM PUBLIC, anon, authenticat
 GRANT EXECUTE ON FUNCTION list_chargebacks(uuid) TO service_role;
 
 -- The refund sweep's work list (POST /api/v1/cron/refunds, #496): refunds
--- still owed that nobody has fired yet, on a cancelled tournament or from a
--- reschedule refund choice, oldest first, at most p_limit. Leaves out
+-- still owed that nobody has fired yet, on a cancelled tournament, from a
+-- reschedule refund choice or for a second payment, oldest first, at most p_limit. Leaves out
 -- refunds queued less than p_min_age ago (so the "tournament is off" email
 -- goes first) and those whose line's purchase has no CHIP id
 -- (claim_refund_fire would refuse them; they show on the stuck list), and
@@ -729,7 +740,7 @@ AS $$
   JOIN checkout_attempts a ON a.id = p.checkout_attempt_id
    AND a.status = 'paid'
    AND a.chip_purchase_id IS NOT NULL
-  WHERE (t.status = 'cancelled' OR rf.reason = 'tournament_rescheduled')
+  WHERE (t.status = 'cancelled' OR rf.reason IN ('tournament_rescheduled', 'duplicate_payment'))
     AND rf.processed_at IS NULL
     AND rf.chip_refund_id IS NULL
     AND rf.last_fired_at IS NULL
@@ -936,8 +947,8 @@ REVOKE EXECUTE ON FUNCTION settle_refund(integer, varchar, boolean) FROM PUBLIC,
 GRANT EXECUTE ON FUNCTION settle_refund(integer, varchar, boolean) TO service_role;
 
 -- Records a refund made in the CHIP dashboard (#498), idempotent by CHIP
--- refund id. Matches the amount to the purchase's lines still standing (the
--- registration's current line, not yet refunded): all of them when it is
+-- refund id. Matches the amount to the purchase's lines still standing (not
+-- yet refunded): all of them when it is
 -- their total, else the first of exactly that amount. Each matched line
 -- gets a 'chip_dashboard' refund pinned to it, settled at once (a refund
 -- entry on the ledger). An amount matching neither records nothing and is
@@ -984,10 +995,9 @@ BEGIN
     WITH lines AS (
       SELECT p.id, p.gross_amount_cents
       FROM payments p
-      JOIN registrations r ON r.id = p.registration_id AND r.current_payment_id = p.id
       WHERE p.checkout_attempt_id = v_attempt.id
         AND p.gross_amount_cents > 0
-        AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.registration_id = p.registration_id)
+        AND NOT EXISTS (SELECT 1 FROM refunds rf WHERE rf.payment_id = p.id)
     )
     SELECT COALESCE(SUM(l.gross_amount_cents), 0),
            array_agg(l.id ORDER BY l.id),

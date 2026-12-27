@@ -37,10 +37,11 @@ function refund(
 }
 
 beforeEach(() => {
+  mockFrom.mockClear();
   for (const key of Object.keys(tables)) delete tables[key];
   tables.checkout_attempts = { data: { id: "attempt-1" }, error: null };
   tables.payments = {
-    data: [{ registration_id: "reg-me" }, { registration_id: "reg-kai" }],
+    data: [{ id: 11 }, { id: 12 }],
     error: null,
   };
 });
@@ -71,6 +72,16 @@ describe("findRefundForPurchase", () => {
     );
   });
 
+  it("looks only at refunds of the purchase's own lines, so a second payment's refund isn't taken for the first's (#1006)", async () => {
+    tables.refunds = { data: [refund(1)], error: null };
+
+    await findRefundForPurchase("p", null, 2100);
+
+    const call = mockFrom.mock.calls.findIndex(([table]) => table === "refunds");
+    const builder = mockFrom.mock.results[call].value as { in: ReturnType<typeof vi.fn> };
+    expect(builder.in).toHaveBeenCalledWith("payment_id", [11, 12]);
+  });
+
   it("picks the open refund for the amount CHIP refunded", async () => {
     tables.refunds = {
       data: [refund(1, {}, 5300), refund(2, {}, 2100)],
@@ -97,7 +108,7 @@ describe("findRefundForPurchase", () => {
   });
 
   it("falls back to the only refund on a single-player purchase", async () => {
-    tables.payments = { data: [{ registration_id: "reg-me" }], error: null };
+    tables.payments = { data: [{ id: 11 }], error: null };
     tables.refunds = {
       data: [
         refund(1, {
@@ -113,7 +124,7 @@ describe("findRefundForPurchase", () => {
   });
 
   it("doesn't take a second CHIP refund for the only refund, settled by another one", async () => {
-    tables.payments = { data: [{ registration_id: "reg-me" }], error: null };
+    tables.payments = { data: [{ id: 11 }], error: null };
     tables.refunds = {
       data: [
         refund(1, {

@@ -1187,7 +1187,7 @@ A refund of a registration (cancellation, reschedule, or done in the CHIP dashbo
 | `id`                  | `integer`       | generated (identity)                  | Refund id; only in platform admins' refund URL (CHIP has its own `chip_refund_id`), so not a `uuid`. | private |
 | `registration_id`     | `uuid`          | required                              | The refunded registration.                                            | private |
 | `payment_id`          | `bigint`        | required                              | The entry-fee line refunded (`payments`), fixed when the refund is queued; its `gross_amount_cents` is the amount refunded (replaces `refund_amount_cents`). Was the mirrored `type='refund'` `payments` row, set at settlement. | private |
-| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled` or `chip_dashboard`. | private |
+| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard` or `duplicate_payment` (#1006). | private |
 | `created_at`          | `timestamptz`   | required, default `now()`             | When the refund was queued (was `requested_at`).                      | private |
 | `chip_refund_id`      | `varchar(255)`  | optional                              | CHIP refund id.                                                       | private |
 | `processed_at`        | `timestamptz`   | optional                              | When the money went back (settled); the same instant as its `refund` entry's `ledger.created_at`, kept here so "still owed" reads don't join `ledger`. | private |
@@ -1199,7 +1199,7 @@ Constraints on `refunds`:
 - Primary key: `(id)`
 - Foreign key `registration_id` → `registrations(id)`, on delete restrict
 - Foreign key `(payment_id, registration_id)` → `payments(id, registration_id)`, on delete restrict: the line must be the refunded registration's
-- Unique `(registration_id)` (index `uq_refunds_per_registration`)
+- Unique `(payment_id)` (index `uq_refunds_per_payment`): a line is refunded once; a registration paid for twice can have a refund of each line
 - `trg_refunds_line`: trigger on insert and on update of `payment_id`: the line's checkout attempt is `paid` and its `gross_amount_cents > 0`, so a refund only returns money that came in; replaces `chk_refunds_amount_positive` (dropped with `refund_amount_cents`)
 - `trg_refunds_booked`: constraint trigger on `refunds` and `ledger`, checked at commit: `processed_at` is set exactly when a `refund` entry on `ledger` points at the refund, and that entry's `payment_id` is the refund's `payment_id` and its `created_at` equals `processed_at` (both are when the money went back, so they can't drift); replaces `chk_refunds_settled_shape` (the ledger entry points at the refund now, not the refund at a mirrored `payments` row)
 
@@ -1673,8 +1673,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `payments` | `idx_payments_checkout_attempt` | drop | Settling a purchase reads its lines once per webhook; a scan is fine while payments are few |
 | `payments` | `idx_payments_payout_summary` | drop | Its columns are gone: `payments` has no `status`, `type` or `organization_id`, and what an organizer is owed is summed from `ledger` |
 | `payments` | `idx_payments_chargeback` | drop | Column removed: a chargeback points at its purchase (`chargebacks.checkout_attempt_id`) and its lines are on `ledger` |
-| `payments` | `uniq_paid_refund_per_registration` | replace with `uq_refunds_per_registration` | Refunds aren't `payments` rows any more; one refund per registration is enforced on `refunds` |
-| `refunds` | `uniq_refund_per_registration` | keep as `uq_refunds_per_registration` | A registration is refunded at most once (#989); refund creation's `ON CONFLICT` targets it |
+| `payments` | `uniq_paid_refund_per_registration` | replace with `uq_refunds_per_payment` | Refunds aren't `payments` rows any more; one refund per line is enforced on `refunds` |
+| `refunds` | `uniq_refund_per_registration` | replace with `uq_refunds_per_payment` | Each line is refunded at most once (#989), and an entry paid for twice gets its second line back (#1006); refund creation's `ON CONFLICT` targets it |
 | `refunds` | `idx_refunds_chip_refund_id` | drop | Refunds happen only on a cancellation or a date change, so the table stays small |
 | `payouts` | `uniq_payouts_chip_send_instruction` | keep as `uq_payouts_chip_send_instruction` | One payout per CHIP Send instruction, so a webhook settles exactly one |
 | `payouts` | `uniq_early_payout_seq_per_tournament` | replace with `uq_early_payout_requests_seq` | Early requests move to `early_payout_requests`, and the two-slot cap goes with them |

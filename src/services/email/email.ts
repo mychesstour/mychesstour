@@ -659,7 +659,7 @@ const ADMIN_ALERTS: Record<
   duplicate_payment: {
     headline: "Registration Paid Twice",
     intro:
-      "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment. The second payment needs refunding, which MY Chess Tour can't do on its own yet: check the purchase below and handle it by hand.",
+      "A payer completed a second checkout for a registration that was already confirmed, so the money came in twice. The registration stays confirmed on the first payment, and the second one is refunded in full automatically. There is nothing to do unless that refund fails: it then shows on the Stuck refunds page.",
     subject: "Registration paid twice",
     ctaLabel: "View Tournament",
   },
@@ -1273,6 +1273,7 @@ export async function sendRefundOutcomeEmail(
     amountCents: number;
     paymentMethod: string;
     completed: boolean;
+    duplicate?: boolean;
     aboutPlayer?: string | null;
   },
   locale: Locale,
@@ -1288,7 +1289,9 @@ export async function sendRefundOutcomeEmail(
     amount,
     tournament: params.tournamentName,
   };
-  const lead = t("refund.lead", refundValues);
+  const lead = params.duplicate
+    ? `${t("refund.duplicate", refundValues)} ${t("refund.lead", refundValues)}`
+    : t("refund.lead", refundValues);
 
   const html = loadTemplate(
     params.completed ? "refund-completed.html" : "refund-failed.html", locale

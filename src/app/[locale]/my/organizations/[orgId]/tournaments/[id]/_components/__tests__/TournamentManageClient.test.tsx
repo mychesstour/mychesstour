@@ -283,6 +283,7 @@ describe("TournamentManageClient refunds", () => {
         player_name: "Ahmad Ali",
         amount_cents: 5500,
         state: "refunded",
+        paid_twice: false,
         created_at: "2099-08-10T00:00:00Z",
         processed_at: "2099-08-11T02:00:00Z",
       },
@@ -291,6 +292,7 @@ describe("TournamentManageClient refunds", () => {
         player_name: "Siti Aminah",
         amount_cents: 4000,
         state: "failed",
+        paid_twice: true,
         created_at: "2099-08-10T00:00:00Z",
         processed_at: null,
       },
@@ -298,6 +300,7 @@ describe("TournamentManageClient refunds", () => {
 
     expect(screen.getByText("Refunds (2)")).toBeTruthy();
     expect(screen.getByText("Siti Aminah")).toBeTruthy();
+    expect(screen.getAllByText("Paid twice. The entry stays.")).toHaveLength(1);
     expect(screen.getByText("RM 55.00")).toBeTruthy();
     expect(screen.getByText("Refunded")).toBeTruthy();
     expect(screen.getByText("Failed")).toBeTruthy();

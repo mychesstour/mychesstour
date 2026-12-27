@@ -33,20 +33,18 @@ export async function findRefundForPurchase(
 
   const { data: lines, error: linesError } = await supabaseAdmin
     .from("payments")
-    .select("registration_id")
+    .select("id")
     .eq("checkout_attempt_id", attempt.id);
   if (linesError) return { error: linesError };
-  const registrationIds = ((lines ?? []) as { registration_id: string }[]).map(
-    (l) => l.registration_id,
-  );
-  if (registrationIds.length === 0) return { refundId: null };
+  const lineIds = (lines ?? []).map((l) => l.id);
+  if (lineIds.length === 0) return { refundId: null };
 
   const { data: refunds, error: refundsError } = await supabaseAdmin
     .from("refunds")
     .select(
       "id, chip_refund_id, processed_at, last_fired_at, created_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
     )
-    .in("registration_id", registrationIds);
+    .in("payment_id", lineIds);
   if (refundsError) return { error: refundsError };
   const all: RefundCandidate[] = refunds ?? [];
 

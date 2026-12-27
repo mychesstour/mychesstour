@@ -89,7 +89,7 @@ An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payo
   - **Late payments** (#1003). The tournament lock makes the settle wait for a cancellation or reschedule approval that is updating the tournament, so it sees the outcome:
     - on a **cancelled** tournament, each registration it newly confirms with a paid line above zero gets a `tournament_cancelled` refund in the same transaction (`refund_queued`), and the refund sweep sends it as it does the others ([refund-flow.md](./refund-flow.md));
     - while an **approved reschedule**'s choice window is open, a registration confirmed from an attempt created before the approval gets a keep-or-refund choice row (`reschedule_choice_opened`, with `reschedule_request_id`);
-    - a paid line whose registration was **already confirmed** on another payment changes nothing about the registration and is reported as `duplicate_payment` with `duplicate_registration_ids`. Refunding that second payment isn't automated yet.
+    - a paid line whose registration was **already confirmed** on another payment changes nothing about the registration and is reported as `duplicate_payment` with `duplicate_registration_ids`. A `duplicate_payment` refund of that second line is queued in the same transaction (#1006); see [refund-flow.md](./refund-flow.md#an-entry-paid-for-twice-1006).
 7. **Follow-up** — the settling paths that talk to CHIP (the webhook and the return-page reconcile) hand the result to `followUpCheckoutSettlement()` (`src/services/checkout/follow-up.ts`), and the free-cart settle sends its own confirmations. Each registration in `newly_confirmed` gets one "You're registered" email via `notifyRegistrationConfirmed()` (`src/services/registrations/notify.ts`), however the settles race, except one refunded because the tournament was cancelled. A late reschedule choice gets the same "tournament rescheduled" email the approval sent (`notifyLateRescheduleChoices`), and a duplicate payment emails the platform admins (`duplicate_payment` alert). Best-effort: a failed send is logged and never fails the settle (#119).
 
 The single-registration forms `create_registration_with_payment`, `start_new_payment_attempt` and `settle_registration_payment` are test helpers in `supabase/tests/_helpers.sql` (`test.*`) since #1003; the schema has only the cart functions.
@@ -197,7 +197,7 @@ The vitest layer can't reach the settlement/supersession/expiry SQL (it mocks th
 `checkout_holds.sql` checks the hold and late payments (#1003):
 
 - **H1** a seat is held until `due_at`, a retry keeps `created_at`, and a lapsed hold frees the seat and is expired. **H2** a draft refuses; with no `max_participants` a tournament is never full. **H3** a closed or cancelled tournament refuses `start_checkout`. **H4** schedule items need both dates.
-- **H5** a late `paid` on a cancelled tournament queues a refund. **H6** a late `paid` in a reschedule window opens a choice for a checkout started before the approval only. **H7** a second paid line for a confirmed registration returns `duplicate_payment`.
+- **H5** a late `paid` on a cancelled tournament queues a refund. **H6** a late `paid` in a reschedule window opens a choice for a checkout started before the approval only. **H7** a second paid line for a confirmed registration returns `duplicate_payment`, queues its refund and holds the payout until it settles. **H8** a cancellation after that refunds the entry's own line too, once each.
 
 ### C. End-to-end manual (CHIP sandbox)
 
