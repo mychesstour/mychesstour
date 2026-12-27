@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { InProgressLine } from "../_components/PaymentInProgress";
 
@@ -26,7 +27,8 @@ export async function loadCartState(
   tournamentId: string,
   playerIds: string[],
 ): Promise<CartState> {
-  const { data } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data } = await supabase
     .from("registrations")
     .select("player_id, status, current_payment_id")
     .eq("tournament_id", tournamentId)

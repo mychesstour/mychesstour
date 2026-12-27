@@ -197,7 +197,8 @@ async function loadParticipants(
     }
   | { ok: false; response: NextResponse }
 > {
-  const profiles = await supabaseAdmin
+  const supabase = await createClient();
+  const profiles = await supabase
     .from("players")
     .select(PROFILE_COLUMNS)
     .in("id", [...new Set([selfPlayerId, ...ids])]);
@@ -261,7 +262,8 @@ async function loadExisting(
   tournamentId: string,
   ids: string[],
 ): Promise<ExistingRegistration[]> {
-  const { data } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data } = await supabase
     .from("registrations")
     .select("id, player_id, status, current_payment_id")
     .eq("tournament_id", tournamentId)
@@ -590,7 +592,7 @@ async function handlePost(
   );
   if (!resolved.ok) return resolved.response;
 
-  const { data: tournament, error: tErr } = await supabaseAdmin
+  const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select(
       "id, name, registration_deadline, registration_closed_at, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",

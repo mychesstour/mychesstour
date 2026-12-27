@@ -25,6 +25,7 @@ const { mockGetClaims, mockRpc, mockAdminRpc, regBuilder, mockRevalidateTag } =
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
+    from: vi.fn(() => regBuilder),
     auth: { getClaims: mockGetClaims },
     rpc: mockRpc,
   }),

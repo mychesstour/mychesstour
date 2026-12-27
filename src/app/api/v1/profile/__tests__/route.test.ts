@@ -62,8 +62,12 @@ vi.mock("@/services/supabase/admin", () => ({
 }));
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
+    from: mockFrom,
     auth: { getClaims: mockGetClaims },
   }),
+}));
+vi.mock("@/services/supabase/anon", () => ({
+  createAnonClient: () => ({ from: mockFrom }),
 }));
 vi.mock("next/headers", () => ({
   cookies: vi.fn().mockResolvedValue({ getAll: () => [], set: vi.fn() }),

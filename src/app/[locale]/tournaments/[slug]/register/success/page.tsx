@@ -1,10 +1,10 @@
+import { createClient } from "@/services/supabase/server";
 import { Link } from "@/i18n/navigation";
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadPaymentReturn } from "../_lib/paymentReturn";
 import PaymentStatusView from "../_components/PaymentStatusView";
 
@@ -60,7 +60,8 @@ export default async function PaymentSuccessPage({
   }
 
   // Payment state is keyed by the tournament UUID; resolve it from the slug.
-  const { data: tournament } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament } = await supabase
     .from("tournaments")
     .select("id")
     .eq("slug", slug)

@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { requestLocale } from "@/i18n/request-locale";
 import { translatorFor } from "@/i18n/translator";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -43,14 +44,15 @@ async function handleGet(): Promise<NextResponse> {
     );
   }
 
+  const supabase = await createClient();
   const [{ data: userData, error: userError }, { data: profileData }] =
     await Promise.all([
-      supabaseAdmin
+      supabase
         .from("users")
         .select("id, email")
         .eq("id", claims.id)
         .single(),
-      supabaseAdmin
+      supabase
         .from("players")
         .select(
           "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
@@ -117,7 +119,8 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
 
   // Existing values, used to enforce set-once / never-editable rules so a
   // crafted request cannot bypass the UI lock. A missing row means all-null.
-  const { data: existing } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: existing } = await supabase
     .from("players")
     .select(`id, first_name, last_name, avatar_path, ${PROFILE_FIELDS_SELECT}`)
     .eq("user_id", claims.id)

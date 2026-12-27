@@ -57,6 +57,7 @@ vi.mock("@/services/supabase/admin", () => ({
 
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
+    from: mockFrom,
     auth: { getUser: mockGetUser },
     rpc: mockSessionRpc,
   }),

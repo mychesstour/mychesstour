@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
 import type { RegistrationRow } from "../types";
 import {
@@ -27,7 +27,8 @@ function single(value: string | string[] | undefined): string | undefined {
 
 async function firstNames(ids: string[]): Promise<Map<string, string>> {
   if (ids.length === 0) return new Map();
-  const { data } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data } = await supabase
     .from("players")
     .select("id, first_name")
     .in("id", ids);

@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import {
   getAppPlayerId,
   getAuthClaims,
@@ -87,7 +88,8 @@ async function paidTogether(
     .filter((id): id is number => id !== null);
   if (paymentIds.length === 0) return new Map();
 
-  const { data } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data } = await supabase
     .from("payments")
     .select("id, checkout_attempt_id")
     .in("id", paymentIds);
@@ -219,7 +221,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     }
   }
 
-  let query = supabaseAdmin
+  const supabase = await createClient();
+  let query = supabase
     .from("registrations")
     .select(
       `id, player_id, status, cancellation_reason, created_at, confirmed_at, current_payment_id,
