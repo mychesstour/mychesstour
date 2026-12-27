@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { hasOrgPermission } from "@/services/supabase/permission";
 import { authorizeOrgPermission } from "@/app/api/v1/organizations/_lib/authorize-org";
@@ -73,6 +74,7 @@ async function handleGet(
   const overviewRows = (overview.data ?? []) as OverviewRow[];
   const tournamentIds = overviewRows.map((row) => row.tournament_id);
 
+  const supabase = await createClient();
   const [transfers, requests] = await Promise.all([
     supabaseAdmin
       .from("payouts")
@@ -81,7 +83,7 @@ async function handleGet(
       )
       .in("tournament_id", tournamentIds)
       .order("created_at", { ascending: false }),
-    supabaseAdmin
+    supabase
       .from("early_payout_requests")
       .select("id, tournament_id, amount_cents, status, reason, review_note, requested_at")
       .in("tournament_id", tournamentIds)
@@ -292,7 +294,8 @@ async function handlePost(
 
   // The function checks payout.request against the tournament's own organization,
   // which may not be the one in this URL.
-  const { data: tournament, error: lookupError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament, error: lookupError } = await supabase
     .from("tournaments")
     .select("id")
     .eq("id", tournament_id)

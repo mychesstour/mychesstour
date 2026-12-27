@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { authorizeTournamentManager } from "../_lib/authorize";
@@ -74,7 +75,8 @@ async function handlePost(
     return failure("VALIDATION_ERROR", "rescheduleReasonRequired", 400);
   }
 
-  const { data: tournament, error: tErr } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select(
       "id, status, start_date, end_date, timezone, schedule:tournament_schedules(title, starts_at, ends_at)",

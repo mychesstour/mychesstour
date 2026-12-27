@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { DEFAULT_AGE_CUTOFF, isAgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
@@ -108,7 +109,8 @@ async function handlePost(
     );
   }
 
-  const { data: org, error: orgError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error: orgError } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)

@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import type { EntryFeeTier } from "@/lib/tournaments/entry-fees";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
@@ -100,7 +101,8 @@ async function handlePost(
     );
   }
 
-  const { data: org, error: orgError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error: orgError } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)
@@ -144,7 +146,7 @@ async function handlePost(
     );
   }
 
-  const { data: tournament, error: tournamentError } = await supabaseAdmin
+  const { data: tournament, error: tournamentError } = await supabase
     .from("tournaments")
     .select(
       "id, organization_id, slug, name, venue_name, venue_state, venue_city, timezone, start_date, end_date, registration_deadline, time_control_category, rounds, format, base_minutes, max_participants, status, entry_fees:tournament_entry_fees(tier), schedule:tournament_schedules(title, starts_at, ends_at), prizes:tournament_prize_categories(prizes:tournament_prizes(placement, cash_cents, items, description))",

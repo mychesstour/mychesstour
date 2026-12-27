@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   getAuthClaims,
   hasOrgPermission,
@@ -36,7 +36,8 @@ export async function authorizeOrgPermission(
     return fail("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
-  const { data: org, error } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)

@@ -41,7 +41,7 @@ async function handleGet(
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("organizations")
       .select("id, approved_at")
       .eq("id", orgId)

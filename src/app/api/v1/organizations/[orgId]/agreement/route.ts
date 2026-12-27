@@ -86,7 +86,7 @@ async function handlePost(
     { data: org, error: orgError },
     { count: memberCount, error: memberError },
   ] = await Promise.all([
-    supabaseAdmin
+    supabase
       .from("organizations")
       .select(`id, ${AGREEMENT_ACCEPTANCES_EMBED}`)
       .eq("id", orgId)

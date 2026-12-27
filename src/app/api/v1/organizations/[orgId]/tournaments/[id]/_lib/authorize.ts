@@ -1,4 +1,4 @@
-import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import {
   getAuthClaims,
   hasOrgPermission,
@@ -49,7 +49,8 @@ export async function authorizeTournamentManager(
     return err("UNAUTHORIZED", errorText("authRequired"), 401);
   }
 
-  const { data: org, error: orgError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error: orgError } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)

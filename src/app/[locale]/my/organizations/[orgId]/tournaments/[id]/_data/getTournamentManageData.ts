@@ -5,7 +5,6 @@ import {
   restrictionItemsOf,
   type RestrictionItem,
 } from "@/lib/tournaments/restrictions";
-import { supabaseAdmin } from "@/services/supabase/admin";
 import { createClient } from "@/services/supabase/server";
 import {
   getAuthClaims,
@@ -162,7 +161,8 @@ function internalError(
 async function checkManageAccess(
   orgId: string,
 ): Promise<TournamentManageFailure | null> {
-  const { data: org, error: orgError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: org, error: orgError } = await supabase
     .from("organizations")
     .select("id, approved_at")
     .eq("id", orgId)
@@ -288,7 +288,7 @@ async function loadTournamentManageData(
 
   // Is there a cancellation request awaiting admin review? Drives the manage
   // page's "cancellation pending" banner (and hides the cancel action).
-  const { count: pendingCancellationCount } = await supabaseAdmin
+  const { count: pendingCancellationCount } = await supabase
     .from("tournament_cancellation_requests")
     .select("id", { count: "exact", head: true })
     .eq("tournament_id", id)
@@ -304,7 +304,7 @@ async function loadTournamentManageData(
 
   let refunds: ManageRefund[] | null = null;
   if (canViewRefunds) {
-    const { data: refundRows, error: refundErr } = await supabaseAdmin
+    const { data: refundRows, error: refundErr } = await supabase
       .from("refunds")
       .select(
         "id, registration_id, reason, created_at, processed_at, failed_at, registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",

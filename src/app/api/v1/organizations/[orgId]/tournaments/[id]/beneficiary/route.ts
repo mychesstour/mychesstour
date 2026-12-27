@@ -1,3 +1,4 @@
+import { createClient } from "@/services/supabase/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { authorizeOrgPermission, UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
 import { nominationErrorResponse } from "@/app/api/v1/organizations/_lib/nomination-errors";
@@ -70,7 +71,8 @@ async function handlePut(
 
   // The RPC checks the permission against the tournament's own organization, which
   // may not be the one in this URL.
-  const { data: tournament, error: lookupError } = await supabaseAdmin
+  const supabase = await createClient();
+  const { data: tournament, error: lookupError } = await supabase
     .from("tournaments")
     .select(`id, ${BENEFICIARY_LOCK_COLUMNS}`)
     .eq("id", id)
