@@ -57,10 +57,10 @@ beforeEach(() => {
 
 describe("fireRefund", () => {
   it("claims the refund with the stuck threshold before calling CHIP", async () => {
-    await fireRefund("rf-1");
+    await fireRefund(1);
 
     expect(mockRpc).toHaveBeenCalledWith("claim_refund_fire", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_min_age: REFUND_STUCK_AFTER_INTERVAL,
     });
     expect(mockRpc.mock.invocationCallOrder[0]).toBeLessThan(
@@ -69,28 +69,26 @@ describe("fireRefund", () => {
   });
 
   it("refunds the purchase the claim hands back, settles it and notifies", async () => {
-    await expect(fireRefund("rf-1")).resolves.toBe("refunded");
+    await expect(fireRefund(1)).resolves.toBe("refunded");
 
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-1");
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_chip_refund_id: "refund-pay-1",
       p_paid: true,
-      p_payment_method: null,
     });
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledWith("rf-1", SETTLED);
+    expect(mockNotify).toHaveBeenCalledWith(1, SETTLED);
   });
 
   it("settles straight away from the Payment CHIP really returns, status and all (#495)", async () => {
     mockRefundChipPurchase.mockResolvedValue(sandboxRefundPayment());
 
-    await expect(fireRefund("rf-1")).resolves.toBe("refunded");
+    await expect(fireRefund(1)).resolves.toBe("refunded");
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
-      p_payment_method: null,
     });
   });
 
@@ -99,7 +97,7 @@ describe("fireRefund", () => {
     async (reason) => {
       claimResult = { data: { claimed: false, reason }, error: null };
 
-      await expect(fireRefund("rf-1")).resolves.toBe(reason);
+      await expect(fireRefund(1)).resolves.toBe(reason);
       expect(mockRefundChipPurchase).not.toHaveBeenCalled();
       expect(mockRpc).not.toHaveBeenCalledWith("settle_refund", expect.anything());
     },
@@ -108,21 +106,21 @@ describe("fireRefund", () => {
   it("never calls CHIP when the claim itself errors", async () => {
     claimResult = { data: null, error: { message: "db down" } };
 
-    await expect(fireRefund("rf-1")).resolves.toBe("error");
+    await expect(fireRefund(1)).resolves.toBe("error");
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
   });
 
   it("leaves the refund pending when CHIP throws", async () => {
     mockRefundChipPurchase.mockRejectedValue(new Error("CHIP API error 503"));
 
-    await expect(fireRefund("rf-1")).resolves.toBe("error");
+    await expect(fireRefund(1)).resolves.toBe("error");
     expect(mockRpc).not.toHaveBeenCalledWith("settle_refund", expect.anything());
   });
 
   it("records nothing when CHIP answers pending_refund", async () => {
     mockRefundChipPurchase.mockResolvedValue({ id: "purchase-1", status: "pending_refund" });
 
-    await expect(fireRefund("rf-1")).resolves.toBe("processing");
+    await expect(fireRefund(1)).resolves.toBe("processing");
     expect(mockRpc).not.toHaveBeenCalledWith("settle_refund", expect.anything());
     await runAfterCallbacks();
     expect(mockNotify).not.toHaveBeenCalled();
@@ -131,7 +129,7 @@ describe("fireRefund", () => {
   it("reports an error and sends nothing when settle_refund fails", async () => {
     settleResult = { data: null, error: { message: "db down" } };
 
-    await expect(fireRefund("rf-1")).resolves.toBe("error");
+    await expect(fireRefund(1)).resolves.toBe("error");
     await runAfterCallbacks();
     expect(mockNotify).not.toHaveBeenCalled();
   });
@@ -139,12 +137,12 @@ describe("fireRefund", () => {
 
 describe("fireRefund with reconcile (the ops re-fire)", () => {
   it("doesn't read CHIP on the first fire", async () => {
-    await fireRefund("rf-1");
+    await fireRefund(1);
     expect(mockGetChipPurchase).not.toHaveBeenCalled();
   });
 
   it("refunds a purchase CHIP still shows as paid", async () => {
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("refunded");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("refunded");
 
     expect(mockGetChipPurchase).toHaveBeenCalledWith("purchase-1");
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-1");
@@ -166,17 +164,16 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
       ],
     });
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("reconciled");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("reconciled");
 
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: "rf-1",
+      p_refund_id: 1,
       p_chip_refund_id: "refund-pay-9",
       p_paid: true,
-      p_payment_method: "fpx",
     });
     await runAfterCallbacks();
-    expect(mockNotify).toHaveBeenCalledWith("rf-1", SETTLED);
+    expect(mockNotify).toHaveBeenCalledWith(1, SETTLED);
   });
 
   it("settles with no refund id when CHIP's history doesn't name the refund Payment", async () => {
@@ -187,7 +184,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
       status_history: [],
     });
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("reconciled");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("reconciled");
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_refund",
       expect.objectContaining({ p_chip_refund_id: null, p_paid: true }),
@@ -201,7 +198,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
       refundable_amount: 2500,
     });
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe(
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe(
       "needs_attention",
     );
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
@@ -211,7 +208,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
   it("doesn't refund again while CHIP is still processing the refund", async () => {
     mockGetChipPurchase.mockResolvedValue({ id: "purchase-1", status: "pending_refund" });
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("processing");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("processing");
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).not.toHaveBeenCalledWith("settle_refund", expect.anything());
   });
@@ -219,7 +216,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
   it("doesn't refund blind when CHIP can't be read", async () => {
     mockGetChipPurchase.mockRejectedValue(new Error("CHIP API error 503"));
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("error");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("error");
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
   });
 
@@ -231,7 +228,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
     });
     settleResult = { data: null, error: { message: "db down" } };
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("error");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("error");
     await runAfterCallbacks();
     expect(mockNotify).not.toHaveBeenCalled();
   });
@@ -239,7 +236,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
   it("reads CHIP only after the claim succeeds", async () => {
     claimResult = { data: { claimed: false, reason: "in_flight" }, error: null };
 
-    await expect(fireRefund("rf-1", { reconcile: true })).resolves.toBe("in_flight");
+    await expect(fireRefund(1, { reconcile: true })).resolves.toBe("in_flight");
     expect(mockGetChipPurchase).not.toHaveBeenCalled();
   });
 });
@@ -258,7 +255,7 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
   });
 
   it("refunds only that line's amount", async () => {
-    await expect(fireRefund("rf-kai")).resolves.toBe("refunded");
+    await expect(fireRefund(7)).resolves.toBe("refunded");
 
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-cart", { amount: 2100 });
   });
@@ -266,7 +263,7 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
   it("refunds the whole purchase when the line is all of it", async () => {
     claimResult = { data: { ...LINE, refund_amount_cents: 7300 }, error: null };
 
-    await fireRefund("rf-solo");
+    await fireRefund(8);
 
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-cart");
   });
@@ -280,7 +277,7 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
       refundable_amount: 4200,
     });
 
-    await expect(fireRefund("rf-kai", { reconcile: true })).resolves.toBe("refunded");
+    await expect(fireRefund(7, { reconcile: true })).resolves.toBe("refunded");
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-cart", { amount: 2100 });
   });
 
@@ -294,11 +291,11 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
       status_history: [{ status: "refunded", related_object: { id: "refund-pay-kai" } }],
     });
 
-    await expect(fireRefund("rf-kai", { reconcile: true })).resolves.toBe("reconciled");
+    await expect(fireRefund(7, { reconcile: true })).resolves.toBe("reconciled");
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_refund",
-      expect.objectContaining({ p_refund_id: "rf-kai", p_chip_refund_id: "refund-pay-kai" }),
+      expect.objectContaining({ p_refund_id: 7, p_chip_refund_id: "refund-pay-kai" }),
     );
   });
 
@@ -310,7 +307,7 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
       refundable_amount: 7000,
     });
 
-    await expect(fireRefund("rf-kai", { reconcile: true })).resolves.toBe("needs_attention");
+    await expect(fireRefund(7, { reconcile: true })).resolves.toBe("needs_attention");
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
   });
 });

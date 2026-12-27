@@ -22,7 +22,7 @@ export async function findRefundForPurchase(
   purchaseId: string,
   chipRefundId: string | null,
   amountCents: number | null,
-): Promise<{ refundId: string | null } | { error: unknown }> {
+): Promise<{ refundId: number | null } | { error: unknown }> {
   const { data: attempt, error: attemptError } = await supabaseAdmin
     .from("checkout_attempts")
     .select("id")
@@ -52,7 +52,7 @@ export async function findRefundForPurchase(
 
   if (chipRefundId) {
     const known = all.find((r) => r.chip_refund_id === chipRefundId);
-    if (known) return { refundId: String(known.id) };
+    if (known) return { refundId: known.id };
   }
 
   const open = all.filter((r) => !r.processed_at);
@@ -63,7 +63,7 @@ export async function findRefundForPurchase(
   const candidates = (sameAmount.length > 0 ? sameAmount : open).sort(
     byLatestFire,
   );
-  if (candidates.length > 0) return { refundId: String(candidates[0].id) };
+  if (candidates.length > 0) return { refundId: candidates[0].id };
 
   const only = all.length === 1 ? all[0] : null;
   const anotherRefund =
@@ -71,5 +71,5 @@ export async function findRefundForPurchase(
     chipRefundId &&
     only.chip_refund_id &&
     only.chip_refund_id !== chipRefundId;
-  return { refundId: only && !anotherRefund ? String(only.id) : null };
+  return { refundId: only && !anotherRefund ? only.id : null };
 }

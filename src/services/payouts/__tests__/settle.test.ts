@@ -133,6 +133,17 @@ describe("settlePayout", () => {
     });
   });
 
+  it("emails what CHIP says left, not what was queued", async () => {
+    mockRpc.mockResolvedValue({
+      data: { already_processed: false, paid: true, amount_cents: 9000 },
+      error: null,
+    });
+    queueEmailData();
+    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await runAfterCallbacks();
+    expect(mockProcessed.mock.calls[0][1]).toMatchObject({ amountCents: 9000 });
+  });
+
   it("calls a transfer made for an early payout request early", async () => {
     queueEmailData({ early_payout_request_id: 4 });
     await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });

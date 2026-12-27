@@ -24,13 +24,11 @@ export async function recordOutOfBandRefund(
   purchaseId: string,
   chipRefundId: string,
   amountCents: number | null,
-  paymentMethod: string | null,
 ): Promise<OutOfBandResult | { error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc("record_out_of_band_refund", {
     p_chip_purchase_id: purchaseId,
     p_chip_refund_id: chipRefundId,
     p_amount_cents: amountCents as number,
-    p_payment_method: paymentMethod ?? undefined,
   });
   if (error) return { error };
   const result = data as unknown as OutOfBandResult;

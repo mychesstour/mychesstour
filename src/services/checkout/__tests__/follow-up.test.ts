@@ -120,13 +120,13 @@ describe("followUpCheckoutSettlement", () => {
       "chip-1",
       settlement({
         newly_confirmed: ["reg-1"],
-        reschedule_request_id: "req-1",
+        reschedule_request_id: 4,
         reschedule_choice_opened: ["reg-1"],
       }),
     );
     await runAfterCallbacks();
 
-    expect(mockNotifyLateChoices).toHaveBeenCalledWith("req-1", ["reg-1"]);
+    expect(mockNotifyLateChoices).toHaveBeenCalledWith(4, ["reg-1"]);
   });
 
   it("alerts the platform admins to a duplicate payment", async () => {

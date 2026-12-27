@@ -93,7 +93,7 @@ interface Refund {
 }
 
 interface Chargeback {
-  id: string;
+  id: number;
   player_names: string[];
   amount_cents: number;
   status: "open" | "reversed" | "lost";

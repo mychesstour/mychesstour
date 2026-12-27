@@ -59,7 +59,7 @@ interface ManageRefund {
 }
 
 interface ManageChargeback {
-  id: string;
+  id: number;
   player_names: string[];
   amount_cents: number;
   status: "open" | "reversed" | "lost";
@@ -330,16 +330,14 @@ async function loadTournamentManageData(
         loaded.error,
       );
     }
-    chargebacks = (loaded.data ?? [])
-      .filter((c) => c.kind === "registration")
-      .map((c) => ({
-        id: c.id,
-        player_names: c.player_names,
-        amount_cents: c.booked_cents > 0 ? c.booked_cents : c.amount_cents,
-        status: c.status,
-        opened_at: c.opened_at,
-        shortfall_cents: c.shortfall_cents,
-      }));
+    chargebacks = (loaded.data ?? []).map((c) => ({
+      id: c.id,
+      player_names: c.player_names,
+      amount_cents: c.booked_cents > 0 ? c.booked_cents : c.amount_cents,
+      status: c.status,
+      opened_at: c.opened_at,
+      shortfall_cents: c.shortfall_cents,
+    }));
   }
 
   const details = tournament.details;

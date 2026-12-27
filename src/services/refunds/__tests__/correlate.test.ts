@@ -67,7 +67,7 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-1", 2100)).resolves.toEqual(
-      { refundId: "1" },
+      { refundId: 1 },
     );
   });
 
@@ -78,7 +78,7 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-2", 2100)).resolves.toEqual(
-      { refundId: "2" },
+      { refundId: 2 },
     );
   });
 
@@ -92,7 +92,7 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", null, null)).resolves.toEqual({
-      refundId: "2",
+      refundId: 2,
     });
   });
 
@@ -108,7 +108,7 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-9", null)).resolves.toEqual(
-      { refundId: "1" },
+      { refundId: 1 },
     );
   });
 

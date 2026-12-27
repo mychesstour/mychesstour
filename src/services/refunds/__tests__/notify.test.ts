@@ -36,7 +36,7 @@ vi.mock("@/services/email/email", () => ({
 
 import { notifyRefundSettlement } from "../notify";
 
-const REFUND = "55";
+const REFUND = 55;
 
 function givenRefund(overrides: Record<string, unknown> = {}) {
   tables.refunds = [

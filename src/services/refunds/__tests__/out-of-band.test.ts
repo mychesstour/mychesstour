@@ -60,18 +60,12 @@ describe("recordOutOfBandRefund", () => {
       error: null,
     });
 
-    const result = await recordOutOfBandRefund(
-      "purchase-1",
-      "refund-1",
-      11000,
-      "fpx_b2c",
-    );
+    const result = await recordOutOfBandRefund("purchase-1", "refund-1", 11000);
 
     expect(mockRpc).toHaveBeenCalledWith("record_out_of_band_refund", {
       p_chip_purchase_id: "purchase-1",
       p_chip_refund_id: "refund-1",
       p_amount_cents: 11000,
-      p_payment_method: "fpx_b2c",
     });
     expect(result).toMatchObject({ recorded: true });
     expect(mockSendAlert).not.toHaveBeenCalled();
@@ -100,12 +94,12 @@ describe("recordOutOfBandRefund", () => {
       error: null,
     });
 
-    await recordOutOfBandRefund("purchase-1", "refund-1", 2500, null);
+    await recordOutOfBandRefund("purchase-1", "refund-1", 2500);
     await runAfterCallbacks();
 
     expect(mockRpc).toHaveBeenCalledWith(
       "record_out_of_band_refund",
-      expect.objectContaining({ p_payment_method: undefined }),
+      expect.not.objectContaining({ p_payment_method: expect.anything() }),
     );
     expect(mockSendAlert).toHaveBeenCalledWith(
       "ops@mct.test",
@@ -124,7 +118,7 @@ describe("recordOutOfBandRefund", () => {
         data: { recorded: false, reason },
         error: null,
       });
-      await recordOutOfBandRefund("purchase-1", "refund-1", 2500, null);
+      await recordOutOfBandRefund("purchase-1", "refund-1", 2500);
       await runAfterCallbacks();
       expect(mockSendAlert).not.toHaveBeenCalled();
     },
@@ -133,7 +127,7 @@ describe("recordOutOfBandRefund", () => {
   it("hands back the database error", async () => {
     mockRpc.mockResolvedValue({ data: null, error: { message: "down" } });
     await expect(
-      recordOutOfBandRefund("purchase-1", "refund-1", 2500, null),
+      recordOutOfBandRefund("purchase-1", "refund-1", 2500),
     ).resolves.toEqual({
       error: { message: "down" },
     });

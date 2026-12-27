@@ -22,6 +22,7 @@ import {
 
 const CONTEXT = "PATCH /api/v1/admin/tournament-reschedules/[id]";
 const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 const NOT_ALLOWED_MESSAGES: Record<string, string> = {
   tournament_not_published:
@@ -37,7 +38,7 @@ const NOT_ALLOWED_MESSAGES: Record<string, string> = {
 };
 
 interface ReviewResult {
-  id: string;
+  id: number;
   tournament_id: string;
   status: "approved" | "rejected";
   choice_deadline?: string;
@@ -49,9 +50,10 @@ async function handlePatch(
 ): Promise<NextResponse> {
   const { id } = await params;
 
-  if (!ID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     return errorResponse("VALIDATION_ERROR", "Invalid request ID", 400);
   }
+  const requestId = Number(id);
 
   const auth = await authorizePlatformAdmin(
     CONTEXT,
@@ -59,7 +61,7 @@ async function handlePatch(
   );
   if (!auth.ok) return auth.response;
 
-  let body: { action?: unknown; rejection_reason?: unknown };
+  let body: { action?: unknown; review_note?: unknown };
   try {
     body = await request.json();
   } catch {
@@ -75,13 +77,11 @@ async function handlePatch(
     );
   }
   const rejectionReason =
-    typeof body.rejection_reason === "string"
-      ? body.rejection_reason.trim()
-      : "";
+    typeof body.review_note === "string" ? body.review_note.trim() : "";
   if (action === "reject" && !rejectionReason) {
     return errorResponse(
       "VALIDATION_ERROR",
-      "rejection_reason must be a non-empty string when rejecting",
+      "review_note must be a non-empty string when rejecting",
       400,
     );
   }
@@ -91,7 +91,7 @@ async function handlePatch(
     .select(
       "reason, old_start_date, old_end_date, new_start_date, new_end_date, tournament:tournaments!inner(id, slug, name, timezone, organization_id)",
     )
-    .eq("id", Number(id))
+    .eq("id", requestId)
     .maybeSingle();
 
   if (loadError) return internalErrorResponse(`${CONTEXT}: load`, loadError);
@@ -102,10 +102,10 @@ async function handlePatch(
   const { data, error } = await supabaseAdmin.rpc(
     "review_tournament_reschedule",
     {
-      p_request_id: id,
+      p_request_id: requestId,
       p_reviewer_id: auth.userId,
       p_action: action,
-      p_rejection_reason: action === "reject" ? rejectionReason : null,
+      p_review_note: action === "reject" ? rejectionReason : null,
     },
   );
 
@@ -161,7 +161,7 @@ async function handlePatch(
       revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
     const choiceDeadline = result.choice_deadline ?? "";
     afterResponse(() =>
-      notifyRescheduledPlayers(id, {
+      notifyRescheduledPlayers(requestId, {
         tournamentName: tournament.name,
         dates,
         choiceDeadline,

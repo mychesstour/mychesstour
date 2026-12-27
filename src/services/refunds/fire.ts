@@ -54,15 +54,13 @@ function refundedAtChip(purchase: PurchasesResponse): number | null {
 }
 
 async function settlePaid(
-  refundId: string,
+  refundId: number,
   chipRefundId: string | null,
-  paymentMethod: string | null,
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin.rpc("settle_refund", {
     p_refund_id: refundId,
     p_chip_refund_id: chipRefundId,
     p_paid: true,
-    p_payment_method: paymentMethod,
   });
   if (error) {
     console.error(`Refund ${refundId}: settle_refund failed`, error);
@@ -82,7 +80,7 @@ function refundPaymentIdOf(purchase: PurchasesResponse): string | null {
 }
 
 async function reconcileWithChip(
-  refundId: string,
+  refundId: number,
   claim: Claim,
 ): Promise<RefundFireOutcome | null> {
   const purchaseId = claim.original_chip_purchase_id;
@@ -115,11 +113,7 @@ async function reconcileWithChip(
       );
       return "needs_attention";
     }
-    const settled = await settlePaid(
-      refundId,
-      refundPaymentIdOf(purchase),
-      purchase.transaction_data?.payment_method ?? null,
-    );
+    const settled = await settlePaid(refundId, refundPaymentIdOf(purchase));
     if (!settled) return "error";
     console.info(
       `Refund ${refundId}: CHIP had already refunded this line of purchase ${purchaseId}; settled from its record`,
@@ -135,11 +129,7 @@ async function reconcileWithChip(
       );
       return "needs_attention";
     }
-    const settled = await settlePaid(
-      refundId,
-      refundPaymentIdOf(purchase),
-      purchase.transaction_data?.payment_method ?? null,
-    );
+    const settled = await settlePaid(refundId, refundPaymentIdOf(purchase));
     if (!settled) return "error";
     console.info(
       `Refund ${refundId}: CHIP had already refunded purchase ${purchaseId}; settled from its record`,
@@ -151,7 +141,7 @@ async function reconcileWithChip(
 }
 
 export async function fireRefund(
-  refundId: string,
+  refundId: number,
   { reconcile = false }: { reconcile?: boolean } = {},
 ): Promise<RefundFireOutcome> {
   const { data: claimData, error: claimError } = await supabaseAdmin.rpc(
@@ -189,7 +179,7 @@ export async function fireRefund(
   }
 
   if (!isPendingRefund(result)) {
-    return (await settlePaid(refundId, result.id, null)) ? "refunded" : "error";
+    return (await settlePaid(refundId, result.id)) ? "refunded" : "error";
   }
 
   if (chipRefundOutcome(result.status) === "failed") {

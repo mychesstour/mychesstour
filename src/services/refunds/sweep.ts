@@ -33,7 +33,7 @@ export async function sweepUnfiredRefunds({
     );
   }
 
-  const refunds = (data as { refund_id: string }[] | null) ?? [];
+  const refunds = data ?? [];
   const stats: RefundSweepStats = { fired: 0, outcomes: {}, more: false };
 
   for (let i = 0; i < refunds.length; i += REFUND_CONCURRENCY) {

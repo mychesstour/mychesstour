@@ -8,8 +8,8 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 // fireRefund can send the refund outcome email, whose templates are read from disk.
 export const runtime = "nodejs";
 
-const UUID_RE =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const ID_RE = /^[1-9]\d{0,9}$/;
+const MAX_ID = 2_147_483_647;
 
 const errorResponse = (code: string, message: string, status: number) =>
   NextResponse.json({ error: { code, message } }, { status });
@@ -36,9 +36,10 @@ async function handlePost(
 ): Promise<NextResponse> {
   const { id } = await params;
 
-  if (!UUID_RE.test(id)) {
+  if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     return errorResponse("VALIDATION_ERROR", "Invalid refund ID", 400);
   }
+  const refundId = Number(id);
 
   const claims = await getAuthClaims();
   if (!claims) {
@@ -59,14 +60,14 @@ async function handlePost(
     return errorResponse("FORBIDDEN", "Admin access required", 403);
   }
 
-  const outcome = await fireRefund(id, { reconcile: true });
-  console.info(`Admin refund re-fire: admin ${claims.id} re-fired refund ${id}: ${outcome}`);
+  const outcome = await fireRefund(refundId, { reconcile: true });
+  console.info(`Admin refund re-fire: admin ${claims.id} re-fired refund ${refundId}: ${outcome}`);
 
   if (outcome === "not_found") {
     return errorResponse("NOT_FOUND", "Refund not found", 404);
   }
 
-  return NextResponse.json({ data: { refund_id: id, outcome } }, { status: 200 });
+  return NextResponse.json({ data: { refund_id: refundId, outcome } }, { status: 200 });
 }
 
 export const POST = withAuditContext("admin.refund.refire", handlePost);

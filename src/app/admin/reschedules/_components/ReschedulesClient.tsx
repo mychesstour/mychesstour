@@ -86,9 +86,7 @@ function RequestCard({ req }: { req: RescheduleRequest }) {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(
-            action === "reject"
-              ? { action, rejection_reason: reason }
-              : { action },
+            action === "reject" ? { action, review_note: reason } : { action },
           ),
         },
       );

@@ -99,7 +99,7 @@ describe("ReschedulesClient", () => {
     fireEvent.click(screen.getByRole("button", { name: "Confirm Rejection" }));
     await waitFor(() => expect(mockRefresh).toHaveBeenCalled());
     expect(mockFetch.mock.calls[0][1].body).toBe(
-      JSON.stringify({ action: "reject", rejection_reason: "Too far out" }),
+      JSON.stringify({ action: "reject", review_note: "Too far out" }),
     );
   });
 

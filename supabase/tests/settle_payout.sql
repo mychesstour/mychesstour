@@ -381,17 +381,32 @@ BEGIN
   ) RETURNING id INTO v_id2;
   PERFORM nominate_payout_beneficiary(v_id2, v_ben, v_org_owner);
 
-  IF NOT EXISTS (SELECT 1 FROM list_pending_payout_nominations(v_ben) n WHERE n.tournament_id = v_id2) THEN
+  -- The nomination list answers the signed-in caller only.
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_org_owner, 'role', 'authenticated')::text, true);
+  IF EXISTS (SELECT 1 FROM list_payout_nominations(v_ben)) THEN
+    RAISE EXCEPTION 'R FAIL: the organizer can list the nominee''s nominations';
+  END IF;
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_ben_owner, 'role', 'authenticated')::text, true);
+  IF NOT EXISTS (SELECT 1 FROM list_payout_nominations(v_ben) n WHERE n.tournament_id = v_id2 AND n.pending) THEN
     RAISE EXCEPTION 'R FAIL: pending nomination not listed for the nominee';
+  END IF;
+  PERFORM set_config('request.jwt.claims', '{}', true);
+  IF EXISTS (SELECT 1 FROM list_payout_nominations(v_ben)) THEN
+    RAISE EXCEPTION 'R FAIL: nominations listed without a signed-in caller';
   END IF;
   IF EXISTS (SELECT 1 FROM list_organization_payout_overview(v_ben) o WHERE o.tournament_id = v_id2) THEN
     RAISE EXCEPTION 'R FAIL: an unaccepted nomination exposed the tournament to the nominee';
   END IF;
 
   PERFORM accept_payout_nomination(v_id2, v_ben_owner);
-  IF EXISTS (SELECT 1 FROM list_pending_payout_nominations(v_ben) n WHERE n.tournament_id = v_id2) THEN
-    RAISE EXCEPTION 'R FAIL: an accepted nomination is still listed as pending';
+  PERFORM set_config('request.jwt.claims',
+    json_build_object('sub', v_ben_owner, 'role', 'authenticated')::text, true);
+  IF NOT EXISTS (SELECT 1 FROM list_payout_nominations(v_ben) n WHERE n.tournament_id = v_id2 AND NOT n.pending) THEN
+    RAISE EXCEPTION 'R FAIL: an accepted nomination is gone or still pending';
   END IF;
+  PERFORM set_config('request.jwt.claims', '{}', true);
   IF NOT EXISTS (
     SELECT 1 FROM list_organization_payout_overview(v_ben) o
     WHERE o.tournament_id = v_id2 AND o.is_beneficiary AND o.recipient_organization_id = v_ben

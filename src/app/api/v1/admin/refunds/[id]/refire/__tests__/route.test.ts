@@ -26,9 +26,9 @@ vi.mock("@/services/refunds/fire", () => ({ fireRefund: mockFire }));
 import { POST } from "../route";
 
 const ADMIN_USER_ID = "aaaaaaaa-0000-0000-0000-000000000001";
-const REFUND_ID = "bbbbbbbb-0000-0000-0000-000000000001";
+const REFUND_ID = 41;
 
-const refire = (id = REFUND_ID) =>
+const refire = (id = String(REFUND_ID)) =>
   POST(
     new Request(`http://localhost/api/v1/admin/refunds/${id}/refire`, { method: "POST" }),
     { params: Promise.resolve({ id }) },
@@ -47,10 +47,13 @@ beforeEach(() => {
 });
 
 describe("POST /api/v1/admin/refunds/[id]/refire", () => {
-  it("rejects a malformed id", async () => {
-    expect((await refire("nope")).status).toBe(400);
-    expect(mockFire).not.toHaveBeenCalled();
-  });
+  it.each(["nope", "0", "07", "bbbbbbbb-0000-0000-0000-000000000001", "2147483648"])(
+    "rejects the malformed id %s",
+    async (id) => {
+      expect((await refire(id)).status).toBe(400);
+      expect(mockFire).not.toHaveBeenCalled();
+    },
+  );
 
   it("requires a signed-in user", async () => {
     mockGetClaims.mockResolvedValue({ data: null, error: null });

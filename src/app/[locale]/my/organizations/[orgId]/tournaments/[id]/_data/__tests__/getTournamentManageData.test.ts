@@ -432,9 +432,8 @@ describe("refunds", () => {
 
 describe("chargebacks", () => {
   const CHARGEBACK = {
-    id: "cb-1",
+    id: 1,
     status: "open",
-    kind: "registration",
     tournament_id: TOUR_ID,
     tournament_name: "T",
     organization_name: "O",
@@ -464,8 +463,7 @@ describe("chargebacks", () => {
     answerChargebacks({
       data: [
         CHARGEBACK,
-        { ...CHARGEBACK, id: "cb-2", booked_cents: 0, amount_cents: 4500 },
-        { ...CHARGEBACK, id: "cb-3", kind: "prize_funding" },
+        { ...CHARGEBACK, id: 2, booked_cents: 0, amount_cents: 4500 },
       ],
       error: null,
     });
@@ -477,7 +475,7 @@ describe("chargebacks", () => {
     });
     expect(result.ok && result.data.chargebacks).toEqual([
       {
-        id: "cb-1",
+        id: 1,
         player_names: ["Ahmad Ali"],
         amount_cents: 10000,
         status: "open",
@@ -485,7 +483,7 @@ describe("chargebacks", () => {
         shortfall_cents: 0,
       },
       {
-        id: "cb-2",
+        id: 2,
         player_names: ["Ahmad Ali"],
         amount_cents: 4500,
         status: "open",

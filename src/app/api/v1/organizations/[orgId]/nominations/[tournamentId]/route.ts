@@ -1,10 +1,8 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { createClient } from "@/services/supabase/server";
 import { authorizeOrgPermission, UUID_RE } from "@/app/api/v1/organizations/_lib/authorize-org";
 import { nominationErrorResponse } from "@/app/api/v1/organizations/_lib/nomination-errors";
-import {
-  BENEFICIARY_LOCK_COLUMNS,
-  beneficiaryLockResponse,
-} from "@/app/api/v1/organizations/_lib/beneficiary-lock";
+import { beneficiaryLockResponse } from "@/app/api/v1/organizations/_lib/beneficiary-lock";
 import { notifyNominationResponded } from "@/services/payouts/notify";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
@@ -51,13 +49,10 @@ async function authorizeNominee(
 
   // The RPCs check the permission against the org the tournament actually names,
   // which may not be the one in this URL.
-  const { data: nominated, error: lookupError } = await supabaseAdmin
-    .from("tournaments")
-    .select(
-      `id, ${BENEFICIARY_LOCK_COLUMNS}, details:tournament_details!inner(beneficiary_organization_id)`,
-    )
-    .eq("id", tournamentId)
-    .eq("details.beneficiary_organization_id", orgId)
+  const supabase = await createClient();
+  const { data: nominated, error: lookupError } = await supabase
+    .rpc("list_payout_nominations", { p_org_id: orgId })
+    .eq("tournament_id", tournamentId)
     .maybeSingle();
 
   if (lookupError) {

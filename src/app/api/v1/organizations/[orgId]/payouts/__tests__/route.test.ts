@@ -239,6 +239,25 @@ describe("GET /organizations/[orgId]/payouts", () => {
     });
   });
 
+  it("shows a paid transfer at what its ledger entry says left", async () => {
+    tables.payouts = [
+      {
+        data: [
+          {
+            ...historyRow,
+            entries: [
+              { type: "gateway_fee", amount_cents: -100 },
+              { type: "payout", amount_cents: -39000 },
+            ],
+          },
+        ],
+        error: null,
+      },
+    ];
+    const { data } = await (await call()).json();
+    expect(data.payouts[0].amount_cents).toBe(39000);
+  });
+
   it("calls the automatic payout automatic, with no reason", async () => {
     tables.payouts = [
       { data: [{ ...historyRow, early_payout_request_id: null, request: null }], error: null },

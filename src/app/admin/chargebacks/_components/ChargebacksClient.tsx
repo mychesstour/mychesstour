@@ -43,7 +43,7 @@ function describeBooking(row: ChargebackRow): string {
   return `${formatRinggit(row.organizer_loss_cents)} came off the organizer's revenue. The registrations stay confirmed.`;
 }
 
-function CloseAction({ id }: { id: string }) {
+function CloseAction({ id }: { id: number }) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
