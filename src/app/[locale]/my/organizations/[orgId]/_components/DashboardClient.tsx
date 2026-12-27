@@ -131,7 +131,7 @@ function TournamentRow({ tournament: t, orgId }: TournamentRowProps) {
 
   return (
     <tr
-      className={`border-border hover:bg-bg-raised border-b transition-colors last:border-b-0 duration-100${isDimmed ? "opacity-60" : ""}`}
+      className={`border-border hover:bg-bg-raised border-b transition-colors duration-100 last:border-b-0 ${isDimmed ? "opacity-60" : ""}`}
     >
       <td className="px-5 py-3.5">
         <span className="font-lato text-text-primary text-sm font-semibold">
