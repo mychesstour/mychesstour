@@ -53,6 +53,101 @@ describe("CompleteProfilePrompt", () => {
     expect(onSaved).not.toHaveBeenCalled();
   });
 
+  it("asks for an identity number that matches the player's date of birth", async () => {
+    const onSaved = vi.fn();
+    render(
+      <CompleteProfilePrompt
+        missing={["identity_document"]}
+        dateOfBirth="2015-05-01"
+        saveUrl="/api/v1/me/dependents/d1"
+        onSaved={onSaved}
+      />,
+    );
+    const save = () =>
+      act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Save & Continue" }),
+        );
+      });
+    await save();
+    expect(screen.getByRole("alert").textContent).toBe(
+      "Choose MyKad, MyKid or passport.",
+    );
+
+    fireEvent.change(screen.getByLabelText("Identity document"), {
+      target: { value: "nric" },
+    });
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText("MyKad or MyKid number"), {
+        target: { value },
+      });
+    type("150502-14-0001");
+    await save();
+    expect(screen.getByRole("alert").textContent).toMatch(/date of birth/);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    type("150501-14-0001");
+    await save();
+    expect(mockFetch.mock.calls[0][0]).toBe("/api/v1/me/dependents/d1");
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      id_type: "nric",
+      id_number: "150501-14-0001",
+    });
+    expect(onSaved).toHaveBeenCalledWith({ id_last4: "0001" });
+  });
+
+  it("checks a MyKad number against a date of birth given with it", async () => {
+    const onSaved = vi.fn();
+    render(
+      <CompleteProfilePrompt
+        missing={["date_of_birth", "identity_document"]}
+        onSaved={onSaved}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Date of Birth"), {
+      target: { value: "1990-01-01" },
+    });
+    fireEvent.change(screen.getByLabelText("Identity document"), {
+      target: { value: "nric" },
+    });
+    fireEvent.change(screen.getByLabelText("MyKad or MyKid number"), {
+      target: { value: "900101145678" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
+    });
+    expect(onSaved).toHaveBeenCalledWith({
+      date_of_birth: "1990-01-01",
+      id_last4: "5678",
+    });
+  });
+
+  it("accepts a passport for a player whose nationality is on file", async () => {
+    const onSaved = vi.fn();
+    render(
+      <CompleteProfilePrompt
+        missing={["identity_document"]}
+        dateOfBirth="1990-01-01"
+        nationality="SG"
+        onSaved={onSaved}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Identity document"), {
+      target: { value: "passport" },
+    });
+    fireEvent.change(screen.getByLabelText("Passport number"), {
+      target: { value: "K1234567E" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
+    });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      id_type: "passport",
+      id_number: "K1234567E",
+    });
+    expect(onSaved).toHaveBeenCalledWith({ id_last4: "567E" });
+  });
+
   it("strips non-digits from ID inputs", async () => {
     render(<CompleteProfilePrompt missing={["fide_id"]} onSaved={vi.fn()} />);
     const input = screen.getByPlaceholderText(
@@ -219,8 +314,11 @@ describe("CompleteProfilePrompt", () => {
         name: "A few details are needed for this tournament",
       }),
     ).toBeDefined();
-    expect(
-      screen.getByLabelText("FIDE ID").getAttribute("aria-describedby"),
-    ).toBe("complete-profile-id-note");
+    const noteId = screen
+      .getByLabelText("FIDE ID")
+      .getAttribute("aria-describedby");
+    expect(document.getElementById(noteId ?? "")?.textContent).toMatch(
+      /can only be set once/,
+    );
   });
 });

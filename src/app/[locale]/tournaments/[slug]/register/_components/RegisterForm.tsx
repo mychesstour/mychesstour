@@ -108,6 +108,7 @@ function mergeProfile(
     national_rating_id:
       updated.national_rating_id ?? prev?.national_rating_id ?? null,
     nationality: updated.nationality ?? prev?.nationality ?? null,
+    id_last4: updated.id_last4 ?? prev?.id_last4 ?? null,
   };
 }
 
@@ -201,12 +202,7 @@ export default function RegisterForm({
           eligibilityError,
           missingFields: eligibilityError
             ? []
-            : getMissingProfileFields(
-                tier.fee,
-                tournament,
-                restrictions,
-                profile,
-              ),
+            : getMissingProfileFields(tournament, profile),
         };
       });
   }, [
@@ -407,6 +403,8 @@ export default function RegisterForm({
             eligibilityError={entry.eligibilityError}
             serverError={serverErrors[entry.player.id] ?? null}
             missingFields={entry.missingFields}
+            dateOfBirth={profiles[entry.player.id]?.date_of_birth ?? null}
+            nationality={profiles[entry.player.id]?.nationality ?? null}
             onFeeChange={(feeId) => {
               setTierBy((prev) => ({ ...prev, [entry.player.id]: feeId }));
               setServerErrors((prev) => without(prev, entry.player.id));

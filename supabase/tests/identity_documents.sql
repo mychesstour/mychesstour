@@ -37,6 +37,10 @@ BEGIN
   v_a := test.account('identity-a@test.local', 'Ann', 'Alpha');
   v_b := test.account('identity-b@test.local', 'Ben', 'Bravo');
 
+  UPDATE player_details
+     SET id_type = NULL, id_hash = NULL, id_last4 = NULL
+   WHERE player_id IN (test.player_of(v_a), test.player_of(v_b));
+
   -- ===== I1 ===============================================================
   BEGIN
     UPDATE player_details SET id_hash = test.id_hash('i1'), id_last4 = '0001'

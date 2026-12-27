@@ -613,6 +613,13 @@ BEGIN
     WHERE user_id = new_user_id
     RETURNING id INTO new_player_id;
     PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
+    -- Registering needs an identity document (#1199). Not the app's hash, as
+    -- for the juniors.
+    UPDATE public.player_details SET
+      id_type  = 'passport',
+      id_hash  = encode(sha256(('seed-player-' || i)::bytea), 'hex'),
+      id_last4 = lpad(i::text, 4, '0')
+    WHERE player_id = new_player_id;
 
     player_user_ids := array_append(player_user_ids, new_user_id);
     player_ids      := array_append(player_ids, new_player_id);

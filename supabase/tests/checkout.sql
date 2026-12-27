@@ -11,7 +11,7 @@
 --                       min_rating..max_rating; unrated only with no
 --                       min_rating
 --       age_based       age by age_cutoff, max_age exclusive
---       nationality     the fee's country; a player with none doesn't qualify
+--       nationality     the fee's country
 --       oku             an approved OKU card, not a pending or rejected one
 --       A player who qualifies for nothing else pays the standard fee.
 --   P3  a fee that isn't the tournament's, an item without a fee, and a
@@ -221,8 +221,6 @@ BEGIN
     RAISE EXCEPTION 'P2 FAIL: an unrated player should pay the standard fee';
   END IF;
 
-  PERFORM pg_temp.expect_error('P2 nationality fee without a nationality',
-    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 7))), 'P0001%FEE_NOT_ELIGIBLE%');
   UPDATE players SET nationality = 'SG' WHERE id = v_unrated;
   PERFORM pg_temp.expect_error('P2 nationality fee for another country',
     pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 7))), 'P0001%FEE_NOT_ELIGIBLE%');

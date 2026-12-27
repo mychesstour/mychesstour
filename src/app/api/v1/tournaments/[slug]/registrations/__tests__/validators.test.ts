@@ -59,6 +59,7 @@ function makeProfile(
     fide_id: null,
     national_rating_id: null,
     nationality: null,
+    id_last4: null,
     ...overrides,
   };
 }

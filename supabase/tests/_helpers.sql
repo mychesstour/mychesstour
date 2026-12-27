@@ -11,9 +11,24 @@ CREATE SCHEMA test;
 -- DEFINER so a fixture lookup doesn't depend on the role's RLS.
 GRANT USAGE ON SCHEMA test TO PUBLIC;
 
+-- Fills in what registering needs and signup doesn't ask for (#1199).
+CREATE FUNCTION test.complete_profile(p_player_id uuid)
+RETURNS void
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  UPDATE players SET gender = 'male', nationality = 'MY' WHERE id = p_player_id;
+  UPDATE player_details
+     SET id_type = 'passport', id_last4 = '0001',
+         id_hash = encode(sha256(convert_to(p_player_id::text, 'UTF8')), 'hex')
+   WHERE player_id = p_player_id;
+$$;
+
 -- An account, created the way signup creates one: an auth.users row, whose
 -- trigger (handle_new_user) writes the users row (id = the auth id) and the
--- account holder's own players row. Returns the account's id.
+-- account holder's own players row, with their profile then completed.
+-- Returns the account's id.
 -- p_id picks the auth id; the player row always gets its own random id, so a
 -- suite can't pass a user id where a player id belongs and still pass.
 CREATE FUNCTION test.account(
@@ -39,6 +54,7 @@ BEGIN
       'date_of_birth', COALESCE(p_dob, DATE '1990-01-01')
     ))
   );
+  PERFORM test.complete_profile(id) FROM players WHERE user_id = p_id;
   RETURN p_id;
 END;
 $$;
@@ -82,12 +98,14 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
   WITH p AS (
-    INSERT INTO players (first_name, last_name)
-    VALUES (p_first_name, p_last_name)
+    INSERT INTO players (first_name, last_name, gender, nationality)
+    VALUES (p_first_name, p_last_name, 'male', 'MY')
     RETURNING id
   ), d AS (
-    INSERT INTO player_details (player_id, date_of_birth)
-    SELECT id, COALESCE(p_dob, DATE '2015-01-01') FROM p
+    INSERT INTO player_details (player_id, date_of_birth, id_type, id_hash, id_last4)
+    SELECT id, COALESCE(p_dob, DATE '2015-01-01'), 'passport',
+           encode(sha256(convert_to(id::text, 'UTF8')), 'hex'), '0001'
+    FROM p
   )
   SELECT id FROM p;
 $$;

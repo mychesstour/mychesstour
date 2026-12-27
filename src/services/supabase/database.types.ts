@@ -1596,6 +1596,9 @@ isOneToOne: false
 "assert_participant_not_self_managed_minor":
 { Args: { "p_player_id": string }; Returns: undefined
                            },
+"assert_participant_profile_complete":
+{ Args: { "p_player_id": string }; Returns: undefined
+                           },
 "assert_payer_acts_for":
 { Args: { "p_participant_id": string,"p_payer_user_id": string }; Returns: undefined
                            },

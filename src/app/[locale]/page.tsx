@@ -12,6 +12,7 @@ import { getAuthClaims } from "@/services/supabase/permission";
 import { createClient } from "@/services/supabase/server";
 import { GET as listTournaments } from "@/app/api/v1/tournaments/route";
 import { callRoute } from "@/lib/http/call-route";
+import { missingRequiredDetails } from "@/lib/profile/required-details";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -61,8 +62,8 @@ async function TournamentsData() {
 }
 
 // Signed-in players with a half-empty profile get a dismissible nudge above the
-// list. "Incomplete" = missing gender, date of birth, or nationality (the
-// broadly-needed fields); FIDE/MCF IDs are situational and handled at registration.
+// list. "Incomplete" = missing a detail every registration needs; FIDE/MCF IDs
+// are situational and handled at registration.
 async function ProfileNudgeSlot() {
   const claims = await getAuthClaims();
   if (!claims) return null;
@@ -70,16 +71,11 @@ async function ProfileNudgeSlot() {
   const supabase = await createClient();
   const { data: profile } = await supabase
     .from("players")
-    .select("gender, nationality, ...player_details(date_of_birth)")
+    .select("gender, nationality, ...player_details(date_of_birth, id_last4)")
     .eq("user_id", claims.id)
     .maybeSingle();
 
-  const incomplete =
-    !profile ||
-    profile.gender == null ||
-    profile.date_of_birth == null ||
-    profile.nationality == null;
-  if (!incomplete) return null;
+  if (missingRequiredDetails(profile).length === 0) return null;
 
   return <ProfileNudge />;
 }
