@@ -91,7 +91,7 @@ export default function StartingRankTab({
           <thead>
             <tr className="font-cinzel text-xs uppercase tracking-widest text-text-muted">
               <th className="text-left w-10">#</th>
-              <th className="text-left w-10">{t("nationality")}</th>
+              <th className="text-left w-20 pr-4">{t("nationality")}</th>
               <th className="text-left">{t("name")}</th>
               <th className="text-right">FIDE ID</th>
               <th className="text-right">MCF ID</th>

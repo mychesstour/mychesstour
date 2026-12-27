@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import StartingRankTab from "../StartingRankTab";
 import type { StartingRankPlayer } from "../../types";
+import { malayTranslator } from "@/test/intl";
 
 // ── Fixtures ─────────────────────────────────────────────────
 
@@ -271,6 +272,10 @@ describe("player table", () => {
     });
     expect(html).toContain('<td><span class="text-text-disabled">—</span>');
     expect(html).not.toContain("<img");
+  });
+
+  it("heads the country column Negara in Malay", () => {
+    expect(malayTranslator("StartingRank")("nationality")).toBe("Negara");
   });
 
   it("renders female gender icon for female players", () => {
