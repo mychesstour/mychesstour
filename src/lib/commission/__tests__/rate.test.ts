@@ -93,25 +93,25 @@ describe("todayInMalaysia", () => {
 });
 
 describe("earliestIncreaseDate", () => {
-  it("is the first midnight at least 30 full days away", () => {
+  it("is the first midnight at least 90 full days away", () => {
     expect(earliestIncreaseDate(new Date("2026-12-07T07:00:00Z"))).toBe(
-      "2027-01-07",
+      "2027-03-08",
     );
   });
 
-  it("is exactly 30 days on when it is midnight in Malaysia now", () => {
+  it("is exactly 90 days on when it is midnight in Malaysia now", () => {
     expect(earliestIncreaseDate(new Date("2026-12-06T16:00:00Z"))).toBe(
-      "2027-01-06",
+      "2027-03-07",
     );
   });
 
-  it("never falls short of 30 days", () => {
+  it("never falls short of 90 days", () => {
     const now = new Date("2026-12-07T15:59:59Z");
     const earliest = new Date(
       effectiveInstant(earliestIncreaseDate(now)),
     ).getTime();
     expect(earliest - now.getTime()).toBeGreaterThanOrEqual(
-      30 * 24 * 60 * 60 * 1000,
+      90 * 24 * 60 * 60 * 1000,
     );
   });
 });

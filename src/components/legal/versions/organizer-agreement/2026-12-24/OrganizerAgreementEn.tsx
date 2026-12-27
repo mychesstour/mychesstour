@@ -75,7 +75,7 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
         <ul>
           <li>
             an <strong>increase</strong> in either takes effect no earlier than{" "}
-            <strong>30 days</strong> after MCT notifies you of it by email;
+            <strong>90 days</strong> after MCT notifies you of it by email;
           </li>
           <li>
             a <strong>reduction</strong> may take effect immediately; and

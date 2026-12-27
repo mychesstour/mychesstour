@@ -49,7 +49,7 @@ $$;
 --                                         yet in effect; cancel it first
 --   COMMISSION_RATE_UNCHANGED (P0001)     same rate and minimum as now
 --   COMMISSION_INCREASE_TOO_SOON (P0001)  a higher rate or minimum taking
---                                         effect within 30 days (30 × 24h)
+--                                         effect within 90 days (90 × 24h)
 -- Locks the table so two admins can't both pass the pending check.
 CREATE FUNCTION schedule_commission_change(
   p_plan         pricing_plan,
@@ -102,9 +102,9 @@ BEGIN
       USING ERRCODE = 'P0001';
   END IF;
   IF (p_rate > v_current.rate OR p_min_cents > v_current.min_cents)
-     AND v_effective < now() + interval '30 days' THEN
+     AND v_effective < now() + interval '90 days' THEN
     RAISE EXCEPTION 'COMMISSION_INCREASE_TOO_SOON: an increase on % can take effect no earlier than %',
-      p_plan, now() + interval '30 days'
+      p_plan, now() + interval '90 days'
       USING ERRCODE = 'P0001';
   END IF;
 

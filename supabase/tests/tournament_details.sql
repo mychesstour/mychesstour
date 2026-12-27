@@ -126,10 +126,10 @@ BEGIN
   RAISE NOTICE 'D2 PASS — publishing fixes the latest plan''s rate and minimum';
 
   -- ===== D3 ===============================================================
-  v_change := schedule_commission_change('standard', 9, 300, now() + interval '30 days', v_admin);
+  v_change := schedule_commission_change('standard', 9, 300, now() + interval '90 days', v_admin);
   v_before := pg_temp.new_tournament(v_org, 'DETAILS BEFORE');
   PERFORM pg_temp.publish(v_before);
-  -- now() can't move inside one transaction, so the 30 days pass by bringing
+  -- now() can't move inside one transaction, so the 90 days pass by bringing
   -- the change's effective date forward to now instead.
   UPDATE commission_rates SET effective_at = now() WHERE id = v_change.id;
   v_after := pg_temp.new_tournament(v_org, 'DETAILS AFTER');

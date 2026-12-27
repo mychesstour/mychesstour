@@ -79,7 +79,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
         <ul>
           <li>
             <strong>kenaikan</strong> mana-mana satu berkuat kuasa tidak lebih
-            awal daripada <strong>30 hari</strong> selepas MCT memaklumkan anda
+            awal daripada <strong>90 hari</strong> selepas MCT memaklumkan anda
             mengenainya melalui e-mel;
           </li>
           <li>

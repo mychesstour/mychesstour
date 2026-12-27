@@ -1573,7 +1573,7 @@ describe("sendCommissionChangeEmail", () => {
     mockSend.mockResolvedValue({ error: null });
   });
 
-  it("announces an increase with its 30 days' notice", async () => {
+  it("announces an increase with its 90 days' notice", async () => {
     await sendCommissionChangeEmail("owner@org.test", {
       recipientName: "Aina",
       kind: "scheduled",
@@ -1588,7 +1588,7 @@ describe("sendCommissionChangeEmail", () => {
       "The MY Chess Tour commission is changing to 10% from 1 Mar 2027",
     );
     expect(sent.html).toBe(
-      "Aina|Platform Commission Increase|8%|10%|1 Mar 2027|1 Mar 2027, 00:00 Malaysia time|This is the 30 days' notice of an increase that the Organizer Agreement promises.|https://mychesstour.com/en/my/organizations",
+      "Aina|Platform Commission Increase|8%|10%|1 Mar 2027|1 Mar 2027, 00:00 Malaysia time|This is the 90 days' notice of an increase that the Organizer Agreement promises.|https://mychesstour.com/en/my/organizations",
     );
   });
 
@@ -1708,7 +1708,7 @@ describe("commission change templates", () => {
     expect(text).toContain(
       "Tournaments published from 1 Mar 2027 pay 10%, so you may want to review your entry fees before you publish.",
     );
-    expect(text).toContain("30 days' notice");
+    expect(text).toContain("90 days' notice");
     expect(text).not.toContain("{{");
   });
 

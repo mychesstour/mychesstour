@@ -129,7 +129,7 @@ BEGIN
     pg_temp.error_of(format('SELECT queue_payout(%L, NULL, %L)', v_t, v_owner)),
     '42501 FORBIDDEN: platform.payout.queue');
   PERFORM pg_temp.expect('F4 commission',
-    pg_temp.error_of(format('SELECT schedule_commission_change(''standard'', 0.05, 200, now() + interval ''60 days'', %L)', v_user)),
+    pg_temp.error_of(format('SELECT schedule_commission_change(''standard'', 0.05, 200, now() + interval ''90 days'', %L)', v_user)),
     '42501 COMMISSION_FORBIDDEN: platform.commission.schedule');
   PERFORM pg_temp.expect('F4 adjustment',
     pg_temp.error_of(format('SELECT record_payout_adjustment(%L, 100, ''TRF'', %L)', v_t, v_user)),
