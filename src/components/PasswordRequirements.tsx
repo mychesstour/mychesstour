@@ -41,14 +41,14 @@ export default function PasswordRequirements({
   return (
     <div
       id={id}
-      className={`pw-requirements${error ? "pw-requirements--error" : ""}`}
+      className={`pw-requirements ${error ? "pw-requirements--error" : ""}`}
     >
       <p className="pw-req-title">{t("title")}</p>
       <ul className="pw-req-grid">
         {ORDER.map((key) => (
           <li
             key={key}
-            className={`pw-req${requirements[key] ? "pw-req--met" : ""}`}
+            className={`pw-req ${requirements[key] ? "pw-req--met" : ""}`}
           >
             <div className="pw-req-dot" aria-hidden="true" />
             {t(key)}
