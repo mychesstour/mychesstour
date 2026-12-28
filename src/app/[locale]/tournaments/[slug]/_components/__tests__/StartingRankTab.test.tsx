@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import StartingRankTab from "../StartingRankTab";
 import type { StartingRankPlayer } from "../../types";
+import { malayTranslator } from "@/test/intl";
 
 // ── Fixtures ─────────────────────────────────────────────────
 
@@ -175,6 +176,20 @@ describe("player table", () => {
     expect(html).toContain("Gender");
   });
 
+  it("gives every row a cell for each column", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    const rows = html.split('role="row"').slice(1);
+    expect(rows).toHaveLength(samplePlayers.length + 1);
+    expect(rows[0].split('role="columnheader"')).toHaveLength(9);
+    for (const row of rows.slice(1))
+      expect(row.split('role="cell"')).toHaveLength(9);
+  });
+
   it("renders FIDE rating value", () => {
     const html = render({
       startingRank: samplePlayers,
@@ -237,17 +252,46 @@ describe("player table", () => {
     expect(html).toContain("10001");
   });
 
-  it("renders nationality flag emoji for known country", () => {
+  it("draws the flag as an image with the country's name", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    // 🇲🇾 Malaysia flag
-    expect(html).toContain("🇲🇾");
-    // 🇸🇬 Singapore flag
-    expect(html).toContain("🇸🇬");
+    expect(html).toMatch(/<img[^>]*\/my\.svg/);
+    expect(html).toContain('title="Malaysia"');
+    expect(html).toContain('<span class="sr-only">Malaysia</span>');
+    expect(html).toMatch(/<img[^>]*\/sg\.svg/);
+    expect(html).toContain('<span class="sr-only">Singapore</span>');
+  });
+
+  it("shows a code it doesn't recognise as text", () => {
+    const html = render({
+      startingRank: [{ ...samplePlayers[0], nationality: "ZZ" }],
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    expect(html).toContain(">ZZ</span>");
+    expect(html).not.toContain("<img");
+  });
+
+  it("shows a dash for a player with no nationality", () => {
+    const html = render({
+      startingRank: [{ ...samplePlayers[0], nationality: null }],
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    expect(html).toContain(
+      '<div role="cell"><span class="text-text-disabled">—</span>',
+    );
+    expect(html).not.toContain("<img");
+  });
+
+  it("heads the country column Negara in Malay", () => {
+    expect(malayTranslator("StartingRank")("nationality")).toBe("Negara");
   });
 
   it("renders female gender icon for female players", () => {
