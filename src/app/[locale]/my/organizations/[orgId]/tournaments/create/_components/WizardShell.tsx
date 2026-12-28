@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { FORM_ERROR, useShowFirstError } from "@/lib/forms/first-error";
 import { useRouter } from "@/i18n/navigation";
 import { useState } from "react";
 import { WIZARD_STEPS, useTournamentWizard } from "./TournamentWizardContext";
@@ -76,6 +77,7 @@ export default function WizardShell({
   // One banner for both buttons: a save and a publish fail the same way, and the
   // organizer only ever has one of them in flight.
   const [formError, setFormError] = useState<string | null>(null);
+  const [cardRef, showFirstError] = useShowFirstError<HTMLDivElement>();
   const isFirstStep = currentStepIndex === 0;
   const isLastStep = currentStepIndex === WIZARD_STEPS.length - 1;
   // Editing a draft is how an organizer gets back to one they saved earlier, so
@@ -308,6 +310,7 @@ export default function WizardShell({
       const result = await saveAll();
       if (!result.ok) {
         setFormError(result.message);
+        showFirstError();
         return;
       }
       clearWizardStorage();
@@ -328,6 +331,7 @@ export default function WizardShell({
       const saved = await saveAll();
       if (!saved.ok) {
         setFormError(saved.message);
+        showFirstError();
         return;
       }
       const res = await fetch(
@@ -336,6 +340,7 @@ export default function WizardShell({
       );
       if (!res.ok) {
         setFormError(await errorMessageFrom(res, t("publishFailed")));
+        showFirstError();
         return;
       }
       clearWizardStorage();
@@ -354,7 +359,9 @@ export default function WizardShell({
   }
 
   async function handleNext() {
+    setFormError(null);
     await triggerStepHandler(currentStepIndex);
+    showFirstError();
   }
 
   return (
@@ -368,7 +375,7 @@ export default function WizardShell({
         </h1>
       </div>
 
-      <div className="card overflow-hidden">
+      <div ref={cardRef} className="card overflow-hidden">
         <WizardProgressBar />
 
         {editLockReason && (
@@ -385,6 +392,7 @@ export default function WizardShell({
 
         {formError && (
           <div
+            {...FORM_ERROR}
             role="alert"
             className="mx-6 mt-4 mb-0 rounded-md border border-red-400 bg-red-50 px-4 py-3 sm:mx-8"
           >

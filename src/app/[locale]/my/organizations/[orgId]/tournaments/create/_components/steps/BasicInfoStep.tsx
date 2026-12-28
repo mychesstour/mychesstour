@@ -10,6 +10,7 @@ import {
 } from "@/lib/tournaments/venues";
 import type { BasicInfoData } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
+import { errorAttributes } from "@/lib/forms/first-error";
 import { timeZoneAbbreviation } from "@/lib/tournaments/datetime";
 
 type NameStatus = "idle" | "checking" | "available" | "taken" | "error";
@@ -177,6 +178,7 @@ export default function BasicInfoStep() {
             id="tournament-name"
             type="text"
             className={`input pr-8 ${showErrors && errors.name ? "input-error" : ""}`}
+            {...errorAttributes("tournament-name-error", errors.name)}
             placeholder={t("namePlaceholder")}
             value={form.name}
             onChange={(e) => handleNameChange(e.target.value)}
@@ -196,7 +198,9 @@ export default function BasicInfoStep() {
           )}
         </div>
         {showErrors && errors.name && (
-          <p className="input-hint error">{t(`errors.${errors.name}`)}</p>
+          <p id="tournament-name-error" className="input-hint error">
+            {t(`errors.${errors.name}`)}
+          </p>
         )}
         {nameStatus === "available" && form.name.trim() && !errors.name && (
           <p className="input-hint" style={{ color: "var(--color-success)" }}>
@@ -239,6 +243,7 @@ export default function BasicInfoStep() {
             id="venue-name"
             type="text"
             className={`input ${showErrors && errors.venueName ? "input-error" : ""}`}
+            {...errorAttributes("venue-name-error", errors.venueName)}
             placeholder={t("venueNamePlaceholder")}
             value={form.venueName}
             onChange={(e) => field("venueName", e.target.value)}
@@ -246,7 +251,7 @@ export default function BasicInfoStep() {
             maxLength={255}
           />
           {showErrors && errors.venueName && (
-            <p className="input-hint error">
+            <p id="venue-name-error" className="input-hint error">
               {t(`errors.${errors.venueName}`)}
             </p>
           )}
@@ -289,6 +294,7 @@ export default function BasicInfoStep() {
           <select
             id="venue-state"
             className={`input ${showErrors && errors.venueState ? "input-error" : ""}`}
+            {...errorAttributes("venue-state-error", errors.venueState)}
             value={form.venueState}
             onChange={(e) => field("venueState", e.target.value)}
             disabled={isLocked("venue_state")}
@@ -301,7 +307,7 @@ export default function BasicInfoStep() {
             ))}
           </select>
           {showErrors && errors.venueState ? (
-            <p className="input-hint error">
+            <p id="venue-state-error" className="input-hint error">
               {t(`errors.${errors.venueState}`)}
             </p>
           ) : (
@@ -332,13 +338,16 @@ export default function BasicInfoStep() {
           type="text"
           maxLength={100}
           className={`input ${showErrors && errors.venueCity ? "input-error" : ""}`}
+          {...errorAttributes("venue-city-error", errors.venueCity)}
           placeholder={t("venueCityPlaceholder")}
           value={form.venueCity}
           onChange={(e) => field("venueCity", e.target.value)}
           disabled={isLocked("venue_city")}
         />
         {showErrors && errors.venueCity && (
-          <p className="input-hint error">{t(`errors.${errors.venueCity}`)}</p>
+          <p id="venue-city-error" className="input-hint error">
+            {t(`errors.${errors.venueCity}`)}
+          </p>
         )}
       </div>
     </div>

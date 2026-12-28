@@ -9,6 +9,7 @@ import type {
   SpecialPrize,
 } from "../../types";
 import { useTournamentWizard } from "../TournamentWizardContext";
+import { errorAttributes, FORM_ERROR } from "@/lib/forms/first-error";
 import LockedFieldset from "../LockedFieldset";
 import { newRowId } from "../rowId";
 import PrizeItemsFields from "../PrizeItemsFields";
@@ -93,6 +94,7 @@ function PrizeCategoryBlock({
           <input
             type="text"
             className={`input font-semibold ${showErrors && catErrors.name ? "input-error" : ""}`}
+            {...errorAttributes(`${category.id}-name-error`, catErrors.name)}
             style={{ width: "200px", maxWidth: "100%" }}
             placeholder={t("categoryName")}
             value={category.name}
@@ -100,7 +102,10 @@ function PrizeCategoryBlock({
             onChange={(e) => onUpdateName(e.target.value)}
           />
           {showErrors && catErrors.name && (
-            <p className="input-hint error mt-1">
+            <p
+              id={`${category.id}-name-error`}
+              className="input-hint error mt-1"
+            >
               {t(`errors.${catErrors.name}`)}
             </p>
           )}
@@ -127,6 +132,10 @@ function PrizeCategoryBlock({
                   <input
                     type="number"
                     className={`input w-full ${showErrors && re.placement ? "input-error" : ""}`}
+                    {...errorAttributes(
+                      `${row.id}-placement-error`,
+                      re.placement,
+                    )}
                     placeholder={t("placement")}
                     min={1}
                     step={1}
@@ -140,7 +149,10 @@ function PrizeCategoryBlock({
                     }}
                   />
                   {showErrors && re.placement && (
-                    <p className="input-hint error mt-0.5">
+                    <p
+                      id={`${row.id}-placement-error`}
+                      className="input-hint error mt-0.5"
+                    >
                       {t(`errors.${re.placement}`)}
                     </p>
                   )}
@@ -153,6 +165,7 @@ function PrizeCategoryBlock({
                     <input
                       type="number"
                       className={`input w-full text-right tabular-nums ${showErrors && re.amount ? "input-error" : ""}`}
+                      {...errorAttributes(`${row.id}-amount-error`, re.amount)}
                       placeholder="0"
                       min={Number(kept?.amount ?? 0)}
                       value={row.amount === "" ? "" : String(row.amount)}
@@ -165,7 +178,10 @@ function PrizeCategoryBlock({
                     />
                   </div>
                   {showErrors && re.amount && (
-                    <p className="input-hint error mt-0.5">
+                    <p
+                      id={`${row.id}-amount-error`}
+                      className="input-hint error mt-0.5"
+                    >
                       {t(`errors.${re.amount}`)}
                     </p>
                   )}
@@ -190,7 +206,7 @@ function PrizeCategoryBlock({
       </div>
 
       {showErrors && catErrors.empty && (
-        <p className="input-hint error mb-2">
+        <p {...FORM_ERROR} className="input-hint error mb-2">
           {t(`errors.${catErrors.empty}`)}
         </p>
       )}
@@ -390,7 +406,7 @@ export default function PrizesStep() {
       </p>
 
       {showErrors && errors.structure && (
-        <p className="input-hint error mb-4">
+        <p {...FORM_ERROR} className="input-hint error mb-4">
           {t(`errors.${errors.structure}`)}
         </p>
       )}
@@ -410,6 +426,7 @@ export default function PrizesStep() {
                     <input
                       type="text"
                       className={`input w-full ${showErrors && se.name ? "input-error" : ""}`}
+                      {...errorAttributes(`${sp.id}-name-error`, se.name)}
                       placeholder={t("specialName")}
                       value={sp.name}
                       disabled={Boolean(kept)}
@@ -418,7 +435,10 @@ export default function PrizesStep() {
                       }
                     />
                     {showErrors && se.name && (
-                      <p className="input-hint error mt-0.5">
+                      <p
+                        id={`${sp.id}-name-error`}
+                        className="input-hint error mt-0.5"
+                      >
                         {t(`errors.${se.name}`)}
                       </p>
                     )}
@@ -431,6 +451,7 @@ export default function PrizesStep() {
                       <input
                         type="number"
                         className={`input w-full text-right tabular-nums ${showErrors && se.amount ? "input-error" : ""}`}
+                        {...errorAttributes(`${sp.id}-amount-error`, se.amount)}
                         placeholder="0"
                         min={Number(kept?.amount ?? 0)}
                         value={sp.amount === "" ? "" : String(sp.amount)}
@@ -443,7 +464,10 @@ export default function PrizesStep() {
                       />
                     </div>
                     {showErrors && se.amount && (
-                      <p className="input-hint error mt-0.5">
+                      <p
+                        id={`${sp.id}-amount-error`}
+                        className="input-hint error mt-0.5"
+                      >
                         {t(`errors.${se.amount}`)}
                       </p>
                     )}
