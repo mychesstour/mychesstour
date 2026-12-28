@@ -18,7 +18,9 @@
 --   S5  public_player_facts gives a visitor an age and a count, and nothing for
 --       a deleted account; the date of birth stays unreadable
 --   S6  tournament_starting_list is empty while registration is open, except to
---       a confirmed player, and full once it closes or the tournament is full;
+--       a confirmed player or their active guardian (not for a pending or
+--       cancelled registration, an ended guardianship or another tournament,
+--       #1233), and full once it closes or the tournament is full;
 --       a deleted account is left out, and a draft or cancelled one lists nobody
 --   S7  a guardian reads what listDependents and loadHelpersOverview select
 --
@@ -74,12 +76,15 @@ DECLARE
   v_leaver     uuid := test.account('scr-leaver@test.local', 'Lee', 'Leaver');
   v_guardian   uuid := test.account('scr-guardian@test.local', 'Gina', 'Guardian');
   v_child      uuid := test.dependent('Kai', 'Child');
+  v_sibling    uuid := test.dependent('Sam', 'Child');
   v_org        uuid := test.organization('SCR ORG');
   v_rival_org  uuid := test.organization('SCR RIVAL ORG');
   v_role       smallint := (SELECT id FROM roles WHERE name = 'admin' AND scope = 'organization');
   v_open       uuid;
   v_cancelled  uuid;
   v_full       uuid;
+  v_other      uuid;
+  v_res        jsonb;
   v_draft      uuid;
   v_request    integer;
   v_reg        uuid;
@@ -229,6 +234,45 @@ BEGIN
   PERFORM pg_temp.act_as(v_player);
   SELECT count(*) INTO v_n FROM tournament_starting_list(v_open);
   PERFORM pg_temp.expect('S6 player, open', v_n, 2);
+  RESET ROLE;
+
+  v_other := pg_temp.tournament(v_org, 'published');
+  PERFORM test.paid_registration(v_other, 10000, v_leaver);
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis)
+    VALUES (v_guardian, v_sibling, 'parent', 'minor');
+  v_res := test.create_registration_with_payment(v_sibling, v_other, 'standard', 10000, v_guardian);
+  PERFORM pg_temp.act_as(v_guardian);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_other);
+  PERFORM pg_temp.expect('S6 guardian, dependent pending', v_n, 0);
+  RESET ROLE;
+  PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true, 10000);
+  PERFORM pg_temp.act_as(v_guardian);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_open);
+  PERFORM pg_temp.expect('S6 guardian, dependent in another tournament', v_n, 0);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_other);
+  PERFORM pg_temp.expect('S6 guardian, dependent confirmed', v_n, 2);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_other) l WHERE l.id = v_sibling;
+  PERFORM pg_temp.expect('S6 guardian, dependent in the list', v_n, 1);
+  RESET ROLE;
+  UPDATE registrations SET status = 'cancelled', cancelled_at = now(),
+      cancellation_reason = 'payment_expired', confirmed_at = NULL
+   WHERE id = (v_res->>'registration_id')::uuid;
+  PERFORM pg_temp.act_as(v_guardian);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_other);
+  PERFORM pg_temp.expect('S6 guardian, dependent cancelled', v_n, 0);
+  RESET ROLE;
+  UPDATE registrations SET status = 'confirmed', confirmed_at = now(),
+      cancellation_reason = NULL, cancelled_at = NULL
+   WHERE id = (v_res->>'registration_id')::uuid;
+  PERFORM pg_temp.act_as(v_rival);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_other);
+  PERFORM pg_temp.expect('S6 stranger, dependent''s tournament', v_n, 0);
+  RESET ROLE;
+  UPDATE guardianships SET status = 'revoked', revoked_at = now()
+   WHERE guardian_user_id = v_guardian AND dependent_player_id = v_sibling;
+  PERFORM pg_temp.act_as(v_guardian);
+  SELECT count(*) INTO v_n FROM tournament_starting_list(v_other);
+  PERFORM pg_temp.expect('S6 former guardian', v_n, 0);
   RESET ROLE;
 
   UPDATE tournaments SET registration_closed_at = now() WHERE id = v_open;
