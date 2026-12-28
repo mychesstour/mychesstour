@@ -93,16 +93,16 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 ## Ratings and titles
 
-See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md) and [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md).
+See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md), [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md), [ADR 0041](../adr/0041-an-mcf-id-can-be-used-before-it-is-listed.md) and [ADR 0043](../adr/0043-a-fide-id-can-be-used-before-it-is-listed.md).
 
-- A FIDE ID or a confirmed national (MCF) ID belongs to one player only.
+- A confirmed FIDE ID or national (MCF) ID belongs to one player only.
 - The name on the FIDE profile must match the player's name. So must the name on MCF's rating list, except that words such as bin, binti, a/l and a/p don't count.
 - FIDE ratings and titles come from FIDE and refresh every month. Nobody can type them in.
 - MCF ratings come from MCF's published rating list, imported once a month. Nobody can type them in.
-- An MCF ID that isn't on that list yet can be saved as unconfirmed, once the player has checked the number (#1192). Nobody else is stopped from adding the same number.
-- The monthly import confirms it when it's listed under the player's name. If two players have the same number and a matching name, the one added first gets it.
+- A FIDE ID that FIDE doesn't list yet (#1193), or an MCF ID that isn't on MCF's list yet (#1192), can be saved as unconfirmed, once the player has checked the number. Nobody else is stopped from adding the same number.
+- The monthly FIDE refresh and MCF import confirm it when it's listed under the player's name. If two players have the same number and a matching name, the one added first gets it.
 - An unconfirmed ID can be corrected or removed, and stays until then. A confirmed one can't be changed.
-- Organizers see which of their participants have an unconfirmed ID. Public pages leave it out, and it never carries a rating.
+- Organizers see which of their participants have an unconfirmed ID. Public pages leave it out, and it never carries a rating or title.
 
 ## Organizations and staff
 
@@ -189,7 +189,7 @@ See [tournament-editing.md](./tournament-editing.md).
 - For 1 January, a player who turns the maximum age on that day still counts as under it.
 - An unrated player can enter a tournament that has a maximum rating.
 - Every player needs a date of birth, gender, nationality and a MyKad, MyKid or passport number before they can be registered for any tournament, paid or free. It's the player's own details that count, not those of the guardian or helper registering them.
-- A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID. An unconfirmed MCF ID is enough, and the player counts as unrated.
+- A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID. An unconfirmed ID is enough, and the player counts as unrated.
 
 **Editing**
 

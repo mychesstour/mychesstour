@@ -22,6 +22,11 @@
   the ratings and title from the next sync, and the save-time gate is
   unchanged. The profile's sync time is the current rating row's
   `updated_at`.
+- Update (2026-12-28): since #1193 an ID that FIDE doesn't list yet can be
+  saved with `fide_rating_verified` false. Its rating and title count for
+  nothing until it's verified
+  ([ADR 0043](0043-a-fide-id-can-be-used-before-it-is-listed.md)).
+  `resolveNewFideId` is now `resolveFideId`.
 
 ## Context
 
