@@ -118,6 +118,13 @@ const posts = () =>
   mockFetch.mock.calls.filter(([, init]) => init?.method === "POST");
 
 describe("WinnersPanel", () => {
+  it("says when a winner's account is gone, with nothing to remove", async () => {
+    respond({ winners: [winner({ player_id: null, winner_name: null })] });
+    renderPanel();
+    expect(await screen.findByText("Deleted player")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
   it("offers every prize, with or without cash, and only confirmed players", async () => {
     respond();
     renderPanel();

@@ -438,6 +438,7 @@
     "tabDetails": "Tournament Details",
     "tabStartingRank": "Starting Rank",
     "tabWinners": "Winners",
+    "deletedPlayer": "Deleted player",
     "organizedBy": "Organized by <name>{org}</name>",
     "details": "Tournament Details",
     "date": "Date",
@@ -1958,6 +1959,7 @@
     "submitReschedule": "Submit Request"
   },
   "OrgWinners": {
+    "deletedPlayer": "Deleted player",
     "loadFailed": "Couldn't load the winners.",
     "loadNetwork": "A network error occurred while loading the winners.",
     "optionAmount": "{label} ({amount})",

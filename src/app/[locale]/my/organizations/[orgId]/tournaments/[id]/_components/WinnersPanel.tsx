@@ -276,9 +276,11 @@ export default function WinnersPanel({
                     <span className="font-cinzel text-gold-muted mr-2 text-xs font-semibold tracking-widest uppercase">
                       {label}
                     </span>
-                    <span className="text-text-body">{winner.winner_name}</span>
+                    <span className="text-text-body">
+                      {winner.winner_name ?? t("deletedPlayer")}
+                    </span>
                   </span>
-                  {open && (
+                  {open && winner.winner_name && (
                     <button
                       type="button"
                       className="text-accent cursor-pointer text-xs underline disabled:cursor-not-allowed disabled:opacity-50"

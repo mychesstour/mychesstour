@@ -1,4 +1,4 @@
-import { useLocale } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import type { PublicPrizeWinner } from "@/services/prizes/public-winners";
 import { prizeLabel } from "@/lib/tournaments/prizes";
 import { formatRm } from "../../utils";
@@ -9,6 +9,7 @@ export default function WinnersTab({
   winners: PublicPrizeWinner[];
 }) {
   const locale = useLocale();
+  const t = useTranslations("TournamentDetail");
   return (
     <ul className="flex max-w-2xl flex-col gap-3">
       {winners.map((prize) => (
@@ -24,7 +25,7 @@ export default function WinnersTab({
             )}
           </div>
           <p className="font-lato text-text-body text-sm">
-            {prize.winner.name}
+            {prize.winner?.name ?? t("deletedPlayer")}
           </p>
         </li>
       ))}

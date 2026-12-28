@@ -438,6 +438,7 @@
     "tabDetails": "Butiran Kejohanan",
     "tabStartingRank": "Kedudukan Permulaan",
     "tabWinners": "Pemenang",
+    "deletedPlayer": "Pemain dipadamkan",
     "organizedBy": "Dianjurkan oleh <name>{org}</name>",
     "details": "Butiran Kejohanan",
     "date": "Tarikh",
@@ -1958,6 +1959,7 @@
     "submitReschedule": "Hantar Permohonan"
   },
   "OrgWinners": {
+    "deletedPlayer": "Pemain dipadamkan",
     "loadFailed": "Pemenang tidak dapat dimuatkan.",
     "loadNetwork": "Ralat rangkaian berlaku semasa memuatkan pemenang.",
     "optionAmount": "{label} ({amount})",

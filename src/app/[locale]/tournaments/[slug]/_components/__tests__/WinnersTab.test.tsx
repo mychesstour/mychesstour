@@ -38,4 +38,21 @@ describe("WinnersTab", () => {
     expect(within(junior).queryByText(/RM|Free/)).toBeNull();
     expect(within(junior).getByText("Arjun Kumar")).toBeTruthy();
   });
+
+  it("says when the winner's account is gone", () => {
+    render(
+      <WinnersTab
+        winners={[
+          {
+            prize_id: "p1",
+            category: "Open",
+            placement: 1,
+            cash_cents: null,
+            winner: null,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText("Deleted player")).toBeTruthy();
+  });
 });

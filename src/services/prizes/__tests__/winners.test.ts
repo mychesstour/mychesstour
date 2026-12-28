@@ -54,6 +54,32 @@ describe("listTournamentWinners", () => {
     expect(mockFrom).toHaveBeenCalledWith("tournament_prizes");
   });
 
+  it("keeps a prize whose winner was deleted, without a name", async () => {
+    result.value = {
+      data: [
+        {
+          id: "p-1",
+          winner: null,
+          winner_entered_at: "2026-12-07T00:00:00Z",
+          player: null,
+        },
+        { id: "p-2", winner: null, winner_entered_at: null, player: null },
+      ],
+      error: null,
+    };
+    expect(await listTournamentWinners("t-1")).toEqual({
+      ok: true,
+      winners: [
+        {
+          prize_id: "p-1",
+          player_id: null,
+          winner_name: null,
+          winner_entered_at: "2026-12-07T00:00:00Z",
+        },
+      ],
+    });
+  });
+
   it("passes a database error on", async () => {
     result.value = { data: null, error: { message: "boom" } };
     expect(await listTournamentWinners("t-1")).toEqual({
