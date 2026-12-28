@@ -1,7 +1,7 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { useRouter } from "@/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { localizePath } from "@/i18n/paths";
 import { useState } from "react";
 import type { InvitationView } from "@/services/organizations/invitations";
 
@@ -13,7 +13,7 @@ export default function InvitationsPanel({
 }: {
   invitations: InvitationView[];
 }) {
-  const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("InvitationsPanel");
   const tCommon = useTranslations("Common");
   const tOrg = useTranslations("OrgInvitation");
@@ -42,21 +42,26 @@ export default function InvitationsPanel({
           ...prev,
           [invitation.id]: json.error?.message ?? tCommon("somethingWentWrong"),
         }));
+        setBusy(null);
         return;
       }
       if (action === "accept") {
-        router.push(`/my/organizations/${json.data.organization_id}`);
-        router.refresh();
-      } else {
-        setList((prev) => prev.filter((i) => i.id !== invitation.id));
-        setDeclined(invitation.organization.name);
+        window.location.assign(
+          localizePath(
+            `/my/organizations/${json.data.organization_id}`,
+            locale,
+          ),
+        );
+        return;
       }
+      setList((prev) => prev.filter((i) => i.id !== invitation.id));
+      setDeclined(invitation.organization.name);
+      setBusy(null);
     } catch {
       setErrors((prev) => ({
         ...prev,
         [invitation.id]: tCommon("networkError"),
       }));
-    } finally {
       setBusy(null);
     }
   }

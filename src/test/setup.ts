@@ -40,7 +40,7 @@ vi.mock("next-intl", async (importOriginal) => {
   return {
     ...actual,
     useTranslations: translator,
-    useLocale: () => "en",
+    useLocale: vi.fn(() => "en"),
     useMessages: () => messages,
     useFormatter: () => actual.createFormatter({ locale: "en" }),
     NextIntlClientProvider: ({ children }: { children: React.ReactNode }) =>

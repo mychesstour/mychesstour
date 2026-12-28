@@ -3,14 +3,9 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-const { mockPush, mockRefresh, mockFetch } = vi.hoisted(() => ({
-  mockPush: vi.fn(),
-  mockRefresh: vi.fn(),
+const { mockAssign, mockFetch } = vi.hoisted(() => ({
+  mockAssign: vi.fn(),
   mockFetch: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
 }));
 
 import InvitationsPanel from "../InvitationsPanel";
@@ -38,6 +33,7 @@ function respondWith(status: number, body: unknown) {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
+  vi.stubGlobal("location", { ...window.location, assign: mockAssign });
 });
 
 afterEach(() => {
@@ -78,7 +74,7 @@ describe("InvitationsPanel", () => {
     expect(screen.getByText("Expires within a day")).toBeTruthy();
   });
 
-  it("accepts by id and opens the organization", async () => {
+  it("accepts by id and opens the organization with a full page load", async () => {
     respondWith(200, { data: { organization_id: ORG_ID, already_accepted: false } });
     render(<InvitationsPanel invitations={[invitation()]} />);
 
@@ -89,8 +85,7 @@ describe("InvitationsPanel", () => {
     expect(mockFetch).toHaveBeenCalledWith("/api/v1/me/invitations/inv-1/accept", {
       method: "POST",
     });
-    expect(mockPush).toHaveBeenCalledWith(`/my/organizations/${ORG_ID}`);
-    expect(mockRefresh).toHaveBeenCalled();
+    expect(mockAssign.mock.calls).toEqual([[`/en/my/organizations/${ORG_ID}`]]);
   });
 
   it("declines by id, drops it and says so", async () => {
@@ -122,6 +117,6 @@ describe("InvitationsPanel", () => {
 
     expect(screen.getByRole("alert").textContent).toBe("This invitation has expired");
     expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockAssign).not.toHaveBeenCalled();
   });
 });

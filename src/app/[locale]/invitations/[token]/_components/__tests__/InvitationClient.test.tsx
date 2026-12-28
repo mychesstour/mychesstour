@@ -3,14 +3,14 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 
-const { mockPush, mockRefresh, mockFetch } = vi.hoisted(() => ({
+const { mockPush, mockAssign, mockFetch } = vi.hoisted(() => ({
   mockPush: vi.fn(),
-  mockRefresh: vi.fn(),
+  mockAssign: vi.fn(),
   mockFetch: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
+  useRouter: () => ({ push: mockPush }),
 }));
 
 import InvitationClient from "../InvitationClient";
@@ -57,6 +57,7 @@ function respondWith(status: number, body: unknown) {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
+  vi.stubGlobal("location", { ...window.location, assign: mockAssign });
   sessionStorage.clear();
 });
 
@@ -96,7 +97,7 @@ describe("InvitationClient — a pending invitation", () => {
     expect(mockPush).toHaveBeenCalledWith("/auth/signup");
   });
 
-  it("lets the invited account accept, then opens the organization", async () => {
+  it("lets the invited account accept, then opens the organization with a full page load", async () => {
     respondWith(200, { data: { organization_id: ORG_ID, already_accepted: false } });
     renderClient({ viewerEmail: "Farid@Example.com" });
 
@@ -107,8 +108,7 @@ describe("InvitationClient — a pending invitation", () => {
     expect(mockFetch).toHaveBeenCalledWith(`/api/v1/invitations/${TOKEN}/accept`, {
       method: "POST",
     });
-    expect(mockPush).toHaveBeenCalledWith(`/my/organizations/${ORG_ID}`);
-    expect(mockRefresh).toHaveBeenCalled();
+    expect(mockAssign.mock.calls).toEqual([[`/en/my/organizations/${ORG_ID}`]]);
   });
 
   it("explains that another account can't accept", () => {
@@ -145,7 +145,7 @@ describe("InvitationClient — a pending invitation", () => {
     });
 
     expect(screen.getByRole("alert").textContent).toContain("This invitation has expired");
-    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockAssign).not.toHaveBeenCalled();
   });
 
   it("says when it expires within a day", () => {

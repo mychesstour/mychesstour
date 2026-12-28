@@ -1,7 +1,8 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link, useRouter } from "@/i18n/navigation";
+import { localizePath } from "@/i18n/paths";
 import { useState } from "react";
 import {
   rememberSignupReturnTo,
@@ -54,6 +55,7 @@ export default function InvitationClient({
   viewerEmail,
 }: Props) {
   const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("OrgInvitation");
   const tInvite = useTranslations("Invite");
   const tCommon = useTranslations("Common");
@@ -142,17 +144,22 @@ export default function InvitationClient({
       const json = await res.json();
       if (!res.ok) {
         setError(json.error?.message ?? tCommon("somethingWentWrong"));
+        setBusy(null);
         return;
       }
       if (action === "accept") {
-        router.push(`/my/organizations/${json.data.organization_id}`);
-        router.refresh();
-      } else {
-        setDeclined(true);
+        window.location.assign(
+          localizePath(
+            `/my/organizations/${json.data.organization_id}`,
+            locale,
+          ),
+        );
+        return;
       }
+      setDeclined(true);
+      setBusy(null);
     } catch {
       setError(tCommon("networkError"));
-    } finally {
       setBusy(null);
     }
   }
