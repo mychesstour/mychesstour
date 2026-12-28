@@ -11,6 +11,11 @@ import {
   checkIdentityDocument,
   type IdentityProblem,
 } from "@/lib/identity/document";
+import {
+  errorAttributes,
+  FORM_ERROR,
+  useShowFirstError,
+} from "@/lib/forms/first-error";
 import { countryName } from "@/lib/reference/countries";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
@@ -25,6 +30,11 @@ import {
 } from "./dependents-api";
 
 type Mode = "view" | "edit" | "remove";
+
+interface FieldProblem {
+  field: "fide" | "mcf" | "contact-email";
+  text: string;
+}
 
 function fullName(dependent: DependentView): string {
   return `${dependent.first_name} ${dependent.last_name}`;
@@ -99,7 +109,9 @@ function EditForm({
   const [contactEmail, setContactEmail] = useState(
     dependent.contact_email ?? "",
   );
+  const [fieldProblem, setFieldProblem] = useState<FieldProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [formRef, showFirstError] = useShowFirstError<HTMLFormElement>();
   const [saving, setSaving] = useState(false);
   const firstFieldRef = useRef<HTMLHeadingElement>(null);
   const name = fullName(dependent);
@@ -110,7 +122,7 @@ function EditForm({
     firstFieldRef.current?.focus();
   }, []);
 
-  function buildBody(): Record<string, unknown> | string {
+  function buildBody(): Record<string, unknown> | null {
     const body: Record<string, unknown> = {};
     if (dependent.gender == null && gender) body.gender = gender;
     if (dependent.nationality == null && nationality)
@@ -122,14 +134,15 @@ function EditForm({
       });
       if (!check.ok) {
         setIdentityProblem(check.problem);
-        return tIdentity(`problems.${check.problem}`);
+        return null;
       }
       Object.assign(body, identity);
     }
-    for (const [key, raw, label, locked] of [
-      ["fide_id", fideId, t("fideId"), dependent.fide_id != null],
+    for (const [key, field, raw, label, locked] of [
+      ["fide_id", "fide", fideId, t("fideId"), dependent.fide_id != null],
       [
         "national_rating_id",
+        "mcf",
         mcfId,
         t("mcfId"),
         dependent.national_rating_verified,
@@ -137,7 +150,10 @@ function EditForm({
     ] as const) {
       if (locked) continue;
       const parsed = parseId(raw);
-      if (parsed === "invalid") return t("idNotNumber", { label });
+      if (parsed === "invalid") {
+        setFieldProblem({ field, text: t("idNotNumber", { label }) });
+        return null;
+      }
       if (key === "national_rating_id" && raw.trim() === unconfirmedMcfId)
         continue;
       if (parsed !== null) body[key] = parsed;
@@ -147,7 +163,8 @@ function EditForm({
     if (adultWithoutLogin) {
       const email = contactEmail.trim().toLowerCase();
       if (email && !CONTACT_EMAIL_RE.test(email)) {
-        return t("invalidEmail");
+        setFieldProblem({ field: "contact-email", text: t("invalidEmail") });
+        return null;
       }
       if (email !== (dependent.contact_email ?? "")) {
         body.contact_email = email || null;
@@ -160,9 +177,11 @@ function EditForm({
     e.preventDefault();
     if (saving) return;
     setIdentityProblem(null);
+    setFieldProblem(null);
+    setError(null);
     const body = buildBody();
-    if (typeof body === "string") {
-      setError(body);
+    if (!body) {
+      showFirstError();
       return;
     }
     if (Object.keys(body).length === 0) {
@@ -170,20 +189,28 @@ function EditForm({
       return;
     }
     setSaving(true);
-    setError(null);
     const result = await updateDependent(dependent.id, body);
     setSaving(false);
     if (result.ok) onSaved(result.data);
     else {
       if (result.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
       setError(apiErrorText(result));
+      showFirstError();
     }
   }
 
   const idPrefix = `dep-${dependent.id}`;
+  const problemOf = (field: FieldProblem["field"]) =>
+    fieldProblem?.field === field ? fieldProblem.text : null;
+  const fieldError = (field: FieldProblem["field"]) =>
+    problemOf(field) && (
+      <p id={`${idPrefix}-${field}-error`} className="input-hint error">
+        {problemOf(field)}
+      </p>
+    );
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="mt-4">
+    <form ref={formRef} onSubmit={handleSubmit} noValidate className="mt-4">
       <h4
         ref={firstFieldRef}
         tabIndex={-1}
@@ -192,7 +219,7 @@ function EditForm({
         {t("editHeading", { name })}
       </h4>
       {error && (
-        <div className="error-banner" role="alert">
+        <div {...FORM_ERROR} className="error-banner" role="alert">
           <p className="error-text">{error}</p>
         </div>
       )}
@@ -237,6 +264,10 @@ function EditForm({
               id={`${idPrefix}-nationality`}
               placeholder={t("selectCountry")}
               onChange={(c) => setNationality(c.alpha2)}
+              {...errorAttributes(
+                `${idPrefix}-id-error`,
+                identityProblem === "nationality",
+              )}
             />
           </div>
         ) : (
@@ -272,11 +303,13 @@ function EditForm({
             </label>
             <input
               id={`${idPrefix}-fide`}
-              className="input"
+              className={`input ${problemOf("fide") ? "input-error" : ""}`}
               inputMode="numeric"
               value={fideId}
               onChange={(e) => setFideId(e.target.value)}
+              {...errorAttributes(`${idPrefix}-fide-error`, problemOf("fide"))}
             />
+            {fieldError("fide")}
           </div>
         ) : (
           <LockedValue label={t("fideId")} value={String(dependent.fide_id)} />
@@ -292,14 +325,17 @@ function EditForm({
             </label>
             <input
               id={`${idPrefix}-mcf`}
-              className="input"
+              className={`input ${problemOf("mcf") ? "input-error" : ""}`}
               inputMode="numeric"
               value={mcfId}
               onChange={(e) => setMcfId(e.target.value)}
-              aria-describedby={
-                unconfirmedMcfId ? `${idPrefix}-mcf-hint` : undefined
-              }
+              {...errorAttributes(
+                `${idPrefix}-mcf-error`,
+                problemOf("mcf"),
+                unconfirmedMcfId ? `${idPrefix}-mcf-hint` : undefined,
+              )}
             />
+            {fieldError("mcf")}
             {unconfirmedMcfId && (
               <p className="input-hint" id={`${idPrefix}-mcf-hint`}>
                 {tChess("mcfIdUnconfirmedHint")}
@@ -325,12 +361,17 @@ function EditForm({
           <input
             id={`${idPrefix}-contact-email`}
             type="email"
-            className="input"
+            className={`input ${problemOf("contact-email") ? "input-error" : ""}`}
             value={contactEmail}
             onChange={(e) => setContactEmail(e.target.value)}
             autoComplete="off"
-            aria-describedby={`${idPrefix}-contact-email-hint`}
+            {...errorAttributes(
+              `${idPrefix}-contact-email-error`,
+              problemOf("contact-email"),
+              `${idPrefix}-contact-email-hint`,
+            )}
           />
+          {fieldError("contact-email")}
           <p id={`${idPrefix}-contact-email-hint`} className="input-hint">
             {t("contactEmailEditHint")}
           </p>

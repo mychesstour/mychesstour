@@ -328,6 +328,9 @@ describe("DependentsManager", () => {
       submitAdd();
 
       expect(screen.getByText(/makes them 18 or over/)).toBeDefined();
+      expect(document.activeElement).toBe(
+        screen.getByLabelText("Date of birth"),
+      );
       expect(
         screen.getByLabelText("Date of birth").getAttribute("aria-describedby"),
       ).toContain("dateOfBirth-error");
@@ -379,6 +382,15 @@ describe("DependentsManager", () => {
       await renderWith([]);
       openAddForm();
       fireEvent.click(screen.getByLabelText(/My child under 18/));
+      for (const [label, value] of [
+        ["You are their", "parent"],
+        ["First name", "Aina"],
+        ["Last name", "Rahman"],
+        ["Date of birth", MINOR_DOB],
+        ["Gender", "female"],
+      ]) {
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+      }
       fireEvent.change(screen.getByLabelText("Identity document"), {
         target: { value: "passport" },
       });
@@ -388,6 +400,7 @@ describe("DependentsManager", () => {
       submitAdd();
       expect(screen.getByText("Choose their nationality.")).toBeDefined();
       expect(screen.queryByText(/Choose the nationality too/)).toBeNull();
+      expect(document.activeElement).toBe(screen.getByLabelText("Nationality"));
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
@@ -405,9 +418,11 @@ describe("DependentsManager", () => {
       );
       submitAdd();
 
-      expect((await screen.findByRole("alert")).textContent).toBe(
+      const refusal = await screen.findByRole("alert");
+      expect(refusal.textContent).toBe(
         "This dependent is already on your account.",
       );
+      expect(document.activeElement).toBe(refusal);
     });
 
     it("says when an earlier record was brought back", async () => {
@@ -578,9 +593,13 @@ describe("DependentsManager", () => {
         target: { value: "abc" },
       });
       fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
-      expect(screen.getByRole("alert").textContent).toBe(
-        "The FIDE ID must be a number.",
-      );
+      const field = screen.getByLabelText("FIDE ID");
+      expect(document.activeElement).toBe(field);
+      expect(field.getAttribute("aria-invalid")).toBe("true");
+      expect(
+        document.getElementById(field.getAttribute("aria-describedby")!)
+          ?.textContent,
+      ).toBe("The FIDE ID must be a number.");
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
   });

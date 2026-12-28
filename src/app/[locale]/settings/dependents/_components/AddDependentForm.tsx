@@ -10,6 +10,7 @@ import IdentityDocumentFields, {
 } from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
+import { FORM_ERROR, useShowFirstError } from "@/lib/forms/first-error";
 import {
   checkIdentityDocument,
   type IdentityProblem,
@@ -186,7 +187,9 @@ export default function AddDependentForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const legendRef = useRef<HTMLLegendElement>(null);
-  const summaryRef = useRef<HTMLDivElement>(null);
+  const [formRef, showFirstError] = useShowFirstError<HTMLFormElement>();
+  const hasFieldErrors =
+    Object.keys(errors).length > 0 || identityProblem !== null;
 
   useEffect(() => {
     legendRef.current?.focus();
@@ -219,8 +222,8 @@ export default function AddDependentForm({
     setErrors(found);
     setIdentityProblem(badIdentity);
     if (Object.keys(found).length > 0 || badIdentity) {
-      setSubmitError(t("add.fixFields"));
-      summaryRef.current?.focus();
+      setSubmitError(null);
+      showFirstError();
       return;
     }
     setSaving(true);
@@ -231,7 +234,7 @@ export default function AddDependentForm({
       onAdded(result.data);
     } else {
       setSubmitError(apiErrorText(result));
-      summaryRef.current?.focus();
+      showFirstError();
     }
   }
 
@@ -244,6 +247,7 @@ export default function AddDependentForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       noValidate
       className="card p-6"
@@ -256,13 +260,16 @@ export default function AddDependentForm({
         {t("add.heading")}
       </h2>
 
-      <div ref={summaryRef} tabIndex={-1} className="outline-none">
-        {submitError && (
-          <div className="error-banner" role="alert">
-            <p className="error-text">{submitError}</p>
-          </div>
-        )}
-      </div>
+      {hasFieldErrors && (
+        <div className="error-banner" role="alert">
+          <p className="error-text">{t("add.fixFields")}</p>
+        </div>
+      )}
+      {submitError && (
+        <div {...FORM_ERROR} className="error-banner" role="alert">
+          <p className="error-text">{submitError}</p>
+        </div>
+      )}
 
       <fieldset className="form-group">
         <legend
