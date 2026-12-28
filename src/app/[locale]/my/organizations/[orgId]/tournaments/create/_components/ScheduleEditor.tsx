@@ -82,7 +82,8 @@ export default function ScheduleEditor({
                 const titleError = error === "scheduleTitleRequired";
                 const dayError = error === "scheduleDayRequired";
                 const timeError = error === "scheduleTimeRequired";
-                const startError = timeError && !row.startTime;
+                const startError =
+                  (timeError && !row.startTime) || error === "scheduleOverlap";
                 const endError =
                   (timeError && !row.endTime) ||
                   error === "scheduleEndBeforeStart";

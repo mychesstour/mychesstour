@@ -41,6 +41,22 @@ export function scheduleItemProblem(
   return null;
 }
 
+export function scheduleOverlaps<
+  T extends Pick<ScheduleItem, "starts_at" | "ends_at">,
+>(items: readonly T[]): { item: T; earlier: T }[] {
+  const overlaps: { item: T; earlier: T }[] = [];
+  let latest: T | null = null;
+  for (const item of [...items].sort(byTime)) {
+    if (latest && sortKey(item.starts_at) < sortKey(latest.ends_at)) {
+      overlaps.push({ item, earlier: latest });
+    }
+    if (!latest || sortKey(item.ends_at) > sortKey(latest.ends_at)) {
+      latest = item;
+    }
+  }
+  return overlaps;
+}
+
 export function parseScheduleItems(
   raw: unknown,
 ): ScheduleItem[] | "invalid" | "too_many" {
@@ -100,14 +116,19 @@ function sortKey(value: string): string {
   return wallClock(value) ?? value;
 }
 
+function byTime(
+  a: Pick<ScheduleItem, "starts_at" | "ends_at">,
+  b: Pick<ScheduleItem, "starts_at" | "ends_at">,
+): number {
+  return (
+    sortKey(a.starts_at).localeCompare(sortKey(b.starts_at)) ||
+    sortKey(a.ends_at).localeCompare(sortKey(b.ends_at))
+  );
+}
+
 export function groupScheduleByDay(items: ScheduleItem[]): ScheduleDay[] {
   const days = new Map<string, ScheduleItem[]>();
-  const sorted = [...items].sort(
-    (a, b) =>
-      sortKey(a.starts_at).localeCompare(sortKey(b.starts_at)) ||
-      sortKey(a.ends_at).localeCompare(sortKey(b.ends_at)),
-  );
-  for (const item of sorted) {
+  for (const item of [...items].sort(byTime)) {
     const date = sortKey(item.starts_at).slice(0, 10);
     const list = days.get(date) ?? [];
     list.push(item);

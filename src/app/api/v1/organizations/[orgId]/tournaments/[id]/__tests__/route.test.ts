@@ -1487,6 +1487,24 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       expect(mockRpc).not.toHaveBeenCalled();
     });
 
+    it("names the items that overlap", async () => {
+      const res = await patchSchedule({
+        schedule: [
+          ROUND_1,
+          {
+            title: "Round 2",
+            starts_at: "2099-09-01T12:00:00",
+            ends_at: "2099-09-01T15:00:00",
+          },
+        ],
+      });
+      expect(res.status).toBe(422);
+      expect((await res.json()).error.message).toBe(
+        '"Round 2" starts before "Round 1" ends.',
+      );
+      expect(mockRpc).not.toHaveBeenCalled();
+    });
+
     it("400s on a list that can't be read or is too long", async () => {
       expect((await patchSchedule({ schedule: "x" })).status).toBe(400);
       (
@@ -1511,6 +1529,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
     it.each([
       ["SCHEDULE_LOCKED: started", 409],
       ["SCHEDULE_INVALID: outside_dates", 422],
+      ["SCHEDULE_INVALID: overlap", 422],
       ["SCHEDULE_OUTSIDE_DATES: tournament x", 422],
     ])("maps the database's %s to %i", async (message, status) => {
       setTournamentUpdateResult(null, { code: "P0001", message });

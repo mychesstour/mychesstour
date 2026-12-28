@@ -102,4 +102,46 @@ describe("scheduleRowErrors", () => {
       e: "scheduleEndBeforeStart",
     });
   });
+
+  it("marks the item that starts before an earlier one ends, in any order", () => {
+    const first = row({ id: "a", startTime: "10:00", endTime: "12:00" });
+    const second = row({ id: "b", startTime: "11:00", endTime: "13:00" });
+    for (const rows of [
+      [first, second],
+      [second, first],
+    ]) {
+      expect(scheduleRowErrors(rows, "2027-03-06", "2027-03-07")).toEqual({
+        b: "scheduleOverlap",
+      });
+    }
+  });
+
+  it("allows back-to-back items and the same times on another day", () => {
+    expect(
+      scheduleRowErrors(
+        [
+          row({ id: "a", startTime: "10:00", endTime: "12:00" }),
+          row({ id: "b", startTime: "12:00", endTime: "14:00" }),
+          row({
+            id: "c",
+            date: "2027-03-07",
+            startTime: "10:00",
+            endTime: "12:00",
+          }),
+        ],
+        "2027-03-06",
+        "2027-03-07",
+      ),
+    ).toEqual({});
+  });
+
+  it("keeps a row's own problem over an overlap", () => {
+    expect(
+      scheduleRowErrors(
+        [row({ id: "a" }), row({ id: "b", title: "" })],
+        "2027-03-06",
+        "2027-03-07",
+      ),
+    ).toEqual({ b: "scheduleTitleRequired" });
+  });
 });

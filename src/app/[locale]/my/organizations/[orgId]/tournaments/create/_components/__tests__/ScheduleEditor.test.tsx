@@ -115,6 +115,26 @@ describe("ScheduleEditor", () => {
     expect(screen.getByText("The item ends before it starts.")).toBeTruthy();
   });
 
+  it("marks an overlapping item until its times are fixed", () => {
+    render(
+      <Harness
+        initial={[
+          { ...ROW, startTime: "10:00", endTime: "12:00" },
+          { ...ROW, id: "r2", startTime: "11:00", endTime: "13:00" },
+        ]}
+        showErrors
+      />,
+    );
+    const message = "The item starts before an earlier one ends.";
+    expect(screen.getAllByText(message)).toHaveLength(1);
+    const [first, second] = screen.getAllByLabelText("Starts");
+    expect(first.getAttribute("aria-invalid")).toBe("false");
+    expect(second.getAttribute("aria-invalid")).toBe("true");
+
+    fireEvent.change(second, { target: { value: "12:00" } });
+    expect(screen.queryByText(message)).toBeNull();
+  });
+
   it("blanks a day that is no longer within the dates", () => {
     render(<Harness initial={[{ ...ROW, date: "2099-03-09" }]} showErrors />);
     expect((screen.getByLabelText("Day") as HTMLSelectElement).value).toBe("");
