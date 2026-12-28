@@ -384,6 +384,9 @@ describe("ApplyForm", () => {
       expect(
         screen.getByText("Please enter your SSM Registration Number."),
       ).toBeDefined();
+      expect(document.activeElement).toBe(
+        screen.getByLabelText(/SSM Registration Number/),
+      );
     });
 
     it("refuses to submit without a verification document", async () => {
@@ -803,7 +806,10 @@ describe("organization name availability (#672)", () => {
 
     expect(mockFetch).not.toHaveBeenCalled();
     expect(mockUpload).not.toHaveBeenCalled();
-    expect(screen.getAllByText(/already uses this name/).length).toBe(2);
+    expect(screen.getAllByText(/already uses this name/).length).toBe(1);
+    expect(document.activeElement).toBe(
+      screen.getByPlaceholderText("e.g., KL Chess Association"),
+    );
   });
 
   it("stays quiet and lets the server decide when the check fails", async () => {

@@ -5,6 +5,11 @@ import { Link, useRouter } from "@/i18n/navigation";
 import { useEffect, useState } from "react";
 import { createClient } from "@/services/supabase/client";
 import { composePhone, splitPhone } from "@/lib/contact/phone";
+import {
+  errorAttributes,
+  FORM_ERROR,
+  useShowFirstError,
+} from "@/lib/forms/first-error";
 import { REJECTED_DOCUMENT_DAYS } from "@/lib/organizations/document-retention";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
 import {
@@ -35,6 +40,15 @@ interface LinkEntry {
 }
 
 type FormStatus = "idle" | "submitting" | "success" | "error";
+
+interface FieldProblem {
+  field:
+    | "org_name"
+    | "registration_number"
+    | "registered_name"
+    | "kyb_documents";
+  text: string | null;
+}
 
 interface PendingOrg {
   name: string;
@@ -156,6 +170,8 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
   const [agreementAccepted, setAgreementAccepted] = useState(false);
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [fieldProblem, setFieldProblem] = useState<FieldProblem | null>(null);
+  const [formRef, showFirstError] = useShowFirstError<HTMLFormElement>();
   const [pendingOrg, setPendingOrg] = useState<PendingOrg | null>(null);
   const [countdown, setCountdown] = useState(5);
 
@@ -197,15 +213,22 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
   function addDocuments(files: FileList | null) {
     if (!files || files.length === 0) return;
     const accepted: DocumentEntry[] = [];
+    let problem: FieldProblem | null = null;
 
     for (const file of Array.from(files)) {
       if (file.size > DOC_MAX_BYTES) {
-        setErrorMessage(t("fileTooBig", { file: file.name }));
+        problem = {
+          field: "kyb_documents",
+          text: t("fileTooBig", { file: file.name }),
+        };
         continue;
       }
       accepted.push({ file });
     }
 
+    setFieldProblem(
+      (prev) => problem ?? (prev?.field === "kyb_documents" ? null : prev),
+    );
     setDocuments((prev) =>
       [...prev, ...accepted].slice(0, MAX_DOCUMENTS - keptDocuments.length),
     );
@@ -219,53 +242,66 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     setDocuments((prev) => prev.filter((_, i) => i !== index));
   }
 
-  // Mirrors the document rule the API and the RPC both enforce (at least one),
-  // so the applicant is told what's missing before a round trip and an upload.
-  function missingRequiredDocument(): string | null {
-    return documents.length + keptDocuments.length === 0
-      ? t("uploadDoc", { doc: entityConfig.docLabel })
-      : null;
+  function refusedField(): FieldProblem | null {
+    if (nameAvailability === "taken") {
+      return { field: "org_name", text: null };
+    }
+    if (entityConfig.registrationRequired && !registrationNumber.trim()) {
+      return {
+        field: "registration_number",
+        text: t("registrationRequired", {
+          label: entityConfig.registrationLabel ?? "",
+        }),
+      };
+    }
+    if (
+      entityType === "company" &&
+      !companyRegistrationNumber(registrationNumber)
+    ) {
+      return {
+        field: "registration_number",
+        text: t("entity.company.registrationInvalid"),
+      };
+    }
+    if (!registeredName.trim()) {
+      return {
+        field: "registered_name",
+        text: t(`entity.${entityType}.registeredNameRequired`),
+      };
+    }
+    if (documents.length + keptDocuments.length === 0) {
+      return {
+        field: "kyb_documents",
+        text: t("uploadDoc", { doc: entityConfig.docLabel }),
+      };
+    }
+    return null;
+  }
+
+  function problemOf(field: FieldProblem["field"]): string | null {
+    return fieldProblem?.field === field ? fieldProblem.text : null;
+  }
+
+  function fieldError(field: FieldProblem["field"]) {
+    return (
+      problemOf(field) && (
+        <p id={`${field}_error`} className="font-lato text-error text-xs">
+          {problemOf(field)}
+        </p>
+      )
+    );
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (status === "submitting") return;
 
-    if (nameAvailability === "taken") {
-      setErrorMessage(t("nameTaken"));
-      setStatus("error");
-      return;
-    }
-
-    if (entityConfig.registrationRequired && !registrationNumber.trim()) {
-      setErrorMessage(
-        t("registrationRequired", {
-          label: entityConfig.registrationLabel ?? "",
-        }),
-      );
-      setStatus("error");
-      return;
-    }
-
-    if (
-      entityType === "company" &&
-      !companyRegistrationNumber(registrationNumber)
-    ) {
-      setErrorMessage(t("entity.company.registrationInvalid"));
-      setStatus("error");
-      return;
-    }
-
-    if (!registeredName.trim()) {
-      setErrorMessage(t(`entity.${entityType}.registeredNameRequired`));
-      setStatus("error");
-      return;
-    }
-
-    const documentError = missingRequiredDocument();
-    if (documentError) {
-      setErrorMessage(documentError);
-      setStatus("error");
+    const refused = refusedField();
+    setFieldProblem(refused);
+    if (refused) {
+      setErrorMessage(null);
+      setStatus("idle");
+      showFirstError();
       return;
     }
 
@@ -293,6 +329,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       if (!user) {
         setErrorMessage(t("sessionExpired"));
         setStatus("error");
+        showFirstError();
         return;
       }
 
@@ -315,6 +352,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         if (uploadError) {
           setErrorMessage(t("uploadFailed", { file: doc.file.name }));
           setStatus("error");
+          showFirstError();
           return;
         }
 
@@ -368,10 +406,12 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
       } else {
         setErrorMessage(json.error?.message ?? t("submitFailed"));
         setStatus("error");
+        showFirstError();
       }
     } catch {
       setErrorMessage(t("networkError"));
       setStatus("error");
+      showFirstError();
     }
   }
 
@@ -438,7 +478,11 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
         </div>
       )}
 
-      <form onSubmit={handleSubmit} className="flex flex-col gap-5">
+      <form
+        ref={formRef}
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-5"
+      >
         {/* Organization Name */}
         <div className="flex flex-col gap-1.5">
           <label
@@ -613,7 +657,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                   checked={entityType === type}
                   onChange={() => {
                     setEntityType(type);
-                    setErrorMessage(null);
+                    setFieldProblem(null);
                   }}
                   className="mt-1"
                 />
@@ -644,17 +688,20 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                 value={registrationNumber}
                 onChange={(e) => {
                   setRegistrationNumber(e.target.value);
-                  setErrorMessage(null);
+                  setFieldProblem(null);
                 }}
                 placeholder={t("registrationPlaceholder")}
                 maxLength={100}
-                aria-describedby={
+                {...errorAttributes(
+                  "registration_number_error",
+                  problemOf("registration_number"),
                   entityType === "company"
                     ? "registration_number_hint"
-                    : undefined
-                }
-                className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+                    : undefined,
+                )}
+                className="border-border aria-invalid:border-error bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
               />
+              {fieldError("registration_number")}
               {entityType === "company" && (
                 <p
                   id="registration_number_hint"
@@ -680,12 +727,17 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
               value={registeredName}
               onChange={(e) => {
                 setRegisteredName(e.target.value);
-                setErrorMessage(null);
+                setFieldProblem(null);
               }}
               maxLength={255}
-              aria-describedby="registered_name_hint"
-              className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
+              {...errorAttributes(
+                "registered_name_error",
+                problemOf("registered_name"),
+                "registered_name_hint",
+              )}
+              className="border-border aria-invalid:border-error bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
             />
+            {fieldError("registered_name")}
             <p
               id="registered_name_hint"
               className="font-lato text-text-muted text-xs"
@@ -756,8 +808,13 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                 // Reset so re-picking the same file fires onChange again.
                 e.target.value = "";
               }}
+              {...errorAttributes(
+                "kyb_documents_error",
+                problemOf("kyb_documents"),
+              )}
               className="font-lato text-text-secondary text-sm"
             />
+            {fieldError("kyb_documents")}
             <p className="font-lato text-text-muted text-xs">
               {t("docHint", { doc: entityConfig.docLabel })}
             </p>
@@ -795,7 +852,11 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
 
         {/* Error */}
         {status === "error" && errorMessage && (
-          <p className="font-lato text-error text-center text-sm">
+          <p
+            {...FORM_ERROR}
+            role="alert"
+            className="font-lato text-error text-center text-sm"
+          >
             {errorMessage}
           </p>
         )}
