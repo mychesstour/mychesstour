@@ -7,7 +7,16 @@ import IdentityDocumentFields, {
   EMPTY_IDENTITY,
 } from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
-import { checkIdentityDocument, lastFour } from "@/lib/identity/document";
+import {
+  errorAttributes,
+  FORM_ERROR,
+  useShowFirstError,
+} from "@/lib/forms/first-error";
+import {
+  checkIdentityDocument,
+  type IdentityProblem,
+  lastFour,
+} from "@/lib/identity/document";
 import type { RequiredDetail } from "@/lib/profile/required-details";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import type { PlayerProfile } from "../types";
@@ -20,6 +29,12 @@ export type CompletableField =
 
 const inputClass =
   "border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none";
+
+interface FieldProblem {
+  field: CompletableField;
+  text: string | null;
+  identity?: IdentityProblem;
+}
 
 interface Props {
   missing: CompletableField[];
@@ -42,7 +57,6 @@ export default function CompleteProfilePrompt({
   const t = useTranslations("Register.profile");
   const tChess = useTranslations("Chess");
   const tRegister = useTranslations("Register");
-  const tIdentity = useTranslations("Identity");
   const id = useId();
   const [gender, setGender] = useState("");
   const [dob, setDob] = useState("");
@@ -52,7 +66,9 @@ export default function CompleteProfilePrompt({
   const [nationality, setNationality] = useState("");
   const [identity, setIdentity] = useState(EMPTY_IDENTITY);
   const [saving, setSaving] = useState(false);
+  const [problem, setProblem] = useState<FieldProblem | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [cardRef, showFirstError] = useShowFirstError<HTMLDivElement>();
 
   const needs = (f: CompletableField) => missing.includes(f);
   const acceptUnlisted =
@@ -65,51 +81,75 @@ export default function CompleteProfilePrompt({
       nationality: needs("nationality") ? nationality : savedNationality,
     });
 
-  function validate(): string | null {
+  function validate(): FieldProblem | null {
     if (needs("gender") && gender !== "male" && gender !== "female") {
-      return playerName
-        ? t("genderRequiredFor", { name: playerName })
-        : t("genderRequired");
-    }
-    if (needs("nationality") && !nationality) {
-      return playerName
-        ? t("nationalityRequiredFor", { name: playerName })
-        : t("nationalityRequired");
+      return {
+        field: "gender",
+        text: playerName
+          ? t("genderRequiredFor", { name: playerName })
+          : t("genderRequired"),
+      };
     }
     if (needs("date_of_birth")) {
-      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) {
-        return t("dobInvalid");
-      }
+      const refuse = (text: string): FieldProblem => ({
+        field: "date_of_birth",
+        text,
+      });
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dob)) return refuse(t("dobInvalid"));
       const d = new Date(dob);
       const now = new Date();
-      if (Number.isNaN(d.getTime()) || d > now) {
-        return t("dobFuture");
-      }
-      if (calculateAge(d, now) > 120) {
-        return t("dobInvalid");
-      }
+      if (Number.isNaN(d.getTime()) || d > now) return refuse(t("dobFuture"));
+      if (calculateAge(d, now) > 120) return refuse(t("dobInvalid"));
+    }
+    if (needs("nationality") && !nationality) {
+      return {
+        field: "nationality",
+        text: playerName
+          ? t("nationalityRequiredFor", { name: playerName })
+          : t("nationalityRequired"),
+      };
     }
     if (needs("identity_document")) {
       const check = readIdentity();
-      if (!check.ok) return tIdentity(`problems.${check.problem}`);
+      if (!check.ok) {
+        return {
+          field: "identity_document",
+          text: null,
+          identity: check.problem,
+        };
+      }
     }
     if (needs("fide_id") && !/^\d+$/.test(fideId)) {
-      return t("fideDigits");
+      return { field: "fide_id", text: t("fideDigits") };
     }
     if (needs("national_rating_id") && !/^\d+$/.test(mcfId)) {
-      return t("mcfDigits");
+      return { field: "national_rating_id", text: t("mcfDigits") };
     }
     return null;
   }
 
+  const isWrong = (field: FieldProblem["field"]) => problem?.field === field;
+  const errorIdOf = (field: FieldProblem["field"]) => `${id}-${field}-error`;
+  const fieldError = (field: FieldProblem["field"]) =>
+    problem?.field === field && (
+      <p
+        id={errorIdOf(field)}
+        className="font-lato -mt-2 text-sm text-red-400"
+        role="alert"
+      >
+        {problem.text}
+      </p>
+    );
+
   async function handleSave() {
-    const validationError = validate();
-    if (validationError) {
-      setError(validationError);
+    const refused = validate();
+    setProblem(refused);
+    setError(null);
+    if (refused) {
+      showFirstError();
       return;
     }
     setSaving(true);
-    setError(null);
 
     // Send only the fields being completed; the PATCH endpoint enforces set-once,
     // so these null→value writes are accepted exactly once.
@@ -154,18 +194,23 @@ export default function CompleteProfilePrompt({
       if (!res.ok) {
         if (json.error?.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
         setError(json.error?.message ?? t("saveFailed"));
+        showFirstError();
         return;
       }
       onSaved(updated);
     } catch {
       setError(tRegister("networkError"));
+      showFirstError();
     } finally {
       setSaving(false);
     }
   }
 
   return (
-    <div className="card card--featured flex flex-col gap-3 p-6">
+    <div
+      ref={cardRef}
+      className="card card--featured flex flex-col gap-3 p-6"
+    >
       <h2 className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase">
         {playerName ? t("headingFor", { name: playerName }) : t("heading")}
       </h2>
@@ -179,6 +224,7 @@ export default function CompleteProfilePrompt({
             value={gender}
             onChange={(e) => setGender(e.target.value)}
             className={`${inputClass} cursor-pointer appearance-none`}
+            {...errorAttributes(errorIdOf("gender"), isWrong("gender"))}
           >
             <option value="">{t("select")}</option>
             <option value="male">{tChess("gender.male")}</option>
@@ -186,6 +232,7 @@ export default function CompleteProfilePrompt({
           </select>
         </label>
       )}
+      {fieldError("gender")}
 
       {needs("date_of_birth") && (
         <label className="flex flex-col gap-1">
@@ -197,9 +244,15 @@ export default function CompleteProfilePrompt({
             value={dob}
             onChange={(e) => setDob(e.target.value)}
             className={inputClass}
+            {...errorAttributes(
+              errorIdOf("date_of_birth"),
+              isWrong("date_of_birth"),
+            )}
           />
         </label>
       )}
+
+      {fieldError("date_of_birth")}
 
       {needs("nationality") && (
         <div className="flex flex-col gap-1">
@@ -217,15 +270,22 @@ export default function CompleteProfilePrompt({
                 : t("selectNationality")
             }
             onChange={(c) => setNationality(c.alpha2)}
+            {...errorAttributes(
+              errorIdOf("nationality"),
+              isWrong("nationality"),
+            )}
           />
         </div>
       )}
+
+      {fieldError("nationality")}
 
       {needs("identity_document") && (
         <IdentityDocumentFields
           idPrefix={id}
           value={identity}
           onChange={setIdentity}
+          problem={problem?.identity ?? null}
         />
       )}
 
@@ -242,11 +302,17 @@ export default function CompleteProfilePrompt({
               setFideId(e.target.value.replace(/\D/g, "").slice(0, 10))
             }
             placeholder={t("example", { example: "5834567" })}
-            aria-describedby={`${id}-id-note`}
+            {...errorAttributes(
+              errorIdOf("fide_id"),
+              isWrong("fide_id"),
+              `${id}-id-note`,
+            )}
             className={inputClass}
           />
         </label>
       )}
+
+      {fieldError("fide_id")}
 
       {needs("national_rating_id") && (
         <label className="flex flex-col gap-1">
@@ -261,11 +327,17 @@ export default function CompleteProfilePrompt({
               setMcfId(e.target.value.replace(/\D/g, "").slice(0, 10))
             }
             placeholder={t("example", { example: "12345" })}
-            aria-describedby={`${id}-id-note`}
+            {...errorAttributes(
+              errorIdOf("national_rating_id"),
+              isWrong("national_rating_id"),
+              `${id}-id-note`,
+            )}
             className={inputClass}
           />
         </label>
       )}
+
+      {fieldError("national_rating_id")}
 
       {hasIdField && (
         <p id={`${id}-id-note`} className="font-lato text-text-muted text-xs">
@@ -274,7 +346,11 @@ export default function CompleteProfilePrompt({
       )}
 
       {error && (
-        <p className="font-lato text-sm text-red-400" role="alert">
+        <p
+          {...FORM_ERROR}
+          className="font-lato text-sm text-red-400"
+          role="alert"
+        >
           {error}
         </p>
       )}

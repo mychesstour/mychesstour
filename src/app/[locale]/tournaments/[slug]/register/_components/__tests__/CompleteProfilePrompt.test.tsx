@@ -20,6 +20,13 @@ beforeEach(() => {
   });
 });
 
+function focusedProblem() {
+  const [errorId] = (
+    document.activeElement?.getAttribute("aria-describedby") ?? ""
+  ).split(" ");
+  return document.getElementById(errorId)?.textContent;
+}
+
 describe("CompleteProfilePrompt", () => {
   it("renders only the requested fields", () => {
     render(<CompleteProfilePrompt missing={["fide_id"]} onSaved={vi.fn()} />);
@@ -35,6 +42,8 @@ describe("CompleteProfilePrompt", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
     });
     expect(screen.getByText("Please select your gender.")).toBeDefined();
+    expect(document.activeElement).toBe(screen.getByLabelText("Gender"));
+    expect(focusedProblem()).toBe("Please select your gender.");
     expect(mockFetch).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
   });
@@ -49,6 +58,7 @@ describe("CompleteProfilePrompt", () => {
       fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
     });
     expect(screen.getByText("Please select your nationality.")).toBeDefined();
+    expect(focusedProblem()).toBe("Please select your nationality.");
     expect(mockFetch).not.toHaveBeenCalled();
     expect(onSaved).not.toHaveBeenCalled();
   });
@@ -70,7 +80,7 @@ describe("CompleteProfilePrompt", () => {
         );
       });
     await save();
-    expect(screen.getByRole("alert").textContent).toBe(
+    expect(focusedProblem()).toBe(
       "Choose MyKad, MyKid or passport.",
     );
 
@@ -83,7 +93,7 @@ describe("CompleteProfilePrompt", () => {
       });
     type("150502-14-0001");
     await save();
-    expect(screen.getByRole("alert").textContent).toMatch(/date of birth/);
+    expect(focusedProblem()).toMatch(/date of birth/);
     expect(mockFetch).not.toHaveBeenCalled();
 
     type("150501-14-0001");

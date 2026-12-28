@@ -15,9 +15,14 @@ import {
   DESCRIPTION_MAX_LENGTH,
   DETAILS_MAX_LENGTH,
 } from "@/services/bug-reports/format";
+import {
+  errorAttributes,
+  FORM_ERROR,
+  useShowFirstError,
+} from "@/lib/forms/first-error";
 
 type Status =
-  | { kind: "editing"; error: string | null }
+  | { kind: "editing"; error: string | null; missing?: boolean }
   | { kind: "sending" }
   | { kind: "sent"; reference: string; savedOnly: boolean };
 
@@ -34,6 +39,8 @@ export function BugReport() {
     error: null,
   });
   const ids = useId();
+  const [formRef, showFirstError] = useShowFirstError<HTMLFormElement>();
+  const missing = status.kind === "editing" && Boolean(status.missing);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -47,7 +54,12 @@ export function BugReport() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!description.trim()) {
-      setStatus({ kind: "editing", error: "Tell us what happened." });
+      setStatus({
+        kind: "editing",
+        error: "Tell us what happened.",
+        missing: true,
+      });
+      showFirstError();
       return;
     }
     setStatus({ kind: "sending" });
@@ -89,8 +101,10 @@ export function BugReport() {
             ? (json?.error?.message ?? GENERIC_ERROR)
             : GENERIC_ERROR,
       });
+      showFirstError();
     } catch {
       setStatus({ kind: "editing", error: GENERIC_ERROR });
+      showFirstError();
     }
   }
 
@@ -136,7 +150,7 @@ export function BugReport() {
               </DialogFooter>
             </>
           ) : (
-            <form onSubmit={handleSubmit} noValidate>
+            <form ref={formRef} onSubmit={handleSubmit} noValidate>
               <DialogHeader className="mb-4">
                 <DialogTitle className="font-cinzel text-text-primary">
                   Report a bug
@@ -149,8 +163,8 @@ export function BugReport() {
                 </DialogDescription>
               </DialogHeader>
 
-              {status.kind === "editing" && status.error && (
-                <div className="error-banner" role="alert">
+              {status.kind === "editing" && status.error && !missing && (
+                <div {...FORM_ERROR} className="error-banner" role="alert">
                   <p className="error-text">{status.error}</p>
                 </div>
               )}
@@ -171,7 +185,17 @@ export function BugReport() {
                   onChange={(e) => setDescription(e.target.value)}
                   disabled={sending}
                   placeholder="The register button did nothing when I clicked it."
+                  {...errorAttributes(`${ids}-description-error`, missing)}
                 />
+                {status.kind === "editing" && missing && (
+                  <p
+                    id={`${ids}-description-error`}
+                    className="input-hint error"
+                    role="alert"
+                  >
+                    {status.error}
+                  </p>
+                )}
               </div>
 
               <div className="form-group">
