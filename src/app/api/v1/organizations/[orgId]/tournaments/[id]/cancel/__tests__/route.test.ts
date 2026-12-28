@@ -75,6 +75,17 @@ vi.mock("next/headers", () => ({
   }),
 }));
 
+const { mockPurge } = vi.hoisted(() => ({ mockPurge: vi.fn() }));
+vi.mock("@/services/tournaments/purge-pages", () => ({
+  purgeTournamentPages: mockPurge,
+}));
+
+const { mockAlertAdmins } = vi.hoisted(() => ({ mockAlertAdmins: vi.fn() }));
+vi.mock("@/services/tournaments/request-alerts", () => ({
+  notifyAdminsOfRequest: mockAlertAdmins,
+}));
+
+import { runAfterCallbacks } from "@/test/after";
 import { POST } from "../route";
 
 // ---------------------------------------------------------------------------
@@ -181,6 +192,8 @@ describe("POST .../tournaments/[id]/cancel", () => {
       params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
     });
     expect(res.status).toBe(201);
+    await runAfterCallbacks();
+    expect(mockAlertAdmins).toHaveBeenCalledWith("cancellation", (await res.clone().json()).data.id);
     const body = await res.json();
     expect(body.data.status).toBe("pending");
     expect(mockCancellationInsertBuilder.insert).toHaveBeenCalledWith(
@@ -190,6 +203,7 @@ describe("POST .../tournaments/[id]/cancel", () => {
         reason: "Venue fell through",
       }),
     );
+    expect(mockPurge).toHaveBeenCalledWith(TOUR_ID);
   });
 
   it("returns 409 when the tournament is not published", async () => {

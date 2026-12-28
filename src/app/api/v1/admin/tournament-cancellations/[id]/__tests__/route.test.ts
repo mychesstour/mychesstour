@@ -127,6 +127,7 @@ vi.mock("next/cache", () => ({
   revalidateTag: vi.fn(),
 }));
 
+import { revalidateTag } from "next/cache";
 import { PATCH } from "../route";
 
 // ---------------------------------------------------------------------------
@@ -338,6 +339,24 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(res.status).toBe(409);
   });
 
+  it("says why a tournament that has started can't be cancelled", async () => {
+    mockAdminRpc.mockResolvedValue({
+      data: null,
+      error: {
+        code: "P0001",
+        message: "CANCELLATION_NOT_ALLOWED: tournament_started",
+      },
+    });
+    const res = await PATCH(makeRequest({ action: "approve" }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toEqual({
+      code: "TOURNAMENT_STARTED",
+      message: expect.stringContaining("already started"),
+    });
+  });
+
   it("returns 409 with the shortfall when a payout has already been paid", async () => {
     mockAdminRpc.mockResolvedValue({
       data: null,
@@ -477,6 +496,29 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       aboutPlayer: "Nur Rahman",
       refundDue: true,
     }, "en");
+  });
+
+  it.each([
+    ["approve", undefined],
+    ["reject", "Move it instead"],
+  ])("refreshes the public pages on %s", async (action, review_note) => {
+    setAdminRpcDispatch({
+      data: { id: REQ_ID, tournament_id: TOUR_ID, status: action },
+      error: null,
+    });
+    mockTournamentBuilder.result = {
+      data: { slug: "kl-open", name: "KL Open", organization_id: null },
+      error: null,
+    };
+
+    await PATCH(makeRequest({ action, review_note }), {
+      params: Promise.resolve({ id: REQ_ID }),
+    });
+
+    expect(vi.mocked(revalidateTag).mock.calls.map(([tag]) => tag)).toEqual([
+      "tournaments",
+      "tournament:kl-open",
+    ]);
   });
 
   it("does not email players when the request is rejected", async () => {

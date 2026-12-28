@@ -1,0 +1,28 @@
+name: Unreviewed tournament requests
+
+# Cancellation and new-dates requests an admin hasn't reviewed
+# (src/app/api/v1/cron/tournament-requests/route.ts, #1186). Each run closes the
+# ones whose tournament has started and emails the organization, then reminds
+# admins of the ones 3 days and 1 day from the start. A request is closed once
+# and each reminder goes out once, so a repeated run is harmless. Daily at 23:00 UTC
+# (07:00 MYT the next day), before the payout run: a tournament that starts today
+# has already started then in every time zone we serve. Also runnable on demand
+# from the Actions tab.
+on:
+  schedule:
+    - cron: "0 23 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: tournament-requests
+  cancel-in-progress: false
+
+jobs:
+  requests:
+    name: Close unreviewed requests and remind admins
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: tournament-requests

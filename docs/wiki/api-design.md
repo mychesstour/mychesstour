@@ -91,7 +91,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 | GET | `/tournaments` | Public | Every published tournament with participant counts (`get_participant_counts`). |
 | GET | `/tournaments/:slug` | Public | One published tournament's details. |
 | GET | `/tournaments/name-check` | Public | `?name=…&excludeId=…`: whether a tournament name is free (wizard): no published tournament has it, past ones included, case ignored. Drafts and cancelled tournaments don't count. |
-| POST | `/tournaments/:slug/checkout` | Signed in | **The only register-and-pay entry point.** Checks deadline, eligibility, fee tier, and capacity; creates or resumes the registration and its payment attempt; returns `{ data: { checkout_url, items: [{ registration_id }] } }`. A zero-fee tier confirms without CHIP and returns `redirect_url` (the confirmation page) in place of `checkout_url`. `items` holds one entry per registration in the purchase; today that is always one (#513). See [payment-flow.md](./payment-flow.md). |
+| POST | `/tournaments/:slug/checkout` | Signed in | **The only register-and-pay entry point.** Checks deadline, eligibility, fee tier, and capacity; creates or resumes the registration and its payment attempt. `422 REGISTRATION_PAUSED` while a cancellation request is waiting (#1186). Returns `{ data: { checkout_url, items: [{ registration_id }] } }`. A zero-fee tier confirms without CHIP and returns `redirect_url` (the confirmation page) in place of `checkout_url`. `items` holds one entry per registration in the purchase; today that is always one (#513). See [payment-flow.md](./payment-flow.md). |
 
 There is no player cancellation route yet (#509).
 
@@ -128,7 +128,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 | GET, PATCH | `/organizations/:orgId/tournaments/:id` | `tournament.read` / `tournament.update` | Read for editing, or update. What may change depends on the stage: [tournament-editing.md](./tournament-editing.md). |
 | POST | `/organizations/:orgId/tournaments/:id/publish` | `tournament.publish` | Validate and publish a draft (slug on first publish). |
 | POST | `/organizations/:orgId/tournaments/:id/close-registration` | `tournament.registration.close` | Close registration now. Irreversible. |
-| POST | `/organizations/:orgId/tournaments/:id/cancel` | `tournament.cancel` | File a cancellation request with a reason. A platform admin approves it. |
+| POST | `/organizations/:orgId/tournaments/:id/cancel` | `tournament.cancel` | File a cancellation request with a reason. Registration is paused until a platform admin reviews it, and the admins are emailed (#1186). |
 | GET | `/organizations/:orgId/tournaments/:id/participants/export` | `registration.export` | `?format=csv\|xlsx`: the roster for pairing software (#90). "MCF ID confirmed" is No for an ID MCF hasn't listed yet (#1192). |
 | PUT | `/organizations/:orgId/tournaments/:id/beneficiary` | `payout.beneficiary.nominate` | Nominate another organization to receive the payout, or withdraw (`null`). |
 
@@ -150,7 +150,7 @@ Each route checks the `platform.*` key of its action ([roles-and-permissions.md]
 | GET | `/admin/applications` | `platform.org_application.read` | Organizer applications. |
 | GET, PATCH | `/admin/applications/:id` | `platform.org_application.read` / `.review` | One application (last 4 of the account, signed document URLs, and the other organizations with its registration number), or approve/reject it. Approval creates the owner membership. 409 `REGISTRATION_NUMBER_TAKEN` names the approved organization that has the number (#1174). |
 | PATCH | `/admin/oku/:playerId` | `platform.oku.review` | Approve or reject a pending OKU verification. `document_path` is the card the admin saw; if the player has uploaded another since, the answer is 409 `OKU_DOCUMENT_CHANGED` and nothing is reviewed (#1053). |
-| PATCH | `/admin/tournament-cancellations/:id` | `platform.tournament_cancellation.review` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. |
+| PATCH | `/admin/tournament-cancellations/:id` | `platform.tournament_cancellation.review` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. `409 TOURNAMENT_STARTED` once the tournament has started. |
 | GET | `/admin/refunds` | `platform.refund.read` | Refunds stuck in `pending`. |
 | POST | `/admin/refunds/:id/refire` | `platform.refund.refire` | Retry one, reconciling with CHIP first. |
 | GET, POST | `/admin/payouts` | `platform.payout.read` / `.queue` | The payout queue and what could be paid now, or queue and send a payout. |
@@ -180,6 +180,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/webhooks/github` | HMAC-SHA256 `X-Hub-Signature-256` (`GITHUB_WEBHOOK_SECRET`) | GitHub release events: invalidate the cached changelog (#640). |
 | POST | `/cron/refunds` | `CRON_SECRET` | Fire queued cancellation refunds. Every 5 minutes (`.github/workflows/cancellation-refunds.yml`). |
 | POST | `/cron/payouts` | `CRON_SECRET` | Bank registrations, payout and prize sweeps. Daily at 01:00 UTC (`organizer-payouts.yml`). |
+| POST | `/cron/tournament-requests` | `CRON_SECRET` | Reject the cancellation and new-dates requests whose tournament has started, and remind admins of the ones 3 days or 1 day from the start (#1186). Daily at 23:00 UTC (`tournament-requests.yml`). |
 | POST | `/cron/chargebacks` | `CRON_SECRET` | Remind platform admins of every open chargeback. Mondays at 01:30 UTC (`chargeback-reminders.yml`). |
 | POST | `/cron/fide-ratings` | `CRON_SECRET` | Store every player's FIDE record in `fide_players` and the month's ratings in `fide_ratings`. Monthly (`fide-ratings.yml`). |
 | POST | `/cron/national-ratings` | `CRON_SECRET` | Import MCF's rating list into `national_players` and `national_ratings` ([ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). Monthly (`national-ratings.yml`). |

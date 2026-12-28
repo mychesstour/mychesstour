@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { refundOption } from "./refund-option";
+import { translatorFor } from "@/i18n/translator";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import {
   sendRescheduleReviewEmail,
@@ -84,12 +85,16 @@ export async function loadOrgManagerRecipients(
 
 export async function notifyRescheduleReviewers(
   organizationId: string,
-  params: {
+  {
+    closedAtStart,
+    ...params
+  }: {
     tournamentName: string;
     approved: boolean;
     dates: RescheduleDates;
     choiceDeadline?: string | null;
     rejectionReason?: string;
+    closedAtStart?: boolean;
   },
 ): Promise<void> {
   const recipients = await loadOrgManagerRecipients(organizationId);
@@ -99,7 +104,13 @@ export async function notifyRescheduleReviewers(
     recipients.map((r) =>
       sendRescheduleReviewEmail(
         r.email,
-        { ...params, recipientName: r.name },
+        {
+          ...params,
+          recipientName: r.name,
+          rejectionReason: closedAtStart
+            ? translatorFor(r.locale)("Emails.requestClosedAtStart")
+            : params.rejectionReason,
+        },
         r.locale,
       ),
     ),

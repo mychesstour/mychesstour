@@ -19,6 +19,8 @@ import {
   type RescheduleDateProblem,
 } from "@/lib/tournaments/reschedule";
 import { hasDates } from "@/lib/tournaments/scheduled";
+import { afterResponse } from "@/lib/http/after-response";
+import { notifyAdminsOfRequest } from "@/services/tournaments/request-alerts";
 
 interface RescheduleBody {
   start_date?: unknown;
@@ -202,6 +204,8 @@ async function handlePost(
       insertError,
     );
   }
+
+  afterResponse(() => notifyAdminsOfRequest("reschedule", created.id));
 
   return NextResponse.json({ data: created }, { status: 201 });
 }

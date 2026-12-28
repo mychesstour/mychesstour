@@ -17,6 +17,8 @@
 --       winning that dispute later reports what must be refunded by hand
 --   V6  a refund already waiting counts towards what must be covered, unless
 --       its payment is charged back
+--   V7  approve is refused (CANCELLATION_NOT_ALLOWED) from the start date in
+--       the tournament's own time zone, and works the day before (#1186)
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that
@@ -62,6 +64,22 @@ BEGIN
   INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (v_t, 1, 'standard', p_fee);
   RETURN v_t;
 END $$;
+
+-- Published, starting on the date it is now on Kiritimati, in its own zone.
+CREATE FUNCTION pg_temp.starting_today(p_org uuid, p_name text, p_timezone text) RETURNS uuid
+LANGUAGE sql AS $$
+  INSERT INTO tournaments (
+    organization_id, name, venue_name, venue_state, venue_city, timezone,
+    start_date, end_date, registration_deadline,
+    time_control_category, rounds, format, base_minutes, increment_seconds, max_participants,
+    status, slug, published_at, registration_closed_at
+  ) VALUES (
+    p_org, p_name, 'Venue', 'Selangor', 'Shah Alam', p_timezone,
+    (now() AT TIME ZONE 'Pacific/Kiritimati')::date, (now() AT TIME ZONE 'Pacific/Kiritimati')::date + 1, now() - interval '1 day',
+    'classical', 9, 'swiss', 90, 30, 100,
+    'published', 'pm-' || gen_random_uuid(), now() - interval '3 days', now() - interval '1 day'
+  ) RETURNING id;
+$$;
 
 CREATE FUNCTION pg_temp.checkout(p_payer uuid, p_t uuid, VARIADIC p_players uuid[]) RETURNS jsonb
 LANGUAGE sql AS $$
@@ -286,6 +304,20 @@ BEGIN
     RAISE EXCEPTION 'V6 FAIL: both players should have one refund each';
   END IF;
   RAISE NOTICE 'V6 PASS — a refund already waiting counts towards the shortfall, unless its payment is charged back';
+
+  -- ===== V7: not once the tournament has started ============================
+  -- It's always a later date on Kiritimati (UTC+14) than at UTC-12.
+  v_req := pg_temp.request(pg_temp.starting_today(v_org, 'CR STARTED', 'Pacific/Kiritimati'));
+  PERFORM pg_temp.expect_error('V7 on the start date',
+    pg_temp.error_of(format('SELECT review_tournament_cancellation(%s, %L, %L, NULL)', v_req, v_admin, 'approve')),
+    'P0001 CANCELLATION_NOT_ALLOWED: tournament_started');
+  v_t := pg_temp.starting_today(v_org, 'CR TOMORROW', 'Etc/GMT+12');
+  v_req := pg_temp.request(v_t);
+  PERFORM review_tournament_cancellation(v_req, v_admin, 'approve', NULL);
+  IF (SELECT status FROM tournaments WHERE id = v_t) <> 'cancelled' THEN
+    RAISE EXCEPTION 'V7 FAIL: the day before the start it should be cancelled';
+  END IF;
+  RAISE NOTICE 'V7 PASS — refused from the start date, in the tournament''s time zone';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

@@ -47,6 +47,12 @@ vi.mock("@/services/payments/paid-registration", () => ({
   hasPaidRegistration: mockHasPaid,
 }));
 
+const { mockAlertAdmins } = vi.hoisted(() => ({ mockAlertAdmins: vi.fn() }));
+vi.mock("@/services/tournaments/request-alerts", () => ({
+  notifyAdminsOfRequest: mockAlertAdmins,
+}));
+
+import { runAfterCallbacks } from "@/test/after";
 import { POST } from "../route";
 
 const ORG_ID = "bbbbbbbb-0000-0000-0000-000000000001";
@@ -122,6 +128,11 @@ describe("POST .../tournaments/[id]/reschedule", () => {
   it("files a pending request against the current dates", async () => {
     const res = await post(VALID);
     expect(res.status).toBe(201);
+    await runAfterCallbacks();
+    expect(mockAlertAdmins).toHaveBeenCalledWith(
+      "reschedule",
+      (await res.clone().json()).data.id,
+    );
     expect(builders.tournament_reschedule_requests.insert).toHaveBeenCalledWith(
       {
         tournament_id: TOUR_ID,

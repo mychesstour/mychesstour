@@ -2,10 +2,8 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
-import {
-  sendCancellationReviewEmail,
-  sendTournamentCancellationEmail,
-} from "@/services/email/email";
+import { sendTournamentCancellationEmail } from "@/services/email/email";
+import { notifyCancellationReviewers } from "@/services/cancellations/notify";
 import { formatRinggit, parseSentinel } from "@/services/payouts/format";
 import {
   PURGE_PROFILE,
@@ -17,11 +15,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import {
-  addRecipient,
-  recipientLocale,
-  type EmailRecipient,
-} from "@/services/email/recipients";
+import { addRecipient } from "@/services/email/recipients";
 import type { Enums } from "@/services/supabase/database";
 import {
   loadParticipantRecipientsFor,
@@ -105,92 +99,6 @@ async function notifyRegisteredPlayers(
   if (failed > 0) {
     console.error(
       `Failed to send ${failed}/${sends.length} cancellation email(s) for tournament ${tournamentId}`,
-    );
-  }
-}
-
-// Roles that grant access to cancel a tournament — the same owner/admin gate
-// enforced when a cancellation request is filed (see authorizeTournamentManager).
-// These members are the ones notified of the admin's review decision.
-const CANCEL_REVIEWER_ROLES = ["owner", "admin"];
-
-// Emails the organization about the outcome of their cancellation request
-// (approved or declined). Recipients are the owner/admin members who can cancel
-// tournaments, plus the organization's own contact email (organizations.email) —
-// deduplicated by address so a member who shares the org email isn't notified
-// twice. Best-effort: any failure to load recipients or send an email is logged
-// but never fails the review.
-async function notifyCancellationReviewers(
-  organizationId: string,
-  params: {
-    tournamentName: string;
-    approved: boolean;
-    rejectionReason?: string;
-  },
-): Promise<void> {
-  const [membersRes, orgRes] = await Promise.all([
-    supabaseAdmin
-      .from("organization_staff")
-      .select("user:users(email, locale, ...players!user_id(first_name)), roles!inner(name)")
-      .eq("organization_id", organizationId),
-    supabaseAdmin
-      .from("organizations")
-      .select("name, email")
-      .eq("id", organizationId)
-      .single(),
-  ]);
-
-  if (membersRes.error) {
-    console.error(
-      `Failed to load members for cancellation review (org ${organizationId}):`,
-      membersRes.error,
-    );
-    return;
-  }
-
-  // Deduplicate recipients by lowercased email. Owner/admin members are added
-  // first (keyed by their name); the org contact email is added only if no
-  // member already covers that address.
-  const recipients = new Map<string, EmailRecipient>();
-  let ownerLocale = recipientLocale(null);
-
-  for (const m of membersRes.data) {
-    if (!m.roles || !CANCEL_REVIEWER_ROLES.includes(m.roles.name)) continue;
-    const locale = recipientLocale(m.user?.locale);
-    if (m.roles.name === "owner") ownerLocale = locale;
-    const email = m.user?.email;
-    if (!email) continue;
-    recipients.set(email.toLowerCase(), {
-      email,
-      name: m.user?.first_name ?? "",
-      locale,
-    });
-  }
-
-  const org = orgRes.data as { name: string | null; email: string | null } | null;
-  if (org?.email && !recipients.has(org.email.toLowerCase())) {
-    recipients.set(org.email.toLowerCase(), {
-      email: org.email,
-      name: org.name ?? "",
-      locale: ownerLocale,
-    });
-  }
-
-  const results = await Promise.allSettled(
-    [...recipients.values()].map((r) =>
-      sendCancellationReviewEmail(r.email, {
-        recipientName: r.name,
-        tournamentName: params.tournamentName,
-        approved: params.approved,
-        rejectionReason: params.rejectionReason,
-      }, r.locale),
-    ),
-  );
-
-  const failed = results.filter((r) => r.status === "rejected").length;
-  if (failed > 0) {
-    console.error(
-      `Failed to send ${failed}/${recipients.size} cancellation review email(s) for org ${organizationId}`,
     );
   }
 }
@@ -351,6 +259,21 @@ async function handlePatch(
         { status: 409 },
       );
     }
+    if (
+      error.code === "P0001" &&
+      blocked?.sentinel === "CANCELLATION_NOT_ALLOWED"
+    ) {
+      return NextResponse.json(
+        {
+          error: {
+            code: "TOURNAMENT_STARTED",
+            message:
+              "The tournament has already started, so it can't be cancelled. This request will be closed automatically.",
+          },
+        },
+        { status: 409 },
+      );
+    }
     if (error.code === "P0001") {
       return NextResponse.json(
         {
@@ -376,15 +299,13 @@ async function handlePatch(
     .single();
   const tournamentName = t?.name ?? "your tournament";
 
-  // On approval the tournament left the public 'published' listing; drop it
-  // from the caches so it disappears from the browse list and its detail page,
-  // and tell registered players that their tournament is off. Their refunds
+  revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
+  if (t?.slug) revalidateTag(tournamentTag(t.slug), PURGE_PROFILE);
+
+  // Tell registered players that their tournament is off. Their refunds
   // follow from the sweep, which waits out a grace period so this notice goes
   // out before any "refund completed" email.
   if (action === "approve") {
-    revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
-    if (t?.slug) revalidateTag(tournamentTag(t.slug), PURGE_PROFILE);
-
     afterResponse(() => notifyRegisteredPlayers(tournamentId, tournamentName));
   }
 

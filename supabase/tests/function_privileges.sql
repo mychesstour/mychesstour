@@ -106,6 +106,8 @@ DECLARE
     'remove_tournament_winner',
     'tournaments_awaiting_winners',
     'claim_winner_entry_reminders',
+    'close_started_tournament_requests',
+    'claim_tournament_request_reminders',
     'record_out_of_band_refund',
     'record_chargeback',
     'record_chargeback_reversal',
@@ -135,6 +137,7 @@ DECLARE
     'participates_in_tournament',
     'organization_bank_account_status',
     'public_player_facts',
+    'registration_paused',
     'tournament_starting_list'
   ];
   v_name    text;

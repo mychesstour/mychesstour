@@ -697,14 +697,14 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Registration Closed' when deadline has passed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render({ registration_deadline: pastDeadline }, true);
     expect(html).toContain("Registration Closed");
     expect(html).toContain("disabled");
   });
 
   it("shows 'Registration Closed' for unauthenticated users when deadline has passed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render({ registration_deadline: pastDeadline }, false);
     expect(html).toContain("Registration Closed");
     expect(html).not.toContain("Sign In to Register");
@@ -729,7 +729,7 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Registration Closed' over 'Full Capacity' when deadline passed and tournament is full", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render(
       {
         max_participants: 100,
@@ -743,7 +743,7 @@ describe("CTA button auth states", () => {
   });
 
   it("shows 'Registered' over 'Registration Closed' when user is confirmed and deadline passed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = render(
       { registration_deadline: pastDeadline },
       true,
@@ -761,6 +761,39 @@ describe("CTA button auth states", () => {
     );
     expect(html).toContain("Registered");
     expect(html).not.toContain("Full Capacity");
+  });
+});
+
+describe("registration paused", () => {
+  const paused = { registration_paused: true };
+
+  it.each([
+    ["a signed-in player", true, null],
+    ["a visitor", false, null],
+    ["a player whose payment failed", true, "cancelled"],
+  ])("tells %s, and offers no way to register", (_who, signedIn, status) => {
+    const html = render(paused, signedIn, status);
+    expect(html).toContain("Registration is paused");
+    expect(html).not.toMatch(/Register Now|Sign In to Register|cancell/i);
+  });
+
+  it("still lets a player finish a payment they started", () => {
+    const html = render(paused, true, "pending_payment");
+    expect(html).toContain("Complete Payment");
+  });
+
+  it("shows 'Registered' to a confirmed player", () => {
+    const html = render(paused, true, "confirmed");
+    expect(html).toContain(">Registered<");
+    expect(html).not.toContain("Registration is paused");
+  });
+
+  it("shows 'Registration Closed' once registration has closed", () => {
+    const html = render(
+      { ...paused, registration_closed_at: "2026-03-01T00:00:00Z" },
+      true,
+    );
+    expect(html).toContain("Registration Closed");
   });
 });
 
@@ -798,8 +831,14 @@ describe("registering a dependent (#774)", () => {
     expect(html).not.toContain("Register a Dependent");
   });
 
+  it("shows 'Registered' while registration is paused", () => {
+    const html = renderGuardian({ registration_paused: true });
+    expect(html).toContain(">Registered<");
+    expect(html).not.toContain("Register a Dependent");
+  });
+
   it("shows 'Registered' once registration has closed", () => {
-    const pastDeadline = new Date(Date.now() - 1000).toISOString();
+    const pastDeadline = new Date(Date.parse(NOW) - 1000).toISOString();
     const html = renderGuardian({ registration_deadline: pastDeadline });
     expect(html).toContain(">Registered<");
     expect(html).not.toContain("Register a Dependent");

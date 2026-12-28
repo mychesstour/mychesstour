@@ -8,6 +8,9 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates } from "@/lib/tournaments/scheduled";
+import { afterResponse } from "@/lib/http/after-response";
+import { notifyAdminsOfRequest } from "@/services/tournaments/request-alerts";
+import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 
 interface CancelBody {
   reason?: unknown;
@@ -138,6 +141,9 @@ async function handlePost(
       insertError,
     );
   }
+
+  await purgeTournamentPages(id);
+  afterResponse(() => notifyAdminsOfRequest("cancellation", created.id));
 
   return NextResponse.json({ data: created }, { status: 201 });
 }
