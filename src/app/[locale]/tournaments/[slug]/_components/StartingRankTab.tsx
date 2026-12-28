@@ -4,6 +4,8 @@ import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
 import { countryByCode } from "@/lib/reference/countries";
 import type { StartingRankPlayer } from "../types";
 
+const SUBGRID = "col-span-full grid grid-cols-subgrid";
+
 interface Props {
   startingRank: StartingRankPlayer[] | null;
   canViewStartingRank: boolean;
@@ -87,30 +89,40 @@ export default function StartingRankTab({
   return (
     <div>
       <div className="overflow-x-auto">
-        <table className="table w-full text-sm">
-          <thead>
-            <tr className="font-cinzel text-xs uppercase tracking-widest text-text-muted">
-              <th className="text-left w-10">#</th>
-              <th className="text-left w-20 pr-4">{t("nationality")}</th>
-              <th className="text-left">{t("name")}</th>
-              <th className="text-right">FIDE ID</th>
-              <th className="text-right">MCF ID</th>
-              <th className="text-right">FIDE</th>
-              <th className="text-right">MCF</th>
-              <th className="text-center w-10">{t("gender")}</th>
-            </tr>
-          </thead>
-          <tbody>
+        <div
+          role="table"
+          className="grid grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(5,auto)] gap-x-6 text-sm"
+        >
+          <div role="rowgroup" className={SUBGRID}>
+            <div
+              role="row"
+              className={`${SUBGRID} font-cinzel text-text-muted py-2 text-xs font-bold tracking-widest whitespace-nowrap uppercase`}
+            >
+              <div role="columnheader">#</div>
+              <div role="columnheader">{t("nationality")}</div>
+              <div role="columnheader">{t("name")}</div>
+              <div role="columnheader" className="text-right">FIDE ID</div>
+              <div role="columnheader" className="text-right">MCF ID</div>
+              <div role="columnheader" className="text-right">FIDE</div>
+              <div role="columnheader" className="text-right">MCF</div>
+              <div role="columnheader" className="text-center">{t("gender")}</div>
+            </div>
+          </div>
+          <div role="rowgroup" className={SUBGRID}>
             {startingRank.map((player) => {
               const country = countryByCode(player.nationality);
               return (
-                <tr key={player.player_id}>
-                  <td>
+                <div
+                  key={player.player_id}
+                  role="row"
+                  className={`${SUBGRID} border-border items-center border-t py-2`}
+                >
+                  <div role="cell">
                     <span className="font-cinzel text-sm font-semibold text-text-muted">
                       {player.rank}
                     </span>
-                  </td>
-                  <td>
+                  </div>
+                  <div role="cell">
                     {country ? (
                       <span
                         className="inline-flex align-middle"
@@ -133,8 +145,8 @@ export default function StartingRankTab({
                     ) : (
                       <span className="text-text-disabled">—</span>
                     )}
-                  </td>
-                  <td>
+                  </div>
+                  <div role="cell">
                     <div className="flex items-center gap-2">
                       {player.title && (
                         <span className="font-cinzel text-xs font-bold tracking-widest uppercase px-1.5 py-0.5 rounded bg-gold-ghost text-gold-bright border border-gold-dim">
@@ -145,8 +157,8 @@ export default function StartingRankTab({
                         {player.name}
                       </span>
                     </div>
-                  </td>
-                  <td className="text-right">
+                  </div>
+                  <div role="cell" className="text-right">
                     {player.fide_id != null ? (
                       <a
                         href={`https://ratings.fide.com/profile/${player.fide_id}`}
@@ -159,8 +171,8 @@ export default function StartingRankTab({
                     ) : (
                       <span className="text-text-disabled">—</span>
                     )}
-                  </td>
-                  <td className="text-right">
+                  </div>
+                  <div role="cell" className="text-right">
                     {player.national_rating_id != null ? (
                       <span className="font-lato text-xs text-text-body">
                         {player.national_rating_id}
@@ -168,8 +180,8 @@ export default function StartingRankTab({
                     ) : (
                       <span className="text-text-disabled">—</span>
                     )}
-                  </td>
-                  <td className="text-right">
+                  </div>
+                  <div role="cell" className="text-right">
                     {player.fide_rating != null ? (
                       <span className="font-cinzel font-semibold text-text-primary">
                         {player.fide_rating}
@@ -177,8 +189,8 @@ export default function StartingRankTab({
                     ) : (
                       <span className="text-text-disabled">—</span>
                     )}
-                  </td>
-                  <td className="text-right">
+                  </div>
+                  <div role="cell" className="text-right">
                     {player.national_rating != null ? (
                       <span className="font-cinzel font-semibold text-text-primary">
                         {player.national_rating}
@@ -186,15 +198,15 @@ export default function StartingRankTab({
                     ) : (
                       <span className="text-text-disabled">—</span>
                     )}
-                  </td>
-                  <td className="text-center">
+                  </div>
+                  <div role="cell" className="text-center">
                     <GenderIcon gender={player.gender} />
-                  </td>
-                </tr>
+                  </div>
+                </div>
               );
             })}
-          </tbody>
-        </table>
+          </div>
+        </div>
       </div>
       <p className="font-lato text-xs text-text-muted mt-4 text-right">
         {t("registeredCount", { count: startingRank.length })}

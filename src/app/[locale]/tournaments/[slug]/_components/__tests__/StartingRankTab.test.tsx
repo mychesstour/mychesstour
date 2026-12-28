@@ -176,6 +176,20 @@ describe("player table", () => {
     expect(html).toContain("Gender");
   });
 
+  it("gives every row a cell for each column", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    const rows = html.split('role="row"').slice(1);
+    expect(rows).toHaveLength(samplePlayers.length + 1);
+    expect(rows[0].split('role="columnheader"')).toHaveLength(9);
+    for (const row of rows.slice(1))
+      expect(row.split('role="cell"')).toHaveLength(9);
+  });
+
   it("renders FIDE rating value", () => {
     const html = render({
       startingRank: samplePlayers,
@@ -270,7 +284,9 @@ describe("player table", () => {
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    expect(html).toContain('<td><span class="text-text-disabled">—</span>');
+    expect(html).toContain(
+      '<div role="cell"><span class="text-text-disabled">—</span>',
+    );
     expect(html).not.toContain("<img");
   });
 
