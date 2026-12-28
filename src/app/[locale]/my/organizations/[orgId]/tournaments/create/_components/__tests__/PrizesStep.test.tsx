@@ -21,6 +21,12 @@ function Step() {
         Next
       </button>
       <output>{prizesData.categories.map((c) => c.name).join()}</output>
+      <output data-testid="oku">
+        {prizesData.categories
+          .filter((c) => c.is_oku)
+          .map((c) => c.name)
+          .join()}
+      </output>
     </>
   );
 }
@@ -49,7 +55,7 @@ describe("PrizesStep", () => {
 
     click("Next");
     expect(screen.getByText(EMPTY)).toBeDefined();
-    expect(screen.getByRole("status").textContent).toBe("");
+    expect(screen.getAllByRole("status")[0].textContent).toBe("");
 
     click("+ Add Prize");
     expect(screen.queryByText(EMPTY)).toBeNull();
@@ -57,6 +63,34 @@ describe("PrizesStep", () => {
       target: { value: "100" },
     });
     click("Next");
-    expect(screen.getByRole("status").textContent).toBe("Open");
+    expect(screen.getAllByRole("status")[0].textContent).toBe("Open");
+  });
+
+  it("marks a category as an OKU prize only when the box is ticked", () => {
+    render(
+      <TournamentWizardProvider orgId="org-1" commission={null}>
+        <Step />
+      </TournamentWizardProvider>,
+    );
+    click("+ Add Prize Category");
+    fireEvent.change(screen.getByPlaceholderText("Category name"), {
+      target: { value: "OKU" },
+    });
+    fireEvent.change(screen.getByPlaceholderText("0"), {
+      target: { value: "100" },
+    });
+    const box = screen.getByRole("checkbox", {
+      name: "This is an OKU category",
+    }) as HTMLInputElement;
+    expect(box.checked).toBe(false);
+    click("Next");
+    expect(screen.getByTestId("oku").textContent).toBe("");
+
+    fireEvent.click(box);
+    expect(
+      screen.getByText(/Only a player whose OKU card we have approved/),
+    ).toBeDefined();
+    click("Next");
+    expect(screen.getByTestId("oku").textContent).toBe("OKU");
   });
 });

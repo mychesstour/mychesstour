@@ -16,6 +16,7 @@ import {
 interface Participant {
   player_id: string | null;
   name: string;
+  is_oku: boolean;
   status: string;
   charged_back: boolean;
 }
@@ -113,6 +114,14 @@ export default function WinnersPanel({
   const [actingId, setActingId] = useState<string | null>(null);
 
   const chosen = options.find((o) => o.id === chosenId) ?? null;
+  const eligible = chosen?.is_oku ? players.filter((p) => p.is_oku) : players;
+
+  function choosePrize(id: string) {
+    setChosenId(id);
+    const forOku = options.find((o) => o.id === id)?.is_oku ?? false;
+    const winner = players.find((p) => p.player_id === winnerId);
+    if (forOku && winner && !winner.is_oku) setWinnerId("");
+  }
 
   async function post(url: string, body: unknown) {
     const res = await fetch(url, {
@@ -205,7 +214,7 @@ export default function WinnersPanel({
               className="input text-sm"
               aria-label={t("prize")}
               value={chosenId}
-              onChange={(e) => setChosenId(e.target.value)}
+              onChange={(e) => choosePrize(e.target.value)}
               disabled={busy}
             >
               <option value="">{t("prizePlaceholder")}</option>
@@ -223,12 +232,17 @@ export default function WinnersPanel({
               disabled={busy}
             >
               <option value="">{t("winnerPlaceholder")}</option>
-              {players.map((p) => (
+              {eligible.map((p) => (
                 <option key={p.player_id} value={p.player_id}>
                   {p.name}
                 </option>
               ))}
             </select>
+            {chosen?.is_oku && (
+              <p className="font-lato text-text-muted text-xs sm:col-span-2">
+                {t(eligible.length > 0 ? "okuOnly" : "okuNobody")}
+              </p>
+            )}
             <button
               type="button"
               className="btn-primary rounded-md px-4 py-2 text-xs sm:col-span-2 sm:w-fit"

@@ -510,7 +510,7 @@ async function handlePatch(
       // row as it will be after the patch, so both need the current values.
       // venue_country/venue_state are also needed because the timezone is
       // derived from the pair, and a patch may only carry one half of it.
-      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at), prize_categories:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
+      "id, status, name, description, venue_name, venue_city, venue_state, venue_country, timezone, start_date, end_date, registration_deadline, registration_closed_at, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated, max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, fees:tournament_entry_fees(*), schedule:tournament_schedules(title, starts_at, ends_at), prize_categories:tournament_prize_categories(id, name, sort_order, is_oku, prizes:tournament_prizes(id, placement, cash_cents, items, description))",
     )
     .eq("id", id)
     .eq("organization_id", orgId)

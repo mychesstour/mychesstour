@@ -18,6 +18,7 @@ export function prizeCategory(
     id: "category-1",
     name: "Open",
     sort_order: 0,
+    is_oku: false,
     prizes: [prizeRow()],
     ...overrides,
   };

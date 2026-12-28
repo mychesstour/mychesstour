@@ -390,6 +390,7 @@ export default function ReviewStep() {
               <div key={cat.id} className={catIdx > 0 ? "mt-4" : ""}>
                 <p className="text-text-disabled mb-1 text-xs font-semibold tracking-widest uppercase">
                   {cat.name || t("unnamedCategory")}
+                  {cat.is_oku && ` · ${t("okuPrize")}`}
                 </p>
                 {cat.prizes.map((row) => (
                   <div key={row.id} className="flex justify-between py-0.5">
@@ -413,7 +414,10 @@ export default function ReviewStep() {
               </p>
               {prizesData.specialPrizes.map((sp) => (
                 <div key={sp.id} className="flex justify-between py-0.5">
-                  <span>{sp.name}</span>
+                  <span>
+                    {sp.name}
+                    {sp.is_oku && ` · ${t("okuPrize")}`}
+                  </span>
                   <span className="font-mono tabular-nums">
                     {prizeValue(sp)}
                   </span>

@@ -91,6 +91,11 @@ describe("describeWinnerRefusal", () => {
       ),
     ).toMatch(/charged back, so they aren't eligible/);
     expect(
+      describeWinnerRefusal("TOURNAMENT_WINNER_NOT_ALLOWED: winner_not_oku"),
+    ).toBe(
+      "This is an OKU prize, and this player doesn't have an approved OKU card.",
+    );
+    expect(
       describeWinnerRefusal("TOURNAMENT_WINNER_NOT_ALLOWED: something_new"),
     ).toBe("This winner can't be entered now.");
   });

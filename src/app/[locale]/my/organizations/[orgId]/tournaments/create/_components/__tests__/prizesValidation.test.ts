@@ -95,6 +95,7 @@ describe("validatePrizes", () => {
         preservedCategories: [
           {
             name: "Mixed",
+            is_oku: false,
             prizes: [
               { placement: 1, cash_cents: 1, items: [], description: null },
             ],

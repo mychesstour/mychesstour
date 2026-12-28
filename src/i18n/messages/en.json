@@ -492,6 +492,9 @@
     "bornFrom": "{date} or later",
     "agesCountedOn": "Ages for fees are counted on {date}."
   },
+  "OkuPrizes": {
+    "note": "{count, plural, one {{names} is an OKU prize. Only a player whose OKU card is approved can win it.} other {{names} are OKU prizes. Only a player whose OKU card is approved can win one.}} The card must be approved before the winner is entered. <settings>Upload a card in Settings</settings>."
+  },
   "StartingRank": {
     "registerToView": "Register for this tournament to view the starting rank before the tournament begins.",
     "signInToView": "Sign in and register for this tournament to view the starting rank before it begins.",
@@ -896,6 +899,8 @@
     "networkError": "A network error occurred. Please try again.",
     "submitting": "Submitting…",
     "submit": "Submit for verification",
+    "renew": "Agree",
+    "renewed": "Thank you. Your answer is saved.",
     "withdrawing": "Withdrawing…",
     "withdraw": "Withdraw and delete",
     "self": {
@@ -908,6 +913,7 @@
       "withdrawWarning": "This deletes your OKU card and removes your OKU verification. You won't be able to register for OKU fee categories until you upload a card and are verified again. Entries you have already paid for are not affected.",
       "keep": "Keep my OKU card",
       "withdrawLink": "Withdraw consent and delete my OKU card",
+      "renewIntro": "Our consent statement has changed: it now says that the winner of an OKU prize is named publicly. Until you agree to it, your name isn't shown on any OKU prize you win. Your verification isn't affected.",
       "fileLabel": "OKU card file"
     },
     "dependent": {
@@ -920,6 +926,7 @@
       "withdrawWarning": "This deletes {name}'s OKU card and removes their OKU verification. You won't be able to register them for OKU fee categories until you upload a card and they are verified again. Entries you have already paid for are not affected.",
       "keep": "Keep {name}'s OKU card",
       "withdrawLink": "Withdraw consent and delete {name}'s OKU card",
+      "renewIntro": "Our consent statement has changed: it now says that the winner of an OKU prize is named publicly. Until you agree to it for {name}, their name isn't shown on any OKU prize they win. Their verification isn't affected.",
       "fileLabel": "{name}'s OKU card file"
     }
   },
@@ -1754,6 +1761,7 @@
       "prizes": "Prizes",
       "noPrizes": "No prizes defined.",
       "unnamedCategory": "Unnamed Category",
+      "okuPrize": "OKU prize",
       "special": "Special",
       "payoutRecipient": "Payout Recipient",
       "nominatedOrg": "Nominated organization",
@@ -1792,6 +1800,8 @@
       "special": "Special Prizes",
       "specialHint": "Optional. Awards for specific achievements (e.g. Best Female Player, Best Veteran).",
       "specialName": "Prize name (e.g. Best Female Player)",
+      "isOku": "This is an OKU category",
+      "isOkuHint": "Only a player whose OKU card we have approved can win it. Their name is shown publicly with the prize.",
       "removeSpecial": "Remove special prize",
       "addSpecial": "+ Add Special Prize",
       "errors": {
@@ -1960,6 +1970,8 @@
     "prizePlaceholder": "Prize…",
     "winner": "Winner",
     "winnerPlaceholder": "Winner…",
+    "okuOnly": "This is an OKU prize, so only players with an approved OKU card are listed.",
+    "okuNobody": "This is an OKU prize, and no confirmed player has an approved OKU card.",
     "entering": "Entering…",
     "enter": "Enter winner",
     "none": "No winners entered yet.",
@@ -2194,6 +2206,7 @@
     "winnerResultsFinal": "The results are final. Contact support if one of them is wrong.",
     "winnerNotParticipant": "The winner must be a confirmed participant of this tournament.",
     "winnerChargedBack": "This player's entry fee was charged back, so they aren't eligible to play or win a prize.",
+    "winnerNotOku": "This is an OKU prize, and this player doesn't have an approved OKU card.",
     "winnerNotAllowed": "This winner can't be entered now.",
     "startDateEmpty": "Start date cannot be empty",
     "endDateEmpty": "End date cannot be empty",

@@ -146,12 +146,14 @@ export interface PrizeRow {
 export interface PrizeCategory {
   id: string;
   name: string;
+  is_oku?: boolean;
   prizes: PrizeRow[];
 }
 
 export interface SpecialPrize {
   id: string;
   name: string;
+  is_oku?: boolean;
   amount: number | "";
   items?: PrizeItem[];
   description?: string | null;

@@ -10,6 +10,7 @@ describe("prizeOptions", () => {
           id: "special",
           name: "Best Junior",
           sort_order: 1,
+          is_oku: true,
           prizes: [
             prizeRow({
               id: "junior",
@@ -27,11 +28,24 @@ describe("prizeOptions", () => {
         }),
       ]),
     ).toEqual([
-      { id: "first", category: "Open", placement: 1, cash_cents: 30000 },
-      { id: "second", category: "Open", placement: 2, cash_cents: 10000 },
+      {
+        id: "first",
+        category: "Open",
+        is_oku: false,
+        placement: 1,
+        cash_cents: 30000,
+      },
+      {
+        id: "second",
+        category: "Open",
+        is_oku: false,
+        placement: 2,
+        cash_cents: 10000,
+      },
       {
         id: "junior",
         category: "Best Junior",
+        is_oku: true,
         placement: null,
         cash_cents: null,
       },

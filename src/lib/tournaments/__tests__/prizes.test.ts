@@ -4,6 +4,7 @@ import {
   prizeCategoriesFromInput,
   prizeCategoryInputsOf,
   prizeLabel,
+  prizesOnlyImproved,
   samePrizeCategories,
   specialWithoutPlacings,
   totalCashCents,
@@ -38,6 +39,7 @@ describe("prizeCategoriesFromInput", () => {
       categories: [
         {
           name: "Open",
+          is_oku: false,
           prizes: [
             cash(1, 30000),
             {
@@ -50,6 +52,7 @@ describe("prizeCategoriesFromInput", () => {
         },
         {
           name: "Best Female",
+          is_oku: false,
           prizes: [
             {
               placement: null,
@@ -72,17 +75,35 @@ describe("prizeCategoriesFromInput", () => {
     expect(problem([{ name: " ", prizes: [] }])).toBe("name");
     expect(
       problem([
-        { name: "Open", prizes: [{ placement: 1, cash_cents: 1 }] },
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ placement: 1, cash_cents: 1 }],
+        },
         { name: "open ", prizes: [{ placement: 1, cash_cents: 1 }] },
       ]),
     ).toBe("duplicateName");
     expect(problem([{ name: "Open" }])).toBe("notArray");
-    expect(problem([{ name: "Open", prizes: [] }])).toBe("empty");
+    expect(problem([{ name: "Open", is_oku: false, prizes: [] }])).toBe(
+      "empty",
+    );
     expect(
-      problem([{ name: "Open", prizes: [{ placement: 0, cash_cents: 1 }] }]),
+      problem([
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ placement: 0, cash_cents: 1 }],
+        },
+      ]),
     ).toBe("placement");
     expect(
-      problem([{ name: "Open", prizes: [{ placement: 1.5, cash_cents: 1 }] }]),
+      problem([
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ placement: 1.5, cash_cents: 1 }],
+        },
+      ]),
     ).toBe("placement");
     expect(
       problem([
@@ -97,21 +118,43 @@ describe("prizeCategoriesFromInput", () => {
     ).toBe("duplicatePlacement");
     expect(
       problem([
-        { name: "Open", prizes: [{ cash_cents: 1 }, { cash_cents: 2 }] },
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ cash_cents: 1 }, { cash_cents: 2 }],
+        },
       ]),
     ).toBe("duplicatePlacement");
     expect(
-      problem([{ name: "Open", prizes: [{ placement: 1, cash_cents: 0 }] }]),
+      problem([
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ placement: 1, cash_cents: 0 }],
+        },
+      ]),
     ).toBe("cash");
     expect(
-      problem([{ name: "Open", prizes: [{ placement: 1, items: ["cup"] }] }]),
+      problem([
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ placement: 1, items: ["cup"] }],
+        },
+      ]),
     ).toBe("items");
     expect(
-      problem([{ name: "Open", prizes: [{ placement: 1, items: ["other"] }] }]),
+      problem([
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [{ placement: 1, items: ["other"] }],
+        },
+      ]),
     ).toBe("description");
-    expect(problem([{ name: "Open", prizes: [{ placement: 1 }] }])).toBe(
-      "noValue",
-    );
+    expect(
+      problem([{ name: "Open", is_oku: false, prizes: [{ placement: 1 }] }]),
+    ).toBe("noValue");
   });
 });
 
@@ -133,26 +176,72 @@ describe("prizeCategoryInputsOf / samePrizeCategories", () => {
 
   it("reads the rows in display order, by placement within a category", () => {
     expect(prizeCategoryInputsOf(rows)).toEqual([
-      { name: "Open", prizes: [cash(1, 30000), cash(2, 10000)] },
-      { name: "Best Junior", prizes: [cash(null, 5000)] },
+      { name: "Open", is_oku: false, prizes: [cash(1, 30000), cash(2, 10000)] },
+      { name: "Best Junior", is_oku: false, prizes: [cash(null, 5000)] },
     ]);
+  });
+
+  it("treats marking a category as an OKU prize as a change", () => {
+    const saved = prizeCategoryInputsOf(rows);
+    expect(
+      samePrizeCategories(saved, [{ ...saved[0], is_oku: true }, saved[1]]),
+    ).toBe(false);
   });
 
   it("compares the order of categories but not of the prizes inside one", () => {
     const saved = prizeCategoryInputsOf(rows);
     expect(
       samePrizeCategories(saved, [
-        { name: "Open", prizes: [cash(2, 10000), cash(1, 30000)] },
-        { name: "Best Junior", prizes: [cash(null, 5000)] },
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [cash(2, 10000), cash(1, 30000)],
+        },
+        { name: "Best Junior", is_oku: false, prizes: [cash(null, 5000)] },
       ]),
     ).toBe(true);
     expect(samePrizeCategories(saved, [...saved].reverse())).toBe(false);
     expect(
       samePrizeCategories(saved, [
-        { name: "Open", prizes: [cash(1, 30000), cash(2, 12000)] },
+        {
+          name: "Open",
+          is_oku: false,
+          prizes: [cash(1, 30000), cash(2, 12000)],
+        },
         saved[1],
       ]),
     ).toBe(false);
+  });
+});
+
+describe("is_oku", () => {
+  const category = (is_oku?: unknown) => ({
+    name: "OKU",
+    ...(is_oku === undefined ? {} : { is_oku }),
+    prizes: [{ placement: 1, cash_cents: 100 }],
+  });
+
+  it("is off unless the organizer marks the category, whatever its name", () => {
+    expect(
+      [undefined, false, true].map((mark) => {
+        const parsed = prizeCategoriesFromInput([category(mark)]);
+        return parsed.ok && parsed.categories[0].is_oku;
+      }),
+    ).toEqual([false, false, true]);
+  });
+
+  it("refuses anything but true or false", () => {
+    expect(prizeCategoriesFromInput([category("yes")])).toEqual({
+      ok: false,
+      problem: "isOku",
+    });
+  });
+
+  it("can't change on a category that is kept", () => {
+    const open = { name: "Open", is_oku: false, prizes: [cash(1, 100)] };
+    expect(prizesOnlyImproved([open], [open])).toBe(true);
+    expect(prizesOnlyImproved([open], [{ ...open, is_oku: true }])).toBe(false);
+    expect(prizesOnlyImproved([{ ...open, is_oku: true }], [open])).toBe(false);
   });
 });
 

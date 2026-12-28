@@ -24,6 +24,7 @@ import type { CompletableField } from "./CompleteProfilePrompt";
 import { useFeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
+import OkuPrizeNote from "@/app/[locale]/tournaments/_components/OkuPrizeNote";
 
 export type UnavailableReason =
   | "confirmed"
@@ -349,6 +350,11 @@ export default function RegisterForm({
       <h1 className="font-cinzel text-text-primary mb-4 text-xl font-semibold tracking-wider">
         {heading}
       </h1>
+      {tournament.prizes?.some((category) => category.is_oku) && (
+        <div className="mb-4">
+          <OkuPrizeNote prizes={tournament.prizes} />
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         {several && (

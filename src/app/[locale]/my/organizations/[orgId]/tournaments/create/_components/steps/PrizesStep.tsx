@@ -61,6 +61,33 @@ function AddRowButton({
   );
 }
 
+function OkuCheckbox({
+  checked,
+  disabled,
+  onChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  const t = useTranslations("Wizard.prizes");
+  return (
+    <div className="mt-2">
+      <label className="font-lato text-text-secondary flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="checkbox"
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onChange(e.target.checked)}
+        />
+        {t("isOku")}
+      </label>
+      {checked && <p className="input-hint mt-1">{t("isOkuHint")}</p>}
+    </div>
+  );
+}
+
 function PrizeCategoryBlock({
   category,
   catErrors,
@@ -68,6 +95,7 @@ function PrizeCategoryBlock({
   kept,
   savedRows,
   onUpdateName,
+  onUpdateOku,
   onRemoveCategory,
   onAddPrize,
   onUpdatePrize,
@@ -79,6 +107,7 @@ function PrizeCategoryBlock({
   kept: boolean;
   savedRows: ReturnType<typeof savedPrizeRows>;
   onUpdateName: (name: string) => void;
+  onUpdateOku: (isOku: boolean) => void;
   onRemoveCategory: () => void;
   onAddPrize: () => void;
   onUpdatePrize: (id: string, changes: Partial<PrizeRow>) => void;
@@ -109,6 +138,11 @@ function PrizeCategoryBlock({
               {t(`errors.${catErrors.name}`)}
             </p>
           )}
+          <OkuCheckbox
+            checked={category.is_oku ?? false}
+            disabled={kept}
+            onChange={onUpdateOku}
+          />
         </div>
         {!kept && (
           <button
@@ -256,11 +290,14 @@ export default function PrizesStep() {
     }));
   };
 
-  const updateCategoryName = (catId: string, name: string) => {
+  const updateCategory = (
+    catId: string,
+    changes: Pick<Partial<PrizeCategory>, "name" | "is_oku">,
+  ) => {
     setForm((f) => ({
       ...f,
       categories: f.categories.map((c) =>
-        c.id === catId ? { ...c, name } : c,
+        c.id === catId ? { ...c, ...changes } : c,
       ),
     }));
   };
@@ -384,7 +421,8 @@ export default function PrizesStep() {
             showErrors={showErrors}
             kept={isKeptCategory(cat.id)}
             savedRows={savedRows}
-            onUpdateName={(name) => updateCategoryName(cat.id, name)}
+            onUpdateName={(name) => updateCategory(cat.id, { name })}
+            onUpdateOku={(is_oku) => updateCategory(cat.id, { is_oku })}
             onRemoveCategory={() => removeCategory(cat.id)}
             onAddPrize={() => addPrize(cat.id)}
             onUpdatePrize={(rowId, changes) =>
@@ -485,6 +523,11 @@ export default function PrizesStep() {
                   keptItems={kept?.items}
                   error={showErrors ? se.description : undefined}
                   onChange={(changes) => updateSpecialPrize(sp.id, changes)}
+                />
+                <OkuCheckbox
+                  checked={sp.is_oku ?? false}
+                  disabled={Boolean(kept)}
+                  onChange={(is_oku) => updateSpecialPrize(sp.id, { is_oku })}
                 />
               </div>
             );
