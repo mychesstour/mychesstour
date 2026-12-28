@@ -11,6 +11,7 @@ interface Props {
   canViewStartingRank: boolean;
   tournamentStarted: boolean;
   isAuthenticated: boolean;
+  isNationalRated: boolean;
 }
 
 function AccessMessage({
@@ -71,6 +72,7 @@ export default function StartingRankTab({
   canViewStartingRank,
   tournamentStarted,
   isAuthenticated,
+  isNationalRated,
 }: Props) {
   const t = useTranslations("StartingRank");
   if (!canViewStartingRank) {
@@ -91,7 +93,11 @@ export default function StartingRankTab({
       <div className="overflow-x-auto">
         <div
           role="table"
-          className="grid grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(5,auto)] gap-x-6 text-sm"
+          className={`grid gap-x-6 text-sm ${
+            isNationalRated
+              ? "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(5,auto)]"
+              : "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(3,auto)]"
+          }`}
         >
           <div role="rowgroup" className={SUBGRID}>
             <div
@@ -102,9 +108,13 @@ export default function StartingRankTab({
               <div role="columnheader">{t("nationality")}</div>
               <div role="columnheader">{t("name")}</div>
               <div role="columnheader" className="text-right">FIDE ID</div>
-              <div role="columnheader" className="text-right">MCF ID</div>
               <div role="columnheader" className="text-right">FIDE</div>
-              <div role="columnheader" className="text-right">MCF</div>
+              {isNationalRated && (
+                <>
+                  <div role="columnheader" className="text-right">MCF ID</div>
+                  <div role="columnheader" className="text-right">MCF</div>
+                </>
+              )}
               <div role="columnheader" className="text-center">{t("gender")}</div>
             </div>
           </div>
@@ -173,15 +183,6 @@ export default function StartingRankTab({
                     )}
                   </div>
                   <div role="cell" className="text-right">
-                    {player.national_rating_id != null ? (
-                      <span className="font-lato text-xs text-text-body">
-                        {player.national_rating_id}
-                      </span>
-                    ) : (
-                      <span className="text-text-disabled">—</span>
-                    )}
-                  </div>
-                  <div role="cell" className="text-right">
                     {player.fide_rating != null ? (
                       <span className="font-cinzel font-semibold text-text-primary">
                         {player.fide_rating}
@@ -190,15 +191,28 @@ export default function StartingRankTab({
                       <span className="text-text-disabled">—</span>
                     )}
                   </div>
-                  <div role="cell" className="text-right">
-                    {player.national_rating != null ? (
-                      <span className="font-cinzel font-semibold text-text-primary">
-                        {player.national_rating}
-                      </span>
-                    ) : (
-                      <span className="text-text-disabled">—</span>
-                    )}
-                  </div>
+                  {isNationalRated && (
+                    <>
+                      <div role="cell" className="text-right">
+                        {player.national_rating_id != null ? (
+                          <span className="font-lato text-xs text-text-body">
+                            {player.national_rating_id}
+                          </span>
+                        ) : (
+                          <span className="text-text-disabled">—</span>
+                        )}
+                      </div>
+                      <div role="cell" className="text-right">
+                        {player.national_rating != null ? (
+                          <span className="font-cinzel font-semibold text-text-primary">
+                            {player.national_rating}
+                          </span>
+                        ) : (
+                          <span className="text-text-disabled">—</span>
+                        )}
+                      </div>
+                    </>
+                  )}
                   <div role="cell" className="text-center">
                     <GenderIcon gender={player.gender} />
                   </div>

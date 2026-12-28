@@ -596,6 +596,7 @@ export default function TournamentDetail({
       canViewStartingRank={canViewStartingRank}
       tournamentStarted={tournamentStarted}
       isAuthenticated={isAuthenticated}
+      isNationalRated={t.is_national_rated}
     />
   );
 

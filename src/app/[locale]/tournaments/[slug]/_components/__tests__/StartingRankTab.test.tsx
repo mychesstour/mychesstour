@@ -50,8 +50,15 @@ function render(props: {
   canViewStartingRank: boolean;
   tournamentStarted: boolean;
   isAuthenticated: boolean;
+  isNationalRated?: boolean;
 }): string {
-  return renderToStaticMarkup(<StartingRankTab {...props} />);
+  return renderToStaticMarkup(<StartingRankTab isNationalRated {...props} />);
+}
+
+function headersOf(html: string): string[] {
+  return [...html.matchAll(/role="columnheader"[^>]*>([^<]*)</g)].map(
+    ([, text]) => text,
+  );
 }
 
 // ── Access control ────────────────────────────────────────────
@@ -174,6 +181,39 @@ describe("player table", () => {
     expect(html).toContain("FIDE");
     expect(html).toContain("MCF");
     expect(html).toContain("Gender");
+  });
+
+  it("puts each federation's ID before its rating, FIDE first", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    expect(headersOf(html).slice(3, 7)).toEqual([
+      "FIDE ID",
+      "FIDE",
+      "MCF ID",
+      "MCF",
+    ]);
+    const alice = html.split('role="row"')[2];
+    expect(alice.indexOf(">123456<")).toBeLessThan(alice.indexOf(">2100<"));
+    expect(alice.indexOf(">2100<")).toBeLessThan(alice.indexOf(">10001<"));
+  });
+
+  it("leaves MCF IDs and ratings out when the tournament isn't MCF-rated", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+      isNationalRated: false,
+    });
+    expect(headersOf(html).slice(3)).toEqual(["FIDE ID", "FIDE", "Gender"]);
+    expect(html).not.toContain("10001");
+    expect(html).not.toContain("1500");
+    for (const row of html.split('role="row"').slice(2))
+      expect(row.split('role="cell"')).toHaveLength(7);
   });
 
   it("gives every row a cell for each column", () => {
