@@ -11,6 +11,7 @@ import { afterResponse } from "@/lib/http/after-response";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
 import { settleCheckoutAttempt } from "@/services/checkout/settle";
+import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
 import type { Locale } from "@/i18n/locales";
 import { localizePath } from "@/i18n/paths";
@@ -123,6 +124,7 @@ function itemsOf(checkout: StartedCheckout): CheckoutResponse["data"]["items"] {
 
 async function settleFreeCheckout(
   checkout: StartedCheckout,
+  tournamentId: string,
   returnTo: ReturnPaths,
 ): Promise<NextResponse> {
   const settled = await settleCheckoutAttempt({
@@ -138,6 +140,8 @@ async function settleFreeCheckout(
     );
   }
 
+  await purgeTournamentPages(tournamentId);
+
   for (const registrationId of settled.result.newly_confirmed) {
     afterResponse(() => notifyRegistrationConfirmed(registrationId));
   }
@@ -151,10 +155,12 @@ async function settleFreeCheckout(
 export async function payForCheckout(
   checkout: StartedCheckout,
   returnTo: ReturnPaths,
-  tournament: ReceiptTournament,
+  tournament: ReceiptTournament & { id: string },
   payer: Payer,
 ): Promise<NextResponse> {
-  if (checkout.totalCents === 0) return settleFreeCheckout(checkout, returnTo);
+  if (checkout.totalCents === 0) {
+    return settleFreeCheckout(checkout, tournament.id, returnTo);
+  }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 

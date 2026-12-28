@@ -735,7 +735,7 @@ async function handlePost(
     return payForCheckout(
       started.checkout,
       returnPathsFor(slug, started.checkout.attemptId, requestLocale(request)),
-      tournament as ReceiptTournament,
+      tournament as ReceiptTournament & { id: string },
       { email: user.email!, name: loaded.payerName },
     );
   }

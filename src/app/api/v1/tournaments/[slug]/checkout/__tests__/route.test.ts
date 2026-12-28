@@ -15,6 +15,7 @@ const {
   mockCreateChipPurchase,
   mockCancelChipPurchase,
   mockNotifyConfirmed,
+  mockPurge,
 } = vi.hoisted(() => {
   const db = {
     handlers: {} as Record<string, (calls: Call[]) => Result>,
@@ -48,6 +49,7 @@ const {
     mockCreateChipPurchase: vi.fn(),
     mockCancelChipPurchase: vi.fn(),
     mockNotifyConfirmed: vi.fn(),
+    mockPurge: vi.fn(),
   };
 });
 
@@ -72,6 +74,10 @@ vi.mock("next/headers", () => ({
 
 vi.mock("@/services/registrations/notify", () => ({
   notifyRegistrationConfirmed: mockNotifyConfirmed,
+}));
+
+vi.mock("@/services/tournaments/purge-pages", () => ({
+  purgeTournamentPages: mockPurge,
 }));
 
 vi.mock("@/services/chip/chip", () => ({
@@ -453,6 +459,32 @@ describe("checkout — one player", () => {
     ]);
     expect(json.data.redirect_url).toBe(`/en/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`);
     expect(mockNotifyConfirmed).toHaveBeenCalledWith(`reg-${ME}`);
+  });
+
+  it("refreshes the tournament's cached pages once a free entry is confirmed (#1216)", async () => {
+    tournament = makeTournament({ entry_fees: [feeRow({ amount_cents: 0 })] });
+
+    await checkout({ entry_fee_id: 1 });
+
+    expect(mockPurge.mock.calls).toEqual([[TOURNAMENT_ID]]);
+  });
+
+  it("leaves the cached pages alone when a free entry fails to settle", async () => {
+    rpcDefaults({
+      settle_checkout_attempt: () => ({ data: null, error: { code: "XX000", message: "down" } }),
+    });
+    tournament = makeTournament({ entry_fees: [feeRow({ amount_cents: 0 })] });
+
+    const res = await checkout({ entry_fee_id: 1 });
+
+    expect(res.status).toBe(500);
+    expect(mockPurge).not.toHaveBeenCalled();
+  });
+
+  it("leaves the cached pages to the webhook for a paid entry", async () => {
+    await checkout();
+
+    expect(mockPurge).not.toHaveBeenCalled();
   });
 
   it("doesn't email for a paid tier at checkout", async () => {
