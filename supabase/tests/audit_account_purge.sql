@@ -154,6 +154,16 @@ BEGIN
   RAISE NOTICE 'X1 PASS — a live account or player is refused';
 
   -- ---- X2: soft delete, then purge ----------------------------------------
+  -- Refused while the account has a role, a payment under way or an entry in
+  -- a tournament still to come (#1050). Its dates are locked by the payment.
+  DELETE FROM user_global_roles WHERE user_id = v_a;
+  PERFORM test.lapse_hold(v_unpaid_reg);
+  PERFORM set_config('session_replication_role', 'replica', true);
+  UPDATE tournaments SET start_date = current_date - 5, end_date = current_date - 5,
+         published_at = now() - interval '60 days', registration_closed_at = now() - interval '8 days',
+         registration_deadline = now() - interval '8 days'
+  WHERE id IN (SELECT tournament_id FROM registrations WHERE player_id = v_pa);
+  PERFORM set_config('session_replication_role', 'origin', true);
   UPDATE users SET deleted_at = now() WHERE id = v_a;
   SELECT count(*) INTO v_count FROM audit_logs
     WHERE (table_name IN ('users', 'organization_staff', 'user_global_roles') AND record_id = v_a::text)

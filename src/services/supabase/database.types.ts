@@ -1430,14 +1430,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"updated_at": string,"verified_at": string | null
+                    "closed_at": string | null,"created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
+                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
+                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     
@@ -1568,6 +1568,14 @@ isOneToOne: false
                            },
 "accept_payout_nomination":
 { Args: { "p_tournament_id": string,"p_user_id": string }; Returns: Json
+                           },
+"account_deletion_blocker":
+{ Args: { "p_user_id": string }; Returns: string
+                           },
+"accounts_due_for_purge":
+{ Args: { "p_limit": number }; Returns: {
+              "blocked_by": string,"player_id": string,"user_id": string
+            }[]
                            },
 "anonymise_jsonb_except":
 { Args: { "p_data": Json,"p_keep": (string)[] }; Returns: Json
@@ -1928,6 +1936,9 @@ isOneToOne: false
 { Args: { "p_tournament_id": string }; Returns: {
               "first_name": string,"last_name": string,"player_id": string,"prize_id": string
             }[]
+                            },
+"purge_account":
+{ Args: { "p_user_id": string }; Returns: string
                            },
 "purge_account_audit_logs":
 { Args: { "p_user_id": string }; Returns: {

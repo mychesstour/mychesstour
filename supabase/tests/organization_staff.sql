@@ -247,7 +247,14 @@ BEGIN
     RAISE EXCEPTION 'V6 FAIL: an unknown organization';
   EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
   END;
+  -- Deleting the applicant's account withdraws the application (#1050).
   UPDATE users SET deleted_at = now() WHERE id = v_outsider;
+  BEGIN
+    PERFORM review_organization_application(v_org, v_reviewer, 'approve', NULL);
+    RAISE EXCEPTION 'V6 FAIL: approved a withdrawn application';
+  EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
+  END;
+  UPDATE organizations SET deleted_at = NULL WHERE id = v_org;
   BEGIN
     PERFORM review_organization_application(v_org, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V6 FAIL: approved with no applicant';
