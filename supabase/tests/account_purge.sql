@@ -27,6 +27,9 @@
 
 BEGIN;
 
+-- The test moves a tournament into the past after someone has paid for it.
+ALTER TABLE tournaments DISABLE TRIGGER guard_paid_fields;
+
 CREATE FUNCTION pg_temp.refused(p_sql text, p_code text) RETURNS void
 LANGUAGE plpgsql AS $$
 BEGIN
@@ -97,10 +100,8 @@ BEGIN
   END IF;
   PERFORM settle_checkout_attempt(v_attempt, true, 5000);
   PERFORM pg_temp.refused(pg_temp.start(v_paid), 'ACCOUNT_HAS_UPCOMING_ENTRY');
-  -- Let the tournament pass: its dates are locked once someone has paid.
-  PERFORM set_config('session_replication_role', 'replica', true);
+  -- Let the tournament pass.
   UPDATE tournaments SET start_date = current_date - 5, end_date = current_date - 5 WHERE id = v_next;
-  PERFORM set_config('session_replication_role', 'origin', true);
   IF account_deletion_blocker(v_paid) IS NOT NULL OR account_deletion_blocker(v_free) IS NOT NULL THEN
     RAISE EXCEPTION 'B1 FAIL: a past entry or a staff role blocks';
   END IF;

@@ -278,9 +278,9 @@ BEGIN
   UPDATE tournaments SET registration_closed_at = now() WHERE id = v_open;
   -- An account with an entry to come can't start its deletion (#1050), so set
   -- the state the reads are tested against directly.
-  PERFORM set_config('session_replication_role', 'replica', true);
+  ALTER TABLE users DISABLE TRIGGER start_account_deletion;
   UPDATE users SET deleted_at = now() WHERE id = v_leaver;
-  PERFORM set_config('session_replication_role', 'origin', true);
+  ALTER TABLE users ENABLE TRIGGER start_account_deletion;
   PERFORM pg_temp.act_as(NULL);
   SELECT count(*) INTO v_n FROM tournament_starting_list(v_open);
   PERFORM pg_temp.expect('S6 visitor, closed', v_n, 1);
