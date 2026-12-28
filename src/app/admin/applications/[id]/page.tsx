@@ -17,6 +17,8 @@ import {
   type ApplicationHistoryEntry,
 } from "@/services/organizations/application";
 import type { OrgEntityType } from "@/lib/reference/org-entity";
+import { loadPlanHistory } from "@/services/organizations/pricing-plan";
+import PricingPlanCard from "./_components/PricingPlanCard";
 
 export const metadata: Metadata = {
   title: "Application Review",
@@ -247,6 +249,21 @@ export default async function AdminApplicationDetailPage({
     }),
   );
 
+  const [canReadPlan, canChangePlan] =
+    application?.status === "approved"
+      ? await Promise.all(
+          [
+            "platform.org_pricing_plan.read",
+            "platform.org_pricing_plan.update",
+          ].map(
+            async (p_permission) =>
+              (await supabase.rpc("has_global_permission", { p_permission }))
+                .data === true,
+          ),
+        )
+      : [false, false];
+  const plans = canReadPlan ? await loadPlanHistory(id) : null;
+
   const applicantProfile = data.applicant?.players ?? null;
   const applicant: Applicant | null = data.applicant
     ? {
@@ -290,6 +307,15 @@ export default async function AdminApplicationDetailPage({
             documents,
             history: applicationHistory(applicationRows ?? []),
           } as ApplicationDetail
+        }
+        pricingPlan={
+          plans && (
+            <PricingPlanCard
+              organizationId={id}
+              plans={plans}
+              canChange={canChangePlan}
+            />
+          )
         }
       />
     </div>

@@ -150,6 +150,7 @@ Each route checks the `platform.*` key of its action ([roles-and-permissions.md]
 | GET | `/admin/dashboard` | every read key it shows | Platform stats (users, organizations, tournaments, registrations, platform fees), recent tournaments, and the stuck-refund count. |
 | GET | `/admin/applications` | `platform.org_application.read` | Organizer applications. |
 | GET, PATCH | `/admin/applications/:id` | `platform.org_application.read` / `.review` | One application (last 4 of the account, signed document URLs, and the other organizations with its registration number), or approve/reject it. Approval creates the owner membership. 409 `REGISTRATION_NUMBER_TAKEN` names the approved organization that has the number (#1174). |
+| POST | `/admin/organizations/:id/pricing-plan` | `platform.org_pricing_plan.update` | Move an approved organization to another pricing plan, with a reason. 409 `PLAN_UNCHANGED` if it is already on it. The owner and admins are emailed (#1063). |
 | PATCH | `/admin/oku/:playerId` | `platform.oku.review` | Approve or reject a pending OKU verification. `document_path` is the card the admin saw; if the player has uploaded another since, the answer is 409 `OKU_DOCUMENT_CHANGED` and nothing is reviewed (#1053). |
 | PATCH | `/admin/tournament-cancellations/:id` | `platform.tournament_cancellation.review` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. `409 TOURNAMENT_STARTED` once the tournament has started. |
 | GET | `/admin/refunds` | `platform.refund.read` | Refunds stuck in `pending`. |
