@@ -54,6 +54,7 @@ const dashboardData = {
     total_revenue_cents: 0,
     pending_payout_cents: 0,
   },
+  tournament_count: 2,
   recent_tournaments: [
     {
       id: "t-draft",
@@ -181,6 +182,7 @@ const PROGRAMMATIC_NAV = [
   `/my/organizations/${ORG_ID}`,
   // edit/page.tsx passes this redirectPath to WizardShell
   `/my/organizations/${ORG_ID}/tournaments/${TOURNAMENT_ID}`,
+  `/my/organizations/${ORG_ID}/tournaments`,
   // OrgSwitcher (navbar) router.push targets: personal account dashboard, an org
   // switch, the "become an organizer / create org" CTA, and Settings.
   `/my`,

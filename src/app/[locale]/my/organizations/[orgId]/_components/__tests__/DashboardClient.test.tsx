@@ -30,6 +30,7 @@ describe("DashboardClient", () => {
             total_revenue_cents: 0,
             pending_payout_cents: 0,
           },
+          tournament_count: 5,
           recent_tournaments: STATUSES.map((status) => ({
             id: status,
             name: `The ${status} one`,
@@ -49,5 +50,8 @@ describe("DashboardClient", () => {
       return classList.contains("opacity-60");
     });
     expect(dimmed).toEqual(["completed", "cancelled"]);
+    expect(
+      screen.getByRole("link", { name: "View all (5)" }).getAttribute("href"),
+    ).toContain("/my/organizations/org-1/tournaments");
   });
 });

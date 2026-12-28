@@ -8,6 +8,7 @@ import { GET as listNominations } from "@/app/api/v1/organizations/[orgId]/nomin
 import { GET as listWinnersDue } from "@/app/api/v1/organizations/[orgId]/winners-due/route";
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims } from "@/services/supabase/permission";
+import type { OrganizerTournament } from "@/lib/tournaments/organizer-list";
 import type { BankAccountStatus } from "@/services/payouts/bank-account";
 import DashboardClient from "./_components/DashboardClient";
 import type { PendingNomination } from "./_components/PendingNominations";
@@ -37,14 +38,8 @@ interface DashboardData {
     total_revenue_cents: number;
     pending_payout_cents: number;
   };
-  recent_tournaments: {
-    id: string;
-    name: string;
-    start_date: string;
-    current_participants: number;
-    max_participants: number | null;
-    status: "draft" | "published" | "ongoing" | "completed" | "cancelled";
-  }[];
+  tournament_count: number;
+  recent_tournaments: OrganizerTournament[];
 }
 
 async function fetchDashboard(orgId: string): Promise<DashboardData | null> {

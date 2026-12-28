@@ -538,6 +538,44 @@ describe("GET /api/v1/organizations/:orgId/dashboard", () => {
       });
       const { data } = await res.json();
       expect(data.recent_tournaments).toHaveLength(5);
+      expect(data.tournament_count).toBe(8);
+    });
+
+    it("puts tournaments that need attention first (#1212)", async () => {
+      const row = (n: number, status: string, date: string) => ({
+        id: `cccccccc-0000-0000-0000-00000000000${n}`,
+        name: `${status} ${date}`,
+        start_date: date,
+        end_date: date,
+        timezone: "Asia/Kuala_Lumpur",
+        max_participants: null,
+        status,
+        created_at: `2026-01-0${n}T00:00:00Z`,
+      });
+      setTournamentsResult([
+        row(7, "cancelled", "2099-01-01"),
+        row(6, "published", "2020-01-01"),
+        row(5, "draft", "2099-01-01"),
+        row(4, "draft", "2099-01-01"),
+        row(2, "published", "2099-06-01"),
+        row(1, "published", "2099-02-01"),
+      ]);
+      const res = await GET(makeRequest(), {
+        params: Promise.resolve({ orgId: ORG_ID }),
+      });
+      const { data } = await res.json();
+      expect(
+        data.recent_tournaments.map(
+          (t: { id: string; status: string }) =>
+            `${t.id.slice(-1)} ${t.status}`,
+        ),
+      ).toEqual([
+        "1 published",
+        "2 published",
+        "5 draft",
+        "4 draft",
+        "6 completed",
+      ]);
     });
 
     it("returns empty array when org has no tournaments", async () => {

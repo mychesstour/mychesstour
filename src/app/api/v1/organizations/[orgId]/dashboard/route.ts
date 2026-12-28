@@ -5,20 +5,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import {
+  ORGANIZER_LIST_COLUMNS,
+  sortForOrganizer,
+  toOrganizerTournament,
+} from "@/lib/tournaments/organizer-list";
+import {
   AGREEMENT_ACCEPTANCES_EMBED,
   latestAgreement,
 } from "@/services/organizations/agreement";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-type TournamentRow = {
-  id: string;
-  name: string;
-  start_date: string;
-  max_participants: number | null;
-  status: string;
-};
 
 type PayoutSummaryRow = {
   net_revenue_cents: number;
@@ -116,9 +113,8 @@ async function handleGet(
   ] = await Promise.all([
     supabase
       .from("tournaments")
-      .select("id, name, start_date, max_participants, status")
-      .eq("organization_id", orgId)
-      .order("created_at", { ascending: false }),
+      .select(ORGANIZER_LIST_COLUMNS)
+      .eq("organization_id", orgId),
     supabase
       .from("tournament_payout_summary")
       .select("net_revenue_cents, net_payout_cents")
@@ -156,9 +152,9 @@ async function handleGet(
     );
   }
 
-  const allTournaments = (tournaments ?? []) as TournamentRow[];
+  const allTournaments = tournaments ?? [];
   const allIds = allTournaments.map((t) => t.id);
-  const recentTournaments = allTournaments.slice(0, 5);
+  const recentTournaments = sortForOrganizer(allTournaments).slice(0, 5);
 
   const payout = (payoutRows ?? []) as PayoutSummaryRow[];
   const totalRevenueCents = payout.reduce(
@@ -232,14 +228,10 @@ async function handleGet(
           total_revenue_cents: totalRevenueCents,
           pending_payout_cents: pendingPayoutCents,
         },
-        recent_tournaments: recentTournaments.map((t) => ({
-          id: t.id,
-          name: t.name,
-          start_date: t.start_date,
-          current_participants: participantCounts[t.id] ?? 0,
-          max_participants: t.max_participants,
-          status: t.status,
-        })),
+        tournament_count: allTournaments.length,
+        recent_tournaments: recentTournaments.map((t) =>
+          toOrganizerTournament(t, participantCounts),
+        ),
       },
     },
     { status: 200 },
