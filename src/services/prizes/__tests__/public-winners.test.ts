@@ -1,28 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, results } = vi.hoisted(() => {
-  const results: Record<string, { data: unknown; error: unknown }> = {};
-  const calls: Record<string, unknown[][]> = {};
-  function builder(table: string) {
-    const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "or", "not"]) {
-      b[m] = vi.fn((...args: unknown[]) => {
-        (calls[table] ??= []).push([m, ...args]);
-        return b;
-      });
-    }
-    b.then = (onfulfilled: (v: unknown) => unknown) =>
-      Promise.resolve(results[table] ?? { data: [], error: null }).then(
-        onfulfilled,
-      );
-    return b;
-  }
-  return { results, calls, mockFrom: vi.fn((t: string) => builder(t)) };
-});
+const { mockRpc } = vi.hoisted(() => ({ mockRpc: vi.fn() }));
 
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
 vi.mock("@/services/supabase/anon", () => ({
-  createAnonClient: () => ({ from: mockFrom }),
+  createAnonClient: () => ({ rpc: mockRpc }),
 }));
 
 import { loadPublicWinners } from "../public-winners";
@@ -55,21 +37,21 @@ const PRIZES = [
   }),
 ];
 
-const row = (id: string, winner: string | null, first_name: string) => ({
-  id,
-  winner,
-  player: { first_name, last_name: "T" },
+const row = (prize_id: string, player_id: string, first_name: string) => ({
+  prize_id,
+  player_id,
+  first_name,
+  last_name: "T",
 });
 
 beforeEach(() => {
   vi.clearAllMocks();
-  for (const k of Object.keys(results)) delete results[k];
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("loadPublicWinners", () => {
   it("lists each prize's winner in display order", async () => {
-    results.tournament_prizes = {
+    mockRpc.mockResolvedValue({
       data: [
         row("p-junior", "u3", "Cara"),
         row("p-2nd", "u2", "Ben"),
@@ -77,7 +59,7 @@ describe("loadPublicWinners", () => {
         row("p-gone", "u9", "Gone"),
       ],
       error: null,
-    };
+    });
 
     expect(await loadPublicWinners("t-1", PRIZES)).toEqual([
       {
@@ -102,35 +84,27 @@ describe("loadPublicWinners", () => {
         winner: { player_id: "u3", name: "Cara T" },
       },
     ]);
+    expect(mockRpc).toHaveBeenCalledExactlyOnceWith(
+      "public_tournament_winners",
+      { p_tournament_id: "t-1" },
+    );
   });
 
-  it("leaves out a winner whose account is soft-deleted", async () => {
-    const live = row("p-1st", "u1", "Ann");
-    const deleted = row("p-2nd", "u2", "Ben");
-    results.tournament_prizes = {
-      data: [live, { ...deleted, player: null }],
-      error: null,
-    };
-
-    const winners = await loadPublicWinners("t-1", PRIZES);
-    expect(winners.map((w) => w.winner.name)).toEqual(["Ann T"]);
-  });
-
-  it("leaves out prizes without a winner", async () => {
-    results.tournament_prizes = {
+  it("leaves out prizes without a winner to show", async () => {
+    mockRpc.mockResolvedValue({
       data: [row("p-1st", "u1", "Ann")],
       error: null,
-    };
+    });
     expect(await loadPublicWinners("t-1", PRIZES)).toHaveLength(1);
   });
 
   it("reads nothing without prizes", async () => {
     expect(await loadPublicWinners("t-1", [])).toEqual([]);
-    expect(mockFrom).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("shows nothing when a read fails", async () => {
-    results.tournament_prizes = { data: null, error: { message: "boom" } };
+    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
     expect(await loadPublicWinners("t-1", PRIZES)).toEqual([]);
   });
 });

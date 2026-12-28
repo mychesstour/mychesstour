@@ -3,6 +3,10 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #470, #675
+- Update (2026-12-29): since #1180 the public profile no longer shows OKU
+  status, so the roster is the only place besides the player's own settings
+  and the admin review where it can be read. An OKU prize names its winner
+  while their consent covers it (`public_tournament_winners`).
 
 ## Context
 
