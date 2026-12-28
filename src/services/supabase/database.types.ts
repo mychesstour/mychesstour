@@ -845,7 +845,7 @@ isOneToOne: true
                     {
       foreignKeyName: "players_fide_id_fkey"
       columns: ["fide_id"]
-isOneToOne: true
+isOneToOne: false
       referencedRelation: "fide_players"
       referencedColumns: ["id"]
     },{
