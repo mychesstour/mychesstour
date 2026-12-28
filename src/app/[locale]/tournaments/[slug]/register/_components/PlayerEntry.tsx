@@ -21,6 +21,8 @@ interface Props {
   eligibilityError: string | null;
   serverError: string | null;
   missingFields: CompletableField[];
+  dateOfBirth: string | null;
+  nationality: string | null;
   onFeeChange: (feeId: number) => void;
   onProfileSaved: (updated: Partial<PlayerProfile>) => void;
   onLeaveOut: (() => void) | null;
@@ -38,6 +40,8 @@ export default function PlayerEntry({
   eligibilityError,
   serverError,
   missingFields,
+  dateOfBirth,
+  nationality,
   onFeeChange,
   onProfileSaved,
   onLeaveOut,
@@ -131,6 +135,8 @@ export default function PlayerEntry({
       {!eligibilityError && missingFields.length > 0 && (
         <CompleteProfilePrompt
           missing={missingFields}
+          dateOfBirth={dateOfBirth}
+          nationality={nationality}
           onSaved={onProfileSaved}
           saveUrl={saveUrl}
           playerName={playerName}

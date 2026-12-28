@@ -108,6 +108,8 @@ interface Person {
   profile?: Record<string, unknown> | null;
 }
 
+const COMPLETE = { nationality: "MY", id_last4: "0001" };
+
 let tournament: Record<string, unknown>;
 let people: Person[];
 let existing: Record<string, unknown>[];
@@ -260,9 +262,9 @@ beforeEach(() => {
   db.log.length = 0;
   tournament = makeTournament();
   people = [
-    { id: ME, has_account: true, first_name: "Pat", last_name: "Player", profile: { date_of_birth: "1990-01-01", gender: "male" } },
-    { id: KAI, has_account: false, first_name: "Kai", last_name: "Kid", profile: { date_of_birth: "2016-01-01", gender: "male" } },
-    { id: LIA, has_account: false, first_name: "Lia", last_name: "Kid", profile: { date_of_birth: "2017-01-01", gender: "female" } },
+    { id: ME, has_account: true, first_name: "Pat", last_name: "Player", profile: { date_of_birth: "1990-01-01", gender: "male", ...COMPLETE } },
+    { id: KAI, has_account: false, first_name: "Kai", last_name: "Kid", profile: { date_of_birth: "2016-01-01", gender: "male", ...COMPLETE } },
+    { id: LIA, has_account: false, first_name: "Lia", last_name: "Kid", profile: { date_of_birth: "2017-01-01", gender: "female", ...COMPLETE } },
   ];
   existing = [];
   currentPayments = [];
@@ -892,6 +894,73 @@ describe("checkout — eligibility", () => {
     const res = await checkout();
 
     expect(res.status).toBe(500);
+  });
+});
+
+describe("checkout — complete profiles", () => {
+  it.each([
+    ["date_of_birth", "date of birth"],
+    ["gender", "gender"],
+    ["nationality", "nationality"],
+    ["id_last4", "identity document"],
+  ])("refuses a player without %s, paid or free", async (column, label) => {
+    people[0].profile = { ...people[0].profile, [column]: null };
+    for (const amount_cents of [5000, 0]) {
+      tournament = makeTournament({ entry_fees: [feeRow({ amount_cents })] });
+
+      const res = await checkout();
+
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toMatchObject({
+        code: "VALIDATION_ERROR",
+        message: `Your profile is missing details needed to register: ${label}`,
+      });
+    }
+    expect(rpcCalls("start_checkout")).toHaveLength(0);
+  });
+
+  it("names the incomplete player in a cart, whatever the payer's profile", async () => {
+    people[1].profile = { date_of_birth: "2016-01-01" };
+
+    const res = await checkout({
+      items: [
+        { entry_fee_id: 1 },
+        { entry_fee_id: 1, participant_id: KAI },
+      ],
+    });
+
+    expect(res.status).toBe(422);
+    const { error } = await res.json();
+    expect(error.items).toEqual([
+      expect.objectContaining({
+        participant_id: KAI,
+        code: "VALIDATION_ERROR",
+        message:
+          "Kai's profile is missing details needed to register: gender, nationality, and identity document",
+      }),
+    ]);
+    expect(rpcCalls("start_checkout")).toHaveLength(0);
+  });
+
+  it("words the database's own refusal the same way", async () => {
+    rpcDefaults({
+      start_checkout: () => ({
+        data: null,
+        error: {
+          code: "P0001",
+          message: "PROFILE_INCOMPLETE: Kai Kid is missing gender",
+          details: JSON.stringify({ player_id: KAI, missing: ["gender"] }),
+        },
+      }),
+    });
+
+    const res = await checkout({ entry_fee_id: 1, participant_id: KAI });
+
+    expect(res.status).toBe(422);
+    expect((await res.json()).error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      message: "Kai's profile is missing details needed to register: gender",
+    });
   });
 });
 

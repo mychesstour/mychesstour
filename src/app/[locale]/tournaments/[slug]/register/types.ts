@@ -12,6 +12,7 @@ export interface PlayerProfile {
   fide_id: number | null;
   national_rating_id: number | null;
   nationality: string | null;
+  id_last4: string | null;
 }
 
 interface CheckoutItemRequest {

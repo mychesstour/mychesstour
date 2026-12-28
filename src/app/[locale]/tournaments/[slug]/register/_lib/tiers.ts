@@ -13,6 +13,7 @@ import {
   resolvePlayerRating,
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
+import { missingRequiredDetails } from "@/lib/profile/required-details";
 import { countryName, nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
 import type { CompletableField } from "../_components/CompleteProfilePrompt";
@@ -148,33 +149,17 @@ export function checkHardEligibility(
 }
 
 export function getMissingProfileFields(
-  fee: EntryFeeConditions,
   tournament: Pick<TournamentDetail, "is_fide_rated" | "is_national_rated">,
-  restrictions: Restrictions | null,
   profile: PlayerProfile | null,
 ): CompletableField[] {
-  const missing = new Set<CompletableField>();
-
-  const needsDob =
-    fee.min_age != null ||
-    fee.max_age != null ||
-    restrictions?.min_age != null ||
-    restrictions?.max_age != null;
-  if (needsDob && !profile?.date_of_birth) missing.add("date_of_birth");
-
-  if (restrictions?.gender != null && !profile?.gender) missing.add("gender");
-
-  if (
-    (fee.nationality !== null || restrictions?.nationality != null) &&
-    !profile?.nationality
-  )
-    missing.add("nationality");
+  const missing: CompletableField[] = missingRequiredDetails(profile);
 
   if (tournament.is_fide_rated && profile?.fide_id == null)
-    missing.add("fide_id");
-  if (tournament.is_national_rated && profile?.national_rating_id == null) missing.add("national_rating_id");
+    missing.push("fide_id");
+  if (tournament.is_national_rated && profile?.national_rating_id == null)
+    missing.push("national_rating_id");
 
-  return Array.from(missing);
+  return missing;
 }
 
 export function ratingContextOf(tournament: TournamentDetail): RatingContext {

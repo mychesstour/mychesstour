@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ageCountingOf, type AgeCutoff } from "@/lib/tournaments/age-cutoff";
 import { entryFeePeriod, type EntryFee } from "@/lib/tournaments/entry-fees";
 import {
+  checkCompleteProfile,
   checkFeeTierEligibility,
   checkParticipantAge,
   checkRatedRequirements,
@@ -58,6 +59,12 @@ export function checkItem(
     date_of_birth: participant.profile?.date_of_birth ?? null,
   });
   if (ageError) return { ok: false, response: ageError };
+
+  const incomplete = checkCompleteProfile(
+    participant.profile,
+    participant.subject,
+  );
+  if (incomplete) return { ok: false, response: incomplete };
 
   const ageCounting = ageCountingOf(tournament);
   const ratingContext = {

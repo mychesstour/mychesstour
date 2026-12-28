@@ -39,7 +39,7 @@ See [authentication-flow.md](./authentication-flow.md).
 ## Identity
 
 - One person has one player record, checked by MyKad, MyKid or passport number. A number already in use is refused, without saying whose it is.
-- The document is required when adding a dependent. An account holder can add theirs in Settings. **Planned (#1199):** it's required before registering for any tournament.
+- The document is required when adding a dependent. An account holder can add theirs in Settings, or when they first register.
 - It can be set once. Support corrects a mistake.
 - The full number is never stored: we keep a scrambled form and the last 4 characters. No copy of the document is asked for.
 - The first 6 digits of a MyKad or MyKid must match the date of birth.
@@ -188,6 +188,7 @@ See [tournament-editing.md](./tournament-editing.md).
 - The organizer picks the date ages are counted on: 1 January of the tournament's year (the default), the start date (the player's birthday), or 31 December.
 - For 1 January, a player who turns the maximum age on that day still counts as under it.
 - An unrated player can enter a tournament that has a maximum rating.
+- Every player needs a date of birth, gender, nationality and a MyKad, MyKid or passport number before they can be registered for any tournament, paid or free. It's the player's own details that count, not those of the guardian or helper registering them.
 - A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID. An unconfirmed MCF ID is enough, and the player counts as unrated.
 
 **Editing**

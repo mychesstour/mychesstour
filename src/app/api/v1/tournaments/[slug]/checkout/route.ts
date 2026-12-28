@@ -5,10 +5,12 @@ import {
   lookupAppUserId,
 } from "@/services/supabase/identity";
 import { NextRequest, NextResponse } from "next/server";
-import type {
-  EligibilityProfile,
-  PlayerSubject,
+import {
+  incompleteProfileResponse,
+  type EligibilityProfile,
+  type PlayerSubject,
 } from "@/app/api/v1/tournaments/[slug]/registrations/validators";
+import type { RequiredDetail } from "@/lib/profile/required-details";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
 import { registrationStatus } from "@/lib/tournaments/registration-status";
 import { cancelChipPurchase } from "@/services/chip/chip";
@@ -37,7 +39,7 @@ import { restrictionsOf } from "@/lib/tournaments/restrictions";
 import { formatRmExact } from "@/app/[locale]/tournaments/utils";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, ...player_details(date_of_birth), gender, oku_verified, fide_id, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
+  "id, user_id, first_name, last_name, ...player_details(date_of_birth, id_last4), gender, oku_verified, fide_id, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
 
 const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 
@@ -432,11 +434,14 @@ type StartResult =
   | { ok: true; checkout: StartedCheckout; superseded: string[] }
   | { ok: false; retry: boolean; response: NextResponse };
 
-function startError(error: {
-  code?: string;
-  message?: string;
-  details?: string | null;
-}): StartResult {
+function startError(
+  error: {
+    code?: string;
+    message?: string;
+    details?: string | null;
+  },
+  cart: CartItem[],
+): StartResult {
   const message = error.message ?? "";
   const fail = (response: NextResponse): StartResult => ({
     ok: false,
@@ -461,6 +466,19 @@ function startError(error: {
   if (message.startsWith("NOT_GUARDIAN")) return fail(notYourPlayerResponse());
   if (message.startsWith("AGED_OUT")) return fail(agedOutResponse());
   if (message.startsWith("ALREADY_REGISTERED")) return fail(raceResponse());
+  if (message.startsWith("PROFILE_INCOMPLETE")) {
+    const { player_id, missing } = JSON.parse(error.details ?? "{}") as {
+      player_id?: string;
+      missing?: RequiredDetail[];
+    };
+    const player = cart.find((item) => item.participantId === player_id);
+    return fail(
+      incompleteProfileResponse(
+        missing ?? [],
+        player?.participant.subject ?? null,
+      ),
+    );
+  }
   if (message.startsWith("FEE_NOT_ELIGIBLE"))
     return fail(feeNotEligibleResponse());
   if (message.startsWith("PRICE_CHANGED"))
@@ -494,7 +512,7 @@ async function startCheckout(
     })),
     p_shown_total_cents: shownTotalCents,
   });
-  if (error) return startError(error);
+  if (error) return startError(error, cart);
 
   const result = data as {
     checkout_attempt_id: string;

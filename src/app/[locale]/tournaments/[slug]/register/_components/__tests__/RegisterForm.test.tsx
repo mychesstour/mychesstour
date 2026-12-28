@@ -98,7 +98,8 @@ const MALE_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
-  nationality: null,
+  nationality: "MY",
+  id_last4: "0001",
 };
 const GM_PROFILE: PlayerProfile = {
   gender: "male",
@@ -111,7 +112,8 @@ const GM_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
-  nationality: null,
+  nationality: "MY",
+  id_last4: "0001",
 };
 // Age 10 on 2026-05-12 (born 2016-01-01 → 10 years old)
 const YOUNG_PROFILE: PlayerProfile = {
@@ -125,7 +127,8 @@ const YOUNG_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
-  nationality: null,
+  nationality: "MY",
+  id_last4: "0001",
 };
 // Age 36 — reuse MALE_PROFILE
 const ADULT_PROFILE = MALE_PROFILE;
@@ -141,7 +144,8 @@ const NO_DOB_PROFILE: PlayerProfile = {
   national_rating: null,
   fide_id: null,
   national_rating_id: null,
-  nationality: null,
+  nationality: "MY",
+  id_last4: "0001",
 };
 
 const REGISTRATION_ID = "reg-00000001";
@@ -1410,19 +1414,44 @@ describe("RegisterForm", () => {
       ).toBeDefined();
     });
 
-    it("prompts for nationality on a nationality-restricted tournament when missing", () => {
+    it.each([
+      ["date_of_birth", "Date of Birth"],
+      ["gender", "Gender"],
+      ["nationality", "Nationality"],
+      ["id_last4", "Identity document"],
+    ])(
+      "prompts for a missing %s on an unrestricted tournament",
+      (column, label) => {
+        render(
+          <RegisterForm
+            tournament={makeTournament()}
+            userId="u1"
+            playerProfile={{ ...MALE_PROFILE, [column]: null }}
+            restrictions={null}
+          />,
+        );
+        expect(
+          screen.getByText("A few details are needed for this tournament"),
+        ).toBeDefined();
+        expect(screen.getByLabelText(label)).toBeDefined();
+        expect(
+          screen.queryByRole("button", { name: "Confirm & Pay" }),
+        ).toBeNull();
+      },
+    );
+
+    it("doesn't ask a player with all four again", () => {
       render(
         <RegisterForm
           tournament={makeTournament()}
           userId="u1"
           playerProfile={MALE_PROFILE}
-          restrictions={{ nationality: "MY" }}
+          restrictions={null}
         />,
       );
       expect(
-        screen.getByText("A few details are needed for this tournament"),
-      ).toBeDefined();
-      expect(screen.getByText("Nationality")).toBeDefined();
+        screen.queryByText("A few details are needed for this tournament"),
+      ).toBeNull();
     });
 
     it("hard-blocks when the player's nationality does not match the restriction", () => {

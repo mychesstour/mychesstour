@@ -10,6 +10,10 @@ import {
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import type { EntryFeeConditions } from "@/lib/tournaments/entry-fees";
+import {
+  missingRequiredDetails,
+  type RequiredDetail,
+} from "@/lib/profile/required-details";
 import { countryName, nationalityMatches } from "@/lib/reference/countries";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
@@ -28,6 +32,7 @@ export interface EligibilityProfile {
   fide_id: number | null;
   national_rating_id: number | null;
   nationality: string | null;
+  id_last4: string | null;
 }
 
 function cutoffLabel({ date }: AgeCounting): string {
@@ -114,6 +119,38 @@ export function checkParticipantAge(
     },
     { status: 422 },
   );
+}
+
+export function incompleteProfileResponse(
+  missing: readonly RequiredDetail[],
+  subject: PlayerSubject | null,
+): NextResponse {
+  const locale = apiLocale();
+  const t = translatorFor(locale);
+  return NextResponse.json(
+    {
+      error: {
+        code: "VALIDATION_ERROR",
+        message: errorText("profileIncomplete", {
+          ...about(subject),
+          details: new Intl.ListFormat(locale).format(
+            missing.map((detail) => t(`RequiredDetails.${detail}`)),
+          ),
+        }),
+      },
+    },
+    { status: 422 },
+  );
+}
+
+export function checkCompleteProfile(
+  profile: EligibilityProfile | null,
+  subject: PlayerSubject | null = null,
+): NextResponse | null {
+  const missing = missingRequiredDetails(profile);
+  return missing.length > 0
+    ? incompleteProfileResponse(missing, subject)
+    : null;
 }
 
 export function checkRestrictions(
