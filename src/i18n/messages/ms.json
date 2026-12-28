@@ -1739,9 +1739,7 @@
       "nominatedPending": "{name} (mesti menerima sebelum apa-apa berubah)",
       "yourOrg": "Organisasi anda",
       "schedule": "Jadual",
-      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}",
-      "earlyBirdPrice": "Awal {amount}",
-      "latePrice": "Lewat {amount}"
+      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}"
     },
     "payout": {
       "heading": "Penerima Pembayaran",

@@ -8,7 +8,8 @@ import {
   TournamentWizardProvider,
   useTournamentWizard,
 } from "../TournamentWizardContext";
-import type { PersistedState } from "../../types";
+import type { FeesData, PersistedState } from "../../types";
+import { blankTier } from "../entryFees";
 import type { CommissionTerms } from "@/lib/commission/terms";
 
 vi.stubGlobal("fetch", vi.fn());
@@ -70,13 +71,14 @@ function renderStep(
   step: React.ReactNode,
   commission: CommissionTerms | null,
   standardFee: number = 22,
+  fees: Partial<FeesData> = {},
 ) {
   return render(
     <TournamentWizardProvider
       orgId={ORG_ID}
       initialData={{
         ...INITIAL,
-        feesData: { ...INITIAL.feesData, standardFee },
+        feesData: { ...INITIAL.feesData, standardFee, ...fees },
       }}
       commission={commission}
     >
@@ -168,5 +170,24 @@ describe("ReviewStep commission", () => {
       "MY Chess Tour deducts its platform commission of 8% from each entry fee. Players pay the fee you set.",
     );
     expect(container.textContent).not.toMatch(/10%|charged to the player/);
+  });
+
+  it("shows both amounts for the early-bird and late prices too (#1218)", () => {
+    renderStep(<ReviewStep />, { ...NOW_EIGHT, minCents: 200 }, 100, {
+      earlyBird: { discount: 20, until: "2099-08-01T00:00" },
+      late: { fee: 10, hoursBefore: 48 },
+      tiers: [{ ...blankTier("oku"), amount: 0 }],
+    });
+    const rows = within(screen.getByRole("table"))
+      .getAllByRole("row")
+      .map((row) => Array.from(row.children, (cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["Tier", "Player Pays", "You Receive"],
+      ["Standard"],
+      ["Early bird", "RM 80.00", "RM 73.60"],
+      ["Normal", "RM 100.00", "RM 92.00"],
+      ["Late", "RM 110.00", "RM 101.20"],
+      ["OKU", "Free", "RM 0.00"],
+    ]);
   });
 });

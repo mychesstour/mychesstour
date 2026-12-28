@@ -341,7 +341,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/ReviewStep.tsx": {
     "local/no-comments": {
-      "count": 16
+      "count": 14
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/types.ts": {

@@ -1739,9 +1739,7 @@
       "nominatedPending": "{name} (must accept before anything changes)",
       "yourOrg": "Your organization",
       "schedule": "Schedule",
-      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}",
-      "earlyBirdPrice": "Early bird {amount}",
-      "latePrice": "Late {amount}"
+      "scheduleItems": "{count, plural, =0 {No schedule} one {# item} other {# items}}"
     },
     "payout": {
       "heading": "Payout Recipient",

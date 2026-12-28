@@ -5,7 +5,7 @@ import { useLocale, useTranslations } from "next-intl";
 import type { Locale } from "@/i18n/locales";
 import { useTournamentWizard } from "../TournamentWizardContext";
 import type { FeeTier, PrizeRow } from "../../types";
-import { offsetsOf, toCents } from "../entryFees";
+import { pricesOf } from "../entryFees";
 import { countryName } from "@/lib/reference/countries";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import {
@@ -249,35 +249,18 @@ export default function ReviewStep() {
 
   // ── Entry Fees ────────────────────────────────────────────
 
-  const stdFee = Number(feesData.standardFee) || 0;
-  const periodPrices = (tier: FeeTier | null) => {
-    const normal = toCents(tier ? tier.amount : feesData.standardFee);
-    const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(feesData, tier);
-    return [
-      earlyBirdDiscountCents > 0 &&
-        t("earlyBirdPrice", {
-          amount: fmtRM((normal - earlyBirdDiscountCents) / 100),
-        }),
-      lateFeeCents > 0 &&
-        t("latePrice", { amount: fmtRM((normal + lateFeeCents) / 100) }),
-    ]
-      .filter(Boolean)
-      .join(" · ");
-  };
   const allTiers = [
     {
       id: "standard",
       label: tChess("standardFee"),
       subLabel: "",
-      periods: periodPrices(null),
-      organiserFee: stdFee,
+      prices: pricesOf(feesData, null),
     },
     ...feesData.tiers.map((tier) => ({
       id: tier.id,
       label: tWizard(`tierTypes.${tier.type}`),
       subLabel: tierSubLabel(tier, t),
-      periods: periodPrices(tier),
-      organiserFee: Number(tier.amount) || 0,
+      prices: pricesOf(feesData, tier),
     })),
   ];
 
@@ -315,65 +298,75 @@ export default function ReviewStep() {
 
       {/* Entry Fees */}
       <SectionCard title={t("entryFees")} onEdit={() => goToStep(2)}>
-        <div
-          className="font-lato text-text-muted text-sm"
-          style={{
-            display: "grid",
-            gridTemplateColumns: "1fr auto auto",
-            gap: "4px 16px",
-            alignItems: "center",
-          }}
-        >
-          {/* Header row */}
-          <span className="text-text-disabled text-xs font-semibold tracking-wide uppercase">
-            {t("tier")}
-          </span>
-          <span className="text-text-disabled text-right text-xs font-semibold tracking-wide uppercase">
-            {t("playerPays")}
-          </span>
-          <span className="text-text-disabled text-right text-xs font-semibold tracking-wide uppercase">
-            {t("youReceive")}
-          </span>
-
-          {/* Data rows */}
+        <table className="font-lato text-text-muted w-full border-collapse text-sm">
+          <thead>
+            <tr className="text-text-disabled text-xs tracking-wide uppercase">
+              <th scope="col" className="pb-1 text-left font-semibold">
+                {t("tier")}
+              </th>
+              <th scope="col" className="pb-1 pl-4 text-right font-semibold">
+                {t("playerPays")}
+              </th>
+              <th scope="col" className="pb-1 pl-4 text-right font-semibold">
+                {t("youReceive")}
+              </th>
+            </tr>
+          </thead>
           {allTiers.map((tier) => {
-            const feeCents = Math.round(tier.organiserFee * 100);
-            const isFree = feeCents === 0;
+            const single = tier.prices.length === 1;
+            const name = (
+              <>
+                {tier.label}
+                {tier.subLabel && (
+                  <span className="text-text-disabled ml-1.5 text-xs">
+                    ({tier.subLabel})
+                  </span>
+                )}
+              </>
+            );
             return (
-              <React.Fragment key={tier.id}>
-                <span>
-                  {tier.label}
-                  {tier.subLabel && (
-                    <span className="text-text-disabled ml-1.5 text-xs">
-                      ({tier.subLabel})
-                    </span>
-                  )}
-                  {tier.periods && (
-                    <span className="text-text-disabled block text-xs">
-                      {tier.periods}
-                    </span>
-                  )}
-                </span>
-                <span className="text-right font-mono tabular-nums">
-                  {isFree ? tWizard("fees.free") : fmtRM(tier.organiserFee)}
-                </span>
-                <span
-                  className={`text-right font-mono font-semibold tabular-nums ${isFree ? "text-text-muted" : "text-gold-bright"}`}
-                >
-                  {commission
-                    ? fmtRM(
-                        organizerReceivesCents(
-                          feeCents,
-                          commission.rate,
-                          commission.minCents,
-                        ) / 100,
-                      )
-                    : "—"}
-                </span>
-              </React.Fragment>
+              <tbody key={tier.id}>
+                {!single && (
+                  <tr>
+                    <th
+                      scope="rowgroup"
+                      colSpan={3}
+                      className="pt-1.5 text-left font-normal"
+                    >
+                      {name}
+                    </th>
+                  </tr>
+                )}
+                {tier.prices.map(({ period, cents }) => (
+                  <tr key={period}>
+                    <th
+                      scope="row"
+                      className={`py-0.5 text-left font-normal ${single ? "" : "text-text-disabled pl-4"}`}
+                    >
+                      {single ? name : tWizard(`fees.period.${period}`)}
+                    </th>
+                    <td className="py-0.5 pl-4 text-right font-mono whitespace-nowrap tabular-nums">
+                      {cents === 0 ? tWizard("fees.free") : fmtRM(cents / 100)}
+                    </td>
+                    <td
+                      className={`py-0.5 pl-4 text-right font-mono font-semibold whitespace-nowrap tabular-nums ${cents === 0 ? "text-text-muted" : "text-gold-bright"}`}
+                    >
+                      {commission
+                        ? fmtRM(
+                            organizerReceivesCents(
+                              cents,
+                              commission.rate,
+                              commission.minCents,
+                            ) / 100,
+                          )
+                        : "—"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
             );
           })}
-        </div>
+        </table>
         <div className="font-lato text-text-disabled mt-2 text-xs">
           <p>
             {commission
