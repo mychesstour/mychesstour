@@ -1225,6 +1225,22 @@
     "completed": "Selesai",
     "cancelled": "Dibatalkan"
   },
+  "OrgTournaments": {
+    "metaTitle": "Kejohanan Anda",
+    "metaDescription": "Semua kejohanan organisasi anda, termasuk draf dan yang telah tamat.",
+    "back": "← Kembali ke Papan Pemuka",
+    "heading": "Kejohanan Anda",
+    "search": "Nama kejohanan",
+    "status": "Status",
+    "any": "Semua",
+    "apply": "Cari",
+    "clear": "Kosongkan penapis",
+    "failed": "Kejohanan anda tidak dapat dimuatkan. Sila cuba lagi.",
+    "empty": "Belum ada kejohanan.",
+    "noMatch": "Tiada kejohanan yang sepadan dengan penapis ini.",
+    "count": "{count, plural, other {# kejohanan}}",
+    "pagination": "Halaman"
+  },
   "OrgDashboard": {
     "metaTitle": "Papan Pemuka Penganjur",
     "metaDescription": "Urus organisasi, kejohanan dan pendaftaran anda.",
@@ -1248,6 +1264,7 @@
     "settings": "Tetapan",
     "settingsHint": "Profil organisasi, akaun bank pembayaran dan pengesahan",
     "yourTournaments": "Kejohanan Anda",
+    "viewAll": "Lihat semua ({count})",
     "noTournaments": "Belum ada kejohanan. Cipta kejohanan pertama anda untuk bermula.",
     "columns": {
       "tournament": "Kejohanan",

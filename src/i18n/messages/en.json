@@ -1225,6 +1225,22 @@
     "completed": "Completed",
     "cancelled": "Cancelled"
   },
+  "OrgTournaments": {
+    "metaTitle": "Your Tournaments",
+    "metaDescription": "Every tournament of your organization, drafts and past ones included.",
+    "back": "← Back to Dashboard",
+    "heading": "Your Tournaments",
+    "search": "Tournament name",
+    "status": "Status",
+    "any": "Any",
+    "apply": "Search",
+    "clear": "Clear filters",
+    "failed": "Your tournaments couldn't be loaded. Try again.",
+    "empty": "No tournaments yet.",
+    "noMatch": "No tournaments match these filters.",
+    "count": "{count, plural, one {# tournament} other {# tournaments}}",
+    "pagination": "Pages"
+  },
   "OrgDashboard": {
     "metaTitle": "Organizer Dashboard",
     "metaDescription": "Manage your organization, tournaments, and registrations.",
@@ -1248,6 +1264,7 @@
     "settings": "Settings",
     "settingsHint": "Organization profile, payout bank account and verification",
     "yourTournaments": "Your Tournaments",
+    "viewAll": "View all ({count})",
     "noTournaments": "No tournaments yet. Create your first tournament to get started.",
     "columns": {
       "tournament": "Tournament",

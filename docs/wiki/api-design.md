@@ -124,6 +124,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
+| GET | `/organizations/:orgId/tournaments` | `tournament.read` | Every tournament of the organization, 20 a page. `?q=` (name), `?status=draft\|published\|ongoing\|completed\|cancelled`, `?page=`. Upcoming and ongoing ones first, then drafts, finished and cancelled ones. |
 | POST | `/organizations/:orgId/tournaments` | `tournament.create` | Create a draft. A nationality restriction must be an ISO 3166-1 alpha-2 code from the country list (#954), on create and on PATCH. |
 | GET, PATCH | `/organizations/:orgId/tournaments/:id` | `tournament.read` / `tournament.update` | Read for editing, or update. What may change depends on the stage: [tournament-editing.md](./tournament-editing.md). |
 | POST | `/organizations/:orgId/tournaments/:id/publish` | `tournament.publish` | Validate and publish a draft (slug on first publish). |

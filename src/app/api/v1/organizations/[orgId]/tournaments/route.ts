@@ -17,6 +17,15 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { restrictionColumnsFromInput } from "@/lib/tournaments/restrictions";
+import { loadParticipantCounts } from "@/services/registrations/participant-counts";
+import {
+  ORGANIZER_LIST_COLUMNS,
+  pageForOrganizer,
+  parseOrganizerListFilters,
+  sortForOrganizer,
+  toOrganizerTournament,
+  type OrganizerTournamentPage,
+} from "@/lib/tournaments/organizer-list";
 import {
   parseEntryFees,
   replaceEntryFees,
@@ -80,6 +89,76 @@ interface CreateTournamentBody {
   restrictions?: Restriction[];
   age_cutoff?: unknown;
   schedule?: unknown;
+}
+
+async function handleGet(
+  request: NextRequest,
+  { params }: { params: Promise<{ orgId: string }> },
+): Promise<NextResponse> {
+  const { orgId } = await params;
+  const refuse = (status: number, code: string, message: string) =>
+    NextResponse.json({ error: { code, message } }, { status });
+
+  if (!UUID_RE.test(orgId)) {
+    return refuse(400, "VALIDATION_ERROR", errorText("invalidOrgId"));
+  }
+  if (!(await getAuthClaims())) {
+    return refuse(401, "UNAUTHORIZED", errorText("authRequired"));
+  }
+
+  const supabase = await createClient();
+  const [{ data: org, error: orgError }, canRead] = await Promise.all([
+    supabase
+      .from("organizations")
+      .select("id, name, approved_at")
+      .eq("id", orgId)
+      .is("deleted_at", null)
+      .maybeSingle(),
+    hasOrgPermission(orgId, "tournament.read"),
+  ]);
+  if (orgError) {
+    return internalErrorResponse(
+      "GET /api/v1/organizations/[orgId]/tournaments: orgError",
+      orgError,
+    );
+  }
+  if (!org) return refuse(404, "NOT_FOUND", errorText("orgNotFound"));
+  if (org.approved_at === null) {
+    return refuse(403, "FORBIDDEN", errorText("orgNotApproved"));
+  }
+  if (!canRead) return refuse(403, "FORBIDDEN", errorText("accessDenied"));
+
+  const { data: tournaments, error } = await supabase
+    .from("tournaments")
+    .select(ORGANIZER_LIST_COLUMNS)
+    .eq("organization_id", orgId);
+  if (error) {
+    return internalErrorResponse(
+      "GET /api/v1/organizations/[orgId]/tournaments: tournamentsError",
+      error,
+    );
+  }
+
+  const { rows, ...paging } = pageForOrganizer(
+    sortForOrganizer(tournaments ?? []),
+    parseOrganizerListFilters(request.nextUrl.searchParams),
+  );
+  const { counts, error: countsError } = await loadParticipantCounts(
+    rows.filter((t) => t.status !== "cancelled").map((t) => t.id),
+  );
+  if (countsError) {
+    return internalErrorResponse(
+      "GET /api/v1/organizations/[orgId]/tournaments: countsError",
+      countsError,
+    );
+  }
+
+  const data: OrganizerTournamentPage = {
+    organization: { id: org.id, name: org.name },
+    tournaments: rows.map((t) => toOrganizerTournament(t, counts)),
+    ...paging,
+  };
+  return NextResponse.json({ data });
 }
 
 async function handlePost(
@@ -391,6 +470,8 @@ async function handlePost(
 
   return NextResponse.json({ data: tournament }, { status: 201 });
 }
+
+export const GET = withRequestLocale(handleGet);
 
 export const POST = withRequestLocale(
   withAuditContext("tournament.create", handlePost),
