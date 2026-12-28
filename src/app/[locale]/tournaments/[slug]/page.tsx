@@ -69,7 +69,7 @@ async function fetchStartingRank(
   const { data: profiles, error } = await supabase
     .rpc("tournament_starting_list", { p_tournament_id: tournamentId })
     .select(
-      "id, first_name, last_name, fide_id, nationality, national_rating_id, national_rating_verified, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+      "id, first_name, last_name, fide_id, fide_rating_verified, nationality, national_rating_id, national_rating_verified, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
     );
 
   if (error) {
@@ -96,7 +96,7 @@ async function fetchStartingRank(
       player_id: profile.id,
       name: `${profile.first_name} ${profile.last_name}`,
       title: ratings.title,
-      fide_id: profile?.fide_id ?? null,
+      fide_id: profile.fide_rating_verified ? profile.fide_id : null,
       fide_rating,
       national_rating: ratings.national_rating,
       nationality: profile?.nationality ?? null,

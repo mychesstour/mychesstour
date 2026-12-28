@@ -17,6 +17,7 @@ export interface RatingColumns extends FideRatingColumns {
 export interface RatedProfile {
   first_name?: string | null;
   last_name?: string | null;
+  fide_rating_verified: boolean;
   fide?: {
     standard?: number | null;
     rapid?: number | null;
@@ -47,7 +48,9 @@ export function fideNameVerified(
 export function ratingColumnsOf(
   profile: RatedProfile | null | undefined,
 ): RatingColumns {
-  const verified = fideNameVerified(profile) === true;
+  const verified =
+    profile?.fide_rating_verified === true &&
+    fideNameVerified(profile) === true;
   const fide = verified ? profile?.fide : null;
   return {
     title: (verified ? profile?.fide_player?.title : null) ?? null,

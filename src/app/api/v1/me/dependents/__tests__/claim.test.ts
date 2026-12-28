@@ -83,6 +83,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     id_type: null,
     id_last4: null,
     fide_id: null,
+    fide_rating_verified: false,
     national_rating_id: null,
     national_rating_verified: false,
     title: null,

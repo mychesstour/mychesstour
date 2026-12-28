@@ -35,6 +35,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     id_type: null,
     id_last4: null,
     fide_id: null,
+    fide_rating_verified: false,
     national_rating_id: 12345,
     national_rating_verified: true,
     title: null,
@@ -466,7 +467,9 @@ describe("DependentsManager", () => {
         target: { value: "36095765" },
       });
       mockFetch.mockImplementationOnce(() =>
-        reply(200, { data: dependent({ fide_id: 36095765 }) }),
+        reply(200, {
+          data: dependent({ fide_id: 36095765, fide_rating_verified: true }),
+        }),
       );
       fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
 
@@ -567,6 +570,50 @@ describe("DependentsManager", () => {
         national_rating_id: 261200099,
         accept_unlisted_national_rating_id: true,
       });
+    });
+
+    it("keeps an unconfirmed FIDE ID editable, and saves an unlisted one when confirmed", async () => {
+      await renderWith([dependent({ fide_id: 35700001 })]);
+      expect(screen.getByText("35700001 (not confirmed yet)")).toBeDefined();
+      fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
+      expect(screen.getByText(/FIDE hasn't listed this ID/)).toBeDefined();
+      const input = screen.getByLabelText("FIDE ID") as HTMLInputElement;
+      expect(input.value).toBe("35700001");
+      fireEvent.change(input, { target: { value: "35700002" } });
+      mockFetch.mockImplementationOnce(() =>
+        reply(409, {
+          error: { code: "FIDE_ID_UNLISTED", message: "Please check it." },
+        }),
+      );
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+      const keep = await screen.findByRole("button", {
+        name: "The number is right, save it",
+      });
+      expect(lastCall("PATCH").body).toEqual({ fide_id: 35700002 });
+
+      mockFetch.mockImplementationOnce(() =>
+        reply(200, { data: dependent({ fide_id: 35700002 }) }),
+      );
+      fireEvent.click(keep);
+      expect(
+        await screen.findByText("35700002 (not confirmed yet)"),
+      ).toBeDefined();
+      expect(lastCall("PATCH").body).toEqual({
+        fide_id: 35700002,
+        accept_unlisted_fide_id: true,
+      });
+    });
+
+    it("clears a removed unconfirmed FIDE ID", async () => {
+      await renderWith([dependent({ fide_id: 35700001 })]);
+      fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
+      fireEvent.change(screen.getByLabelText("FIDE ID"), {
+        target: { value: "" },
+      });
+      fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+      await waitFor(() =>
+        expect(lastCall("PATCH").body).toEqual({ fide_id: null }),
+      );
     });
 
     it("shows the server's refusal of an ID another player holds", async () => {

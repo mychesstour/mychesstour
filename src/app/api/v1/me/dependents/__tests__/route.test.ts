@@ -126,6 +126,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     id_type: null,
     id_last4: null,
     fide_id: null,
+    fide_rating_verified: false,
     national_rating_id: null,
     national_rating_verified: false,
     title: null,
@@ -581,7 +582,12 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   it("applies the set-once rules from the profile route", async () => {
     mockGetDependent.mockResolvedValue({
       ok: true,
-      data: view({ gender: "female", nationality: "MY", fide_id: 5 }),
+      data: view({
+        gender: "female",
+        nationality: "MY",
+        fide_id: 5,
+        fide_rating_verified: true,
+      }),
     });
     const res = await patch({
       gender: "male",
@@ -673,7 +679,10 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     const res = await patch({ fide_id: 123 });
     expect(res.status).toBe(200);
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(123);
-    expect(mockUpsert.mock.calls[0][0]).toEqual({ fide_id: 123 });
+    expect(mockUpsert.mock.calls[0][0]).toEqual({
+      fide_id: 123,
+      fide_rating_verified: true,
+    });
     expect(mockRatingUpsert.mock.calls[0][0]).toEqual({
       id: 123,
       name: "Child, Kai",
@@ -684,6 +693,28 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
       id: 123,
       standard: 1500,
     });
+  });
+
+  it("saves a FIDE ID that isn't on FIDE only once it's accepted", async () => {
+    mockFetchFidePlayer.mockResolvedValue(null);
+    const res = await patch({ fide_id: 123 });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("FIDE_ID_UNLISTED");
+    expect(mockUpsert).not.toHaveBeenCalled();
+
+    const accepted = await patch({
+      fide_id: 123,
+      accept_unlisted_fide_id: true,
+    });
+    expect(accepted.status).toBe(200);
+    expect(mockUpsert).toHaveBeenCalledExactlyOnceWith({
+      fide_id: 123,
+      fide_rating_verified: false,
+    });
+    expect(mockRatingUpsert.mock.calls.map(([row]) => row)).toEqual([
+      { id: 123 },
+      { id: 123, month: expect.stringMatching(/^\d{4}-\d{2}-01$/) },
+    ]);
   });
 
   it("rejects a FIDE ID whose name isn't the dependent's", async () => {
@@ -712,7 +743,9 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     const { error } = await res.json();
     expect(error.code).toBe("PLAYER_ID_TAKEN");
     expect(error.message).toContain("FIDE ID 123");
-    expect(mockOr).toHaveBeenCalledWith("fide_id.eq.123");
+    expect(mockOr).toHaveBeenCalledWith(
+      "and(fide_id.eq.123,fide_rating_verified.is.true)",
+    );
     expect(mockFetchFidePlayer).not.toHaveBeenCalled();
     expect(mockUpsert).not.toHaveBeenCalled();
   });

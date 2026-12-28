@@ -143,9 +143,10 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
       { onConflict: "id,month" },
     );
     const payload = mockSaveProfile.mock.calls[0][0];
-    expect(payload.fide_id).toBe(1503014);
-    expect(payload).not.toHaveProperty("title");
-    expect(payload).not.toHaveProperty("fide_name_verified");
+    expect(payload).toEqual({
+      fide_id: 1503014,
+      fide_rating_verified: true,
+    });
   });
 
   it("rejects a FIDE ID registered to someone else, saving nothing", async () => {
@@ -172,20 +173,136 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 
-  it("rejects a FIDE ID that does not exist on FIDE (404/not found)", async () => {
+  it("asks the player to check a FIDE ID that isn't on FIDE, saving nothing", async () => {
     mockFetchFidePlayer.mockResolvedValue(null);
     const res = await PATCH(makeReq({ fide_id: 999999999 }));
-    expect(res.status).toBe(400);
-    expect(await res.json()).toMatchObject({
-      error: { code: "VALIDATION_ERROR" },
+    expect(res.status).toBe(409);
+    const { error } = await res.json();
+    expect(error.code).toBe("FIDE_ID_UNLISTED");
+    expect(error.message).toContain("999999999");
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("saves an unlisted FIDE ID as unconfirmed once the player accepts it", async () => {
+    mockFetchFidePlayer.mockResolvedValue(null);
+    const res = await PATCH(
+      makeReq({ fide_id: 999999999, accept_unlisted_fide_id: true }),
+    );
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      fide_id: 999999999,
+      fide_rating_verified: false,
     });
+    expect(mockUpsert).toHaveBeenNthCalledWith(
+      1,
+      { id: 999999999 },
+      { onConflict: "id", ignoreDuplicates: true },
+    );
+    expect(mockUpsert).toHaveBeenNthCalledWith(
+      2,
+      { id: 999999999, month: expect.stringMatching(/^\d{4}-\d{2}-01$/) },
+      { onConflict: "id,month", ignoreDuplicates: true },
+    );
+  });
+
+  it("saves nothing on the player when the unlisted ID's rows can't be added", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockFetchFidePlayer.mockResolvedValue(null);
+    mockUpsert.mockResolvedValueOnce({ error: { message: "db down" } });
+    const res = await PATCH(
+      makeReq({ fide_id: 999999999, accept_unlisted_fide_id: true }),
+    );
+    expect(res.status).toBe(500);
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("verifies an unverified FIDE ID saved again once FIDE lists it", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, fide_id: 1503014, fide_rating_verified: false },
+      error: null,
+    });
+    mockFetchFidePlayer.mockResolvedValue(CARLSEN);
+    const res = await PATCH(makeReq({ fide_id: 1503014 }));
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      fide_id: 1503014,
+      fide_rating_verified: true,
+    });
+  });
+
+  it("doesn't ask again about a FIDE ID already saved as unconfirmed", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, fide_id: 999999999, fide_rating_verified: false },
+      error: null,
+    });
+    mockFetchFidePlayer.mockResolvedValue(null);
+    const res = await PATCH(makeReq({ fide_id: 999999999 }));
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      fide_id: 999999999,
+      fide_rating_verified: false,
+    });
+  });
+
+  it("replaces an unconfirmed FIDE ID with one FIDE lists", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, fide_id: 999999999, fide_rating_verified: false },
+      error: null,
+    });
+    mockFetchFidePlayer.mockResolvedValue(CARLSEN);
+    const res = await PATCH(makeReq({ fide_id: 1503014 }));
+    expect(res.status).toBe(200);
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      fide_id: 1503014,
+      fide_rating_verified: true,
+    });
+  });
+
+  it("removes an unconfirmed FIDE ID", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, fide_id: 999999999, fide_rating_verified: false },
+      error: null,
+    });
+    const res = await PATCH(makeReq({ fide_id: null }));
+    expect(res.status).toBe(200);
+    expect(mockFetchFidePlayer).not.toHaveBeenCalled();
+    expect(mockSaveProfile).toHaveBeenCalledExactlyOnceWith({
+      fide_id: null,
+      fide_rating_verified: false,
+    });
+  });
+
+  it("refuses an unlisted FIDE ID once one is confirmed", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, fide_id: 1503014, fide_rating_verified: true },
+      error: null,
+    });
+    const res = await PATCH(
+      makeReq({ fide_id: 999999999, accept_unlisted_fide_id: true }),
+    );
+    expect(res.status).toBe(400);
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("refuses a FIDE ID under another name even if the player accepts it", async () => {
+    mockMaybeSingle.mockResolvedValue({
+      data: { ...PLAYER_ROW, first_name: "Someone", last_name: "Else" },
+      error: null,
+    });
+    mockFetchFidePlayer.mockResolvedValue(CARLSEN);
+    const res = await PATCH(
+      makeReq({ fide_id: 1503014, accept_unlisted_fide_id: true }),
+    );
+    expect(res.status).toBe(422);
     expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 
   it("refuses an unchecked FIDE ID when FIDE is unreachable", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mockFetchFidePlayer.mockRejectedValue(new Error("network down"));
-    const res = await PATCH(makeReq({ fide_id: 1503014 }));
+    const res = await PATCH(
+      makeReq({ fide_id: 1503014, accept_unlisted_fide_id: true }),
+    );
     expect(res.status).toBe(503);
     expect((await res.json()).error.code).toBe("FIDE_UNAVAILABLE");
     expect(mockSaveProfile).not.toHaveBeenCalled();
@@ -208,7 +325,7 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
 
   it("does not re-fetch when the submitted FIDE ID equals the existing one", async () => {
     mockMaybeSingle.mockResolvedValue({
-      data: { ...PLAYER_ROW, fide_id: 1503014 },
+      data: { ...PLAYER_ROW, fide_id: 1503014, fide_rating_verified: true },
       error: null,
     });
     const res = await PATCH(makeReq({ fide_id: 1503014 }));
@@ -344,7 +461,7 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     expect(res.status).toBe(200);
     expect(mockNeq).toHaveBeenCalledWith("id", PLAYER_ROW.id);
     expect(mockOr).toHaveBeenCalledWith(
-      "fide_id.eq.1503014,and(national_rating_country.eq.MY,national_rating_id.eq.4242,national_rating_verified.is.true)",
+      "and(fide_id.eq.1503014,fide_rating_verified.is.true),and(national_rating_country.eq.MY,national_rating_id.eq.4242,national_rating_verified.is.true)",
     );
   });
 

@@ -17,6 +17,7 @@ import {
   useShowFirstError,
 } from "@/lib/forms/first-error";
 import { countryName } from "@/lib/reference/countries";
+import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
@@ -98,14 +99,21 @@ function EditForm({
   const [identity, setIdentity] = useState(EMPTY_IDENTITY);
   const [identityProblem, setIdentityProblem] =
     useState<IdentityProblem | null>(null);
-  const [fideId, setFideId] = useState("");
+  const unconfirmedFideId =
+    dependent.fide_id != null && !dependent.fide_rating_verified
+      ? String(dependent.fide_id)
+      : "";
+  const [fideId, setFideId] = useState(unconfirmedFideId);
+  const [unlistedFideId, setUnlistedFideId] = useState<string | null>(null);
+  const acceptUnlistedFideId =
+    fideId.trim() !== "" && fideId === unlistedFideId;
   const unconfirmedMcfId =
     dependent.national_rating_id != null && !dependent.national_rating_verified
       ? String(dependent.national_rating_id)
       : "";
   const [mcfId, setMcfId] = useState(unconfirmedMcfId);
   const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
-  const acceptUnlisted = mcfId.trim() !== "" && mcfId === unlistedMcfId;
+  const acceptUnlistedMcfId = mcfId.trim() !== "" && mcfId === unlistedMcfId;
   const [contactEmail, setContactEmail] = useState(
     dependent.contact_email ?? "",
   );
@@ -138,14 +146,22 @@ function EditForm({
       }
       Object.assign(body, identity);
     }
-    for (const [key, field, raw, label, locked] of [
-      ["fide_id", "fide", fideId, t("fideId"), dependent.fide_id != null],
+    for (const [key, field, raw, label, locked, unconfirmed] of [
+      [
+        "fide_id",
+        "fide",
+        fideId,
+        t("fideId"),
+        dependent.fide_rating_verified,
+        unconfirmedFideId,
+      ],
       [
         "national_rating_id",
         "mcf",
         mcfId,
         t("mcfId"),
         dependent.national_rating_verified,
+        unconfirmedMcfId,
       ],
     ] as const) {
       if (locked) continue;
@@ -154,12 +170,10 @@ function EditForm({
         setFieldProblem({ field, text: t("idNotNumber", { label }) });
         return null;
       }
-      if (key === "national_rating_id" && raw.trim() === unconfirmedMcfId)
-        continue;
-      if (parsed !== null) body[key] = parsed;
-      else if (key === "national_rating_id") body[key] = null;
+      if (raw.trim() !== unconfirmed) body[key] = parsed;
     }
-    if (acceptUnlisted) body.accept_unlisted_national_rating_id = true;
+    if (acceptUnlistedFideId) body.accept_unlisted_fide_id = true;
+    if (acceptUnlistedMcfId) body.accept_unlisted_national_rating_id = true;
     if (adultWithoutLogin) {
       const email = contactEmail.trim().toLowerCase();
       if (email && !CONTACT_EMAIL_RE.test(email)) {
@@ -193,6 +207,7 @@ function EditForm({
     setSaving(false);
     if (result.ok) onSaved(result.data);
     else {
+      if (result.code === FIDE_ID_UNLISTED) setUnlistedFideId(fideId);
       if (result.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
       setError(apiErrorText(result));
       showFirstError();
@@ -293,7 +308,7 @@ function EditForm({
       )}
 
       <div className="input-row">
-        {dependent.fide_id == null ? (
+        {!dependent.fide_rating_verified ? (
           <div className="form-group">
             <label
               className="input-label mb-1.5 block"
@@ -307,9 +322,18 @@ function EditForm({
               inputMode="numeric"
               value={fideId}
               onChange={(e) => setFideId(e.target.value)}
-              {...errorAttributes(`${idPrefix}-fide-error`, problemOf("fide"))}
+              {...errorAttributes(
+                `${idPrefix}-fide-error`,
+                problemOf("fide"),
+                unconfirmedFideId ? `${idPrefix}-fide-hint` : undefined,
+              )}
             />
             {fieldError("fide")}
+            {unconfirmedFideId && (
+              <p className="input-hint" id={`${idPrefix}-fide-hint`}>
+                {tChess("fideIdUnconfirmedHint")}
+              </p>
+            )}
           </div>
         ) : (
           <LockedValue label={t("fideId")} value={String(dependent.fide_id)} />
@@ -394,8 +418,8 @@ function EditForm({
         >
           {saving
             ? t("saving")
-            : acceptUnlisted
-              ? tChess("mcfIdKeepUnlisted")
+            : acceptUnlistedFideId || acceptUnlistedMcfId
+              ? tChess("idKeepUnlisted")
               : t("save")}
         </button>
       </div>
@@ -561,14 +585,18 @@ export default function DependentCard({
           />
           <Detail
             label={t("fideId")}
-            value={dependent.fide_id != null ? String(dependent.fide_id) : ""}
+            value={
+              dependent.fide_id != null && !dependent.fide_rating_verified
+                ? tChess("idUnconfirmed", { id: String(dependent.fide_id) })
+                : String(dependent.fide_id ?? "")
+            }
           />
           <Detail
             label={t("mcfId")}
             value={
               dependent.national_rating_id != null &&
               !dependent.national_rating_verified
-                ? tChess("mcfIdUnconfirmed", {
+                ? tChess("idUnconfirmed", {
                     id: String(dependent.national_rating_id),
                   })
                 : String(dependent.national_rating_id ?? "")

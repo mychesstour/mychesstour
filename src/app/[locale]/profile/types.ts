@@ -28,6 +28,7 @@ export type PlayerProfile = IdentityOnFile & {
   oku_status: OkuStatus;
   oku_review_note: string | null;
   fide_id: number | null;
+  fide_rating_verified: boolean;
   fide_rating: FideRatings | null;
   // When fide_rating/title were last fetched from FIDE (null = never synced).
   fide_rating_updated_at: string | null;
