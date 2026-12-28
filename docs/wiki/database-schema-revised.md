@@ -266,8 +266,8 @@ The private part of a player, one row per player, written in the same transactio
 | `player_id`     | `uuid`                         | required            | The player.                                                                     | private |
 | `date_of_birth` | `date`                         | required            | Date of birth, for age categories and eligibility.                              | private: organizers get it for their registrants through the roster function; the public sees only the age |
 | `contact_email` | `varchar(255)`                 | optional            | Notification address for a dependent with no login; never a sign-in identity.   | private |
-| `id_type`       | `id_type` (`nric`, `passport`) | optional            | Kind of identity document the number comes from.                                | private |
-| `id_hash`       | `char(64)`                     | optional            | HMAC-SHA256 of the normalised number with a server secret.                      | private |
+| `id_type`       | `id_type` (`nric`, `passport`) | optional            | Kind of identity document the number comes from. Set once, with the two below (#1037). | private |
+| `id_hash`       | `char(64)`                     | optional            | HMAC-SHA256 of the country and the normalised number with a server secret, in hex. The country is `players.nationality` for a passport and always `MY` for an `nric` ([ADR 0042](../adr/0042-identity-number-hashing.md)). | private |
 | `id_last4`      | `char(4)`                      | optional            | Last 4 characters, for display.                                                 | private |
 | `updated_at`    | `timestamptz`                  | required, default `now()` | Last update.                                                              | private |
 
@@ -275,7 +275,10 @@ Constraints on `player_details`:
 
 - Primary key: `(player_id)`
 - Foreign key `player_id` → `players(id)`, on delete cascade
+- Unique `uq_player_details_identity`: `(id_type, id_hash)`, so a person has one player record
 - `chk_player_details_contact_email_lower`: `contact_email = lower(contact_email)`
+- `chk_player_details_identity_complete`: `num_nonnulls(id_type, id_hash, id_last4) IN (0, 3)`
+- `chk_player_details_id_hash_hex`: `id_hash ~ '^[0-9a-f]{64}$'`
 - Not a CHECK (it needs to read `players`): `contact_email` is set only for a dependent (`players.user_id IS NULL`); enforced by a trigger
 
 ### oku_verifications
@@ -1746,7 +1749,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `guardianships` | `enforce_guardianship_limit` | `003_functions_triggers.sql` | Trigger: a guardian holds at most 10 active guardianships | keep | Reads `users` and `guardianships` (`id`, `guardian_user_id`, `status`), and every column it uses stays |
 | `guardianships` | `enforce_helper_guardian_exclusive` | `003_functions_triggers.sql` | Trigger: someone who has a helper cannot act for others (#834) | rewrite | `player_profiles` is now `players` / `player_details` |
 | `guardianships` | `end_helper_guardianship` | `003_functions_triggers.sql` | The player or the helper ends a helper guardianship | rewrite | `player_profiles` is now `players` / `player_details` |
-| `guardianships` | `create_dependent` | `003_functions_triggers.sql` | A guardian creates a dependent: a player with no login and a guardianship (#712) | rewrite | `player_profiles` is now `players` / `player_details`; uses `current_date` instead of `malaysia_today`, which is dropped |
+| `guardianships` | `create_dependent` | `003_functions_triggers.sql` | A guardian creates a dependent: a player with no login and a guardianship (#712) | rewrite | `player_profiles` is now `players` / `player_details`; uses `current_date` instead of `malaysia_today`, which is dropped; takes the identity document, which is required (#1037) |
 | `guardianships` | `revoke_dependent` | `003_functions_triggers.sql` | A guardian stops acting for a dependent | keep | Reads `guardianships` (`guardian_user_id`, `dependent_player_id`, `revoked_at`), `tournaments` (`id`, `name`, `timezone`, `start_date`, `end_date`, `status`) and `registrations` (`id`, `player_id`, `tournament_id`, `status`), and every column it uses stays |
 | `guardianships` | `minor_guardianship_aged_out` | `003_functions_triggers.sql` | Whether a minor-basis guardianship has passed the dependent's 18th birthday (#721) | rewrite | Compares `eighteenth_birthday` of its date of birth with `current_date` instead of `malaysia_today`, which is dropped |
 | `guardianships` | `end_aged_out_minor_guardianships` | `003_functions_triggers.sql` | Revokes minor guardianships whose grace period after 18 is over | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; uses `current_date` instead of `malaysia_today`, which is dropped |
@@ -1763,7 +1766,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organizations` | `end_organization_partnership` | `003_functions_triggers.sql` | Records the end of an organization's partnership | drop | `organizations` loses `partnership_ended_at`: an organization's documents are purged 6 months after its `deleted_at` (30 days if it never published a tournament), so ending a partnership is a soft delete |
 | `audit_logs` | `redact_jsonb_columns` | `003_functions_triggers.sql` | Masks listed keys of an audit snapshot down to their last 4 characters | keep | Masks whatever keys it is given; which tables and columns are masked is decided by `redact_audit_snapshot`, which is rewritten |
 | `audit_logs` | `redact_jsonb_filenames` | `003_functions_triggers.sql` | Masks file names and storage paths in an audit snapshot | keep | Masks whatever keys it is given; which columns are paths is decided by `redact_audit_snapshot`, which is rewritten |
-| `audit_logs` | `redact_audit_snapshot` | `003_functions_triggers.sql` | Decides which columns of each audited table are masked in its snapshot | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `player_bank_accounts` is removed |
+| `audit_logs` | `redact_audit_snapshot` | `003_functions_triggers.sql` | Decides which columns of each audited table are masked in its snapshot | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `player_bank_accounts` is removed; masks `player_details.id_hash` (#1037) |
 | `audit_logs` | `audit_trigger_func` | `003_functions_triggers.sql` | Trigger: writes the before/after snapshot of an audited row to `audit_logs` | rewrite | Masks sensitive columns in `old_data` and `new_data` (see [audit_logs](#audit_logs)) |
 | `audit_logs` | `anonymise_jsonb_except` | `003_functions_triggers.sql` | Strips every key of a snapshot except the listed ones | keep | Keeps whatever keys it is given; which keys survive is decided by `purge_account_audit_logs` |
 | `audit_logs` | `anonymise_user_audit_logs` → `purge_account_audit_logs` | `003_functions_triggers.sql` | Deletes a purged account's audit history, except money records, which it anonymises (#503) | rewrite | Used to anonymise everything and delete nothing. In the files of `payments`: it needs to know which registrations were paid |

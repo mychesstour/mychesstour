@@ -59,6 +59,13 @@ export default function TermsEn({ variant }: LegalContentProps) {
           identity card (MyKad) or passport, as it is used for official
           tournament records and FIDE/MCF registration.
         </p>
+        <p>
+          We ask for the MyKad, MyKid or passport number of every player, so
+          that each person has one player record. You must give the
+          player&apos;s own number, and a number already in use by another
+          player is refused. We keep only a scrambled form of it and its last 4
+          digits.
+        </p>
         <ul>
           <li>
             You are responsible for maintaining the security of your account.

@@ -4,8 +4,16 @@ import { useTranslations } from "next-intl";
 import type messages from "@/i18n/messages/en.json";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
+import IdentityDocumentFields, {
+  EMPTY_IDENTITY,
+  type IdentityFormValue,
+} from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
+import {
+  checkIdentityDocument,
+  type IdentityProblem,
+} from "@/lib/identity/document";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
 import {
   ADULT_HELPER_RELATIONSHIPS,
@@ -38,6 +46,7 @@ interface FormState {
   firstName: string;
   lastName: string;
   dateOfBirth: string;
+  identity: IdentityFormValue;
   gender: "male" | "female" | "";
   nationality: string;
   contactEmail: string;
@@ -51,6 +60,7 @@ const EMPTY: FormState = {
   firstName: "",
   lastName: "",
   dateOfBirth: "",
+  identity: EMPTY_IDENTITY,
   gender: "",
   nationality: "",
   contactEmail: "",
@@ -109,6 +119,17 @@ function validate(form: FormState): FieldErrors {
   return errors;
 }
 
+function identityProblemOf(form: FormState): IdentityProblem | null {
+  const check = checkIdentityDocument(form.identity, {
+    date_of_birth: form.dateOfBirth || null,
+    nationality: form.nationality || null,
+  });
+  if (check.ok) return null;
+  return check.problem === "myKadBirthDate" && !form.dateOfBirth
+    ? null
+    : check.problem;
+}
+
 function buildBody(form: FormState): Record<string, unknown> {
   const adult = form.basis === "authorised";
   return {
@@ -117,6 +138,7 @@ function buildBody(form: FormState): Record<string, unknown> {
     first_name: form.firstName.trim(),
     last_name: form.lastName.trim(),
     date_of_birth: form.dateOfBirth,
+    ...form.identity,
     gender: form.gender || null,
     nationality: form.nationality || null,
     contact_email: adult ? form.contactEmail.trim() || null : null,
@@ -155,6 +177,8 @@ export default function AddDependentForm({
   const apiErrorText = useApiErrorText();
   const [form, setForm] = useState<FormState>(EMPTY);
   const [errors, setErrors] = useState<FieldErrors>({});
+  const [identityProblem, setIdentityProblem] =
+    useState<IdentityProblem | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const legendRef = useRef<HTMLLegendElement>(null);
@@ -179,6 +203,7 @@ export default function AddDependentForm({
       authorisedByPlayer: false,
     }));
     setErrors({});
+    setIdentityProblem(null);
     setSubmitError(null);
   }
 
@@ -186,8 +211,10 @@ export default function AddDependentForm({
     e.preventDefault();
     if (saving) return;
     const found = validate(form);
+    const badIdentity = identityProblemOf(form);
     setErrors(found);
-    if (Object.keys(found).length > 0) {
+    setIdentityProblem(badIdentity);
+    if (Object.keys(found).length > 0 || badIdentity) {
       setSubmitError(t("add.fixFields"));
       summaryRef.current?.focus();
       return;
@@ -402,6 +429,13 @@ export default function AddDependentForm({
               />
             </div>
           </div>
+
+          <IdentityDocumentFields
+            idPrefix="dep"
+            value={form.identity}
+            onChange={(identity) => set("identity", identity)}
+            problem={identityProblem}
+          />
 
           {isAdult && (
             <div className="form-group">

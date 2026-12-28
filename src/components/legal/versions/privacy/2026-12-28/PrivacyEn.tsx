@@ -32,6 +32,12 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             to confirm you are 18 or over
           </li>
           <li>
+            Identity document (MyKad, MyKid or passport) — its type and its
+            number, collected so that each person has one player record. We ask
+            for the number only, never a copy of the document, and we keep a
+            scrambled form of it and its last 4 digits, never the full number
+          </li>
+          <li>
             OKU (disability) status — collected to facilitate accessibility
             requirements at events and for OKU categories and prizes
           </li>
@@ -126,6 +132,15 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                   shared with the organisers of tournaments you enter
                 </td>
               </tr>
+              <tr>
+                <td>MyKad, MyKid or passport number</td>
+                <td>Not required</td>
+                <td>
+                  Making sure each person has one player record. Only a
+                  scrambled form of the number and its last 4 digits are kept.
+                  Never shared with organisers
+                </td>
+              </tr>
             </tbody>
           </table>
         </div>
@@ -139,13 +154,13 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
         <p className="legal-label">Data You Give Us About Someone Else</p>
         <p>
           A guardian or helper may give us another person&apos;s data, such as
-          their date of birth, disability status or OKU card. By doing so, they
-          confirm that they have the authority to provide it: as the parent or
-          legal guardian of a child, as a helper the player has authorised, or
-          as someone legally appointed to act for an adult who lacks capacity.
-          The separate consent for an OKU card is given by the person with that
-          authority. It is recorded and can be withdrawn in the same way as your
-          own.
+          their date of birth, identity document number, disability status or
+          OKU card. By doing so, they confirm that they have the authority to
+          provide it: as the parent or legal guardian of a child, as a helper
+          the player has authorised, or as someone legally appointed to act for
+          an adult who lacks capacity. The separate consent for an OKU card is
+          given by the person with that authority. It is recorded and can be
+          withdrawn in the same way as your own.
         </p>
 
         <p className="legal-label">Children&apos;s Data</p>
@@ -282,6 +297,12 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             shown again: the platform and our emails show only its last 4
             digits. It is also masked in our internal change logs, so no
             historical copies of it are kept there.
+          </li>
+          <li>
+            A MyKad, MyKid or passport number is scrambled with a secret key
+            before it is stored. We cannot turn the scrambled form back into the
+            number. We show only its last 4 digits, to you and to anyone who
+            acts for you.
           </li>
           <li>
             Access is enforced at the database level by row-level security, so

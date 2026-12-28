@@ -1059,6 +1059,29 @@
       }
     }
   },
+  "Identity": {
+    "document": "Dokumen pengenalan",
+    "optional": "(Pilihan)",
+    "select": "Pilih…",
+    "types": {
+      "nric": "MyKad atau MyKid",
+      "passport": "Pasport"
+    },
+    "numbers": {
+      "nric": "Nombor MyKad atau MyKid",
+      "passport": "Nombor pasport"
+    },
+    "hint": "Kami menggunakannya untuk memastikan setiap pemain hanya mempunyai satu rekod. Kami menyimpan nombor itu dalam bentuk yang diacak dan 4 aksara terakhirnya, tidak sekali-kali nombor penuh. Ia hanya boleh ditetapkan sekali.",
+    "onFile": "{type, select, nric {MyKad atau MyKid} other {Pasport}} berakhir dengan {last4}",
+    "problems": {
+      "type": "Pilih MyKad, MyKid atau pasport.",
+      "nationality": "Pilih kewarganegaraan juga. Dua negara boleh mengeluarkan nombor pasport yang sama.",
+      "number": "Masukkan nombor dokumen.",
+      "myKadDigits": "Nombor MyKad atau MyKid mempunyai 12 digit.",
+      "myKadBirthDate": "6 digit pertama nombor MyKad atau MyKid tidak sepadan dengan tarikh lahir.",
+      "passportLength": "Masukkan nombor pasport seperti yang tercetak, 5 hingga 20 huruf dan digit."
+    }
+  },
   "OrgApply": {
     "metaTitle": "Mohon sebagai Penganjur",
     "linkTypes": {
@@ -1977,6 +2000,10 @@
     "invitationDetailsInvalid": "Sebahagian butiran jemputan tiada atau tidak sah.",
     "dependentNotFound": "Tanggungan tidak ditemui",
     "dependentAlreadyYours": "Tanggungan ini sudah ada dalam akaun anda.",
+    "identitySetOnce": "Dokumen pengenalan hanya boleh ditetapkan sekali. Untuk membetulkannya, hubungi {email}.",
+    "identityInUseAccount": "Dokumen pengenalan ini sudah dimiliki oleh pemain lain. Jika ia milik anda atau tanggungan anda, hubungi {email}.",
+    "identityInUseManaged": "Pemain ini sudah diuruskan oleh akaun lain. Jika ini tidak betul, hubungi {email}.",
+    "identityInUseUnmanaged": "Dokumen pengenalan ini milik rekod pemain yang tidak lagi diuruskan oleh sesiapa. Untuk menuntut rekod itu, hubungi {email}.",
     "dependentPaymentPending": "Tanggungan ini mempunyai pendaftaran yang menunggu bayaran. Selesaikan atau batalkan pembayaran itu sebelum membuangnya.",
     "dependentsMax": "Anda boleh bertindak untuk paling banyak {max} pemain pada satu masa. Buang seorang sebelum menambah yang lain.",
     "dependentsHelperBlocks": "Anda mempunyai pembantu pada akaun anda, jadi anda tidak boleh menambah tanggungan. Tamatkan hubungan pembantu itu dalam Tetapan terlebih dahulu.",

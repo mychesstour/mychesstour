@@ -100,3 +100,59 @@ describe("ProfileClient MCF ID", () => {
     expect(sentBodies()).toEqual([{}, { national_rating_id: null }]);
   });
 });
+
+describe("ProfileClient identity document", () => {
+  beforeEach(() => vi.stubGlobal("fetch", mockFetch));
+  afterEach(() => {
+    cleanup();
+    mockFetch.mockReset();
+    vi.unstubAllGlobals();
+  });
+
+  it("checks the number, saves it after the lock warning, then shows only its end", async () => {
+    render(<ProfileClient profile={PROFILE} />);
+    click(/edit/i);
+    fireEvent.change(screen.getByLabelText("Identity document"), {
+      target: { value: "nric" },
+    });
+    const type = (value: string) =>
+      fireEvent.change(screen.getByLabelText("MyKad or MyKid number"), {
+        target: { value },
+      });
+    type("900102-14-5678");
+    click("Save Changes");
+    expect(
+      screen.getAllByText(/don't match the date of birth/).length,
+    ).toBeGreaterThan(0);
+    expect(mockFetch).not.toHaveBeenCalled();
+
+    type("900101-14-5678");
+    click("Save Changes");
+    reply(true, { success: true });
+    click("Confirm & Save");
+    expect(await screen.findByText("MyKad or MyKid ending 5678")).toBeDefined();
+    expect(sentBodies()).toEqual([
+      {
+        id_type: "nric",
+        id_number: "900101-14-5678",
+        national_rating_id: null,
+      },
+    ]);
+
+    click(/edit/i);
+    expect(screen.queryByLabelText("Identity document")).toBeNull();
+  });
+
+  it("shows the passport on file", () => {
+    render(
+      <ProfileClient
+        profile={{
+          ...PROFILE,
+          id_type: "passport",
+          id_last4: "567E",
+        }}
+      />,
+    );
+    expect(screen.getByText("Passport ending 567E")).toBeDefined();
+  });
+});

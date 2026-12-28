@@ -75,6 +75,8 @@ describe("listDependents", () => {
           date_of_birth: "1980-01-01",
           gender: "female",
           nationality: "MY",
+          id_type: null,
+          id_last4: null,
           fide_id: null,
           national_rating_id: 7,
           national_rating_verified: true,

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { FidePlayer } from "@/services/fide/fide";
@@ -527,6 +528,128 @@ describe("PATCH /api/v1/profile — FIDE and MCF IDs held by another player", ()
     });
     const res = await PATCH(makeReq({ national_rating_id: 4242 }));
     expect(res.status).toBe(500);
+  });
+});
+
+describe("PATCH /api/v1/profile — identity document", () => {
+  const PASSPORT = {
+    id_type: "passport",
+    id_number: "a 1234 5678",
+  };
+  const player = {
+    ...PLAYER_ROW,
+    date_of_birth: "1990-01-01",
+    nationality: "MY",
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetClaims.mockResolvedValue({
+      data: { claims: { sub: USER } },
+      error: null,
+    });
+    mockMaybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({ data: player, error: null })
+      .mockResolvedValue({ data: null, error: null });
+    mockSaveProfile.mockResolvedValue({ error: null });
+    mockUpdateEq.mockResolvedValue({ error: null });
+  });
+
+  it("stores a hash and the last 4 characters, never the number", async () => {
+    const res = await PATCH(makeReq(PASSPORT));
+    expect(res.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledExactlyOnceWith({
+      id_type: "passport",
+      id_hash: createHmac("sha256", "dummy")
+        .update("MY:A12345678")
+        .digest("hex"),
+      id_last4: "5678",
+    });
+  });
+
+  it("hashes a passport with the nationality sent with it, and needs one", async () => {
+    mockMaybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({
+        data: { ...player, nationality: null },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { ...player, nationality: null },
+        error: null,
+      })
+      .mockResolvedValue({ data: null, error: null });
+    const refused = await PATCH(makeReq(PASSPORT));
+    expect(refused.status).toBe(400);
+    expect((await refused.json()).error.message).toContain("nationality");
+    expect(mockUpdate).not.toHaveBeenCalled();
+
+    const saved = await PATCH(makeReq({ ...PASSPORT, nationality: "SG" }));
+    expect(saved.status).toBe(200);
+    expect(mockUpdate).toHaveBeenCalledWith({
+      id_type: "passport",
+      id_hash: createHmac("sha256", "dummy")
+        .update("SG:A12345678")
+        .digest("hex"),
+      id_last4: "5678",
+    });
+  });
+
+  it("checks a MyKad number against a date of birth sent with it", async () => {
+    mockMaybeSingle
+      .mockReset()
+      .mockResolvedValueOnce({ data: PLAYER_ROW, error: null })
+      .mockResolvedValue({ data: null, error: null });
+    const res = await PATCH(
+      makeReq({
+        date_of_birth: "1990-01-01",
+        id_type: "nric",
+        id_number: "900102-14-5678",
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toContain("date of birth");
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("refuses to replace the document on file", async () => {
+    mockMaybeSingle.mockReset().mockResolvedValue({
+      data: { ...player, id_type: "nric" },
+      error: null,
+    });
+    const res = await PATCH(makeReq(PASSPORT));
+    expect(res.status).toBe(400);
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it("409s another player's document, saving nothing", async () => {
+    mockMaybeSingle.mockResolvedValueOnce({
+      data: {
+        player_id: "player-2",
+        player: { user_id: "someone", guardianships: [] },
+      },
+      error: null,
+    });
+    const res = await PATCH(makeReq({ ...PASSPORT, gender: "male" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDENTITY_IN_USE");
+    expect(mockUpdate).not.toHaveBeenCalled();
+    expect(mockSaveProfile).not.toHaveBeenCalled();
+  });
+
+  it("409s when the unique constraint catches a document taken since the check, before the rest is saved", async () => {
+    mockUpdateEq.mockResolvedValue({
+      error: {
+        code: "23505",
+        message:
+          'duplicate key value violates unique constraint "uq_player_details_identity"',
+      },
+    });
+    const res = await PATCH(makeReq({ ...PASSPORT, gender: "male" }));
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDENTITY_IN_USE");
+    expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 });
 

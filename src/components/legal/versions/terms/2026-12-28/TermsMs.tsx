@@ -64,6 +64,13 @@ export default function TermsMs({ variant }: LegalContentProps) {
           (MyKad) atau pasport anda, kerana nama itu digunakan untuk rekod rasmi
           kejohanan dan pendaftaran FIDE/MCF.
         </p>
+        <p>
+          Kami meminta nombor MyKad, MyKid atau pasport setiap pemain, supaya
+          setiap orang mempunyai satu rekod pemain sahaja. Anda mesti memberikan
+          nombor pemain itu sendiri, dan nombor yang sudah digunakan oleh pemain
+          lain akan ditolak. Kami hanya menyimpan nombor itu dalam bentuk yang
+          diacak dan 4 digit terakhirnya.
+        </p>
         <ul>
           <li>Anda bertanggungjawab menjaga keselamatan akaun anda.</li>
           <li>

@@ -38,14 +38,13 @@ See [authentication-flow.md](./authentication-flow.md).
 
 ## Identity
 
-The database can hold a player's document type (NRIC or passport), a scrambled form of the number and its last 4 digits. Nothing collects or checks them yet.
-
-- **Planned (#1037):**
-  - One person has one player record, checked by NRIC or passport number. A number already in use is refused.
-  - The document is required when adding a dependent, and before an account holder's first registration.
-  - The full number is never stored.
-  - The first 6 digits of a MyKad must match the date of birth.
-  - Passports from any country are accepted. Another country's national ID isn't, until that country is added.
+- One person has one player record, checked by MyKad, MyKid or passport number. A number already in use is refused, without saying whose it is.
+- The document is required when adding a dependent. An account holder can add theirs in Settings. **Planned (#1199):** it's required before registering for any tournament.
+- It can be set once. Support corrects a mistake.
+- The full number is never stored: we keep a scrambled form and the last 4 characters. No copy of the document is asked for.
+- The first 6 digits of a MyKad or MyKid must match the date of birth.
+- Passports from any country are accepted, and need the player's nationality: two countries can issue the same number. Another country's national ID isn't accepted.
+- The same person can still be added twice with two different documents, such as a MyKad and a passport.
 
 ## Guardians and helpers
 
@@ -53,7 +52,7 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 **Limits**
 
-- A dependent record has one active guardian or helper at a time. Until #1037 is built, the same person can still be added twice as two separate records.
+- A dependent record has one active guardian or helper at a time.
 - One person can act for at most 10 players.
 - Someone who has a helper can't act for others, and someone who acts for others can't have a helper.
 
@@ -397,6 +396,5 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 ## Open questions
 
 1. **Accounts that have paid.** An accountant confirms how the 7 years are counted. [database-schema-revised.md](./database-schema-revised.md) still counts from the last payment, and [account-deletion.md](./account-deletion.md) doesn't have the rule.
-2. **The country of an identity document.** #1037 needs it to tell two passports apart, but the revised schema has no column for it.
-3. **Inactive accounts that can't be deleted (#1182).** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
-4. **The 60 months (#1182).** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.
+2. **Inactive accounts that can't be deleted (#1182).** An account that acts for a dependent or owns an organization can't be deleted, so what happens to it after 60 months isn't settled.
+3. **The 60 months (#1182).** The Personal Data Protection Standard 2015 asks for a disposal schedule for data inactive for 24 months. A lawyer confirms that 60 is allowed.

@@ -1666,7 +1666,7 @@ isOneToOne: false
 { Args: { "p_exclude_registration_id"?: string,"p_tournament_id": string }; Returns: number
                            },
 "create_dependent":
-{ Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_contact_email"?: string,"p_date_of_birth": string,"p_first_name": string,"p_gender"?: Database["public"]['Enums']["gender"],"p_guardian_user_id": string,"p_last_name": string,"p_nationality"?: string,"p_relationship": Database["public"]['Enums']["guardianship_relationship"],"p_terms_version": string }; Returns: Json
+{ Args: { "p_basis": Database["public"]['Enums']["guardianship_basis"],"p_contact_email"?: string,"p_date_of_birth": string,"p_first_name": string,"p_gender"?: Database["public"]['Enums']["gender"],"p_guardian_user_id": string,"p_id_hash": string,"p_id_last4": string,"p_id_type": Database["public"]['Enums']["id_type"],"p_last_name": string,"p_nationality"?: string,"p_relationship": Database["public"]['Enums']["guardianship_relationship"],"p_terms_version": string }; Returns: Json
                            },
 "create_helper_invitation":
 { Args: { "p_email": string,"p_player_user_id": string,"p_relationship": Database["public"]['Enums']["guardianship_relationship"],"p_token_hash": string }; Returns: Json

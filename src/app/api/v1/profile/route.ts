@@ -15,6 +15,14 @@ import {
   validateProfileFields,
   type ExistingProfileFields,
 } from "@/services/profile/profile-fields";
+import {
+  hasIdentityFields,
+  identityConflictResponse,
+  identityInUse,
+  isIdentityConflict,
+  readNewIdentityDocument,
+  type IdentityColumns,
+} from "@/services/profile/identity-document";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { okuReviewNoteOf, okuStatusOf } from "@/lib/oku/status";
 import { withAuditContext } from "@/services/supabase/audit-context";
@@ -55,7 +63,7 @@ async function handleGet(): Promise<NextResponse> {
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -78,6 +86,8 @@ async function handleGet(): Promise<NextResponse> {
       last_name: profileData.last_name,
       avatar_url: avatarUrl(profileData.avatar_path),
       date_of_birth: profileData?.date_of_birth ?? null,
+      id_type: profileData.id_type ?? null,
+      id_last4: profileData.id_last4 ?? null,
       gender: profileData?.gender ?? null,
       nationality: profileData?.nationality ?? null,
       oku_status: okuStatusOf(profileData.oku),
@@ -182,7 +192,12 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  if (Object.keys(update).length === 0 && avatarUpdate === null) {
+  const givesIdentity = hasIdentityFields(body);
+  if (
+    Object.keys(update).length === 0 &&
+    avatarUpdate === null &&
+    !givesIdentity
+  ) {
     return NextResponse.json(
       {
         error: {
@@ -201,6 +216,18 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     );
   }
 
+  let identity: IdentityColumns | null = null;
+  if (givesIdentity) {
+    const read = readNewIdentityDocument(
+      body,
+      { ...existing, id_type: existing.id_type ?? null },
+      update,
+      "PATCH /api/v1/profile",
+    );
+    if (!read.ok) return read.response;
+    identity = read.columns;
+  }
+
   const idTaken = await checkPlayerIdsAvailable(
     existing.id,
     update,
@@ -208,6 +235,15 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     "PATCH /api/v1/profile",
   );
   if (idTaken) return idTaken;
+
+  if (identity) {
+    const inUse = await identityInUse(
+      identity,
+      existing.id,
+      "PATCH /api/v1/profile",
+    );
+    if (inUse) return inUse;
+  }
 
   const nationalId = await resolveNationalId(
     body,
@@ -227,8 +263,29 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     if (!fide.ok) return fide.response;
   }
 
-  const { players: playerUpdate, details: detailsUpdate } =
-    splitProfileUpdate(update, nationalId.verified);
+  const { players: playerUpdate, details } = splitProfileUpdate(
+    update,
+    nationalId.verified,
+  );
+  const detailsUpdate = { ...details, ...identity };
+  if (Object.keys(detailsUpdate).length > 0) {
+    const { error } = await supabaseAdmin
+      .from("player_details")
+      .update(detailsUpdate)
+      .eq("player_id", existing.id);
+
+    if (identity && isIdentityConflict(error)) {
+      return identityConflictResponse(
+        identity,
+        existing.id,
+        "PATCH /api/v1/profile",
+      );
+    }
+    if (error) {
+      return internalErrorResponse("PATCH /api/v1/profile: error", error);
+    }
+  }
+
   if (Object.keys(playerUpdate).length > 0) {
     const { error } = await supabaseAdmin
       .from("players")
@@ -240,17 +297,6 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
         playerIdConflictResponse(error, update) ??
         internalErrorResponse("PATCH /api/v1/profile: error", error)
       );
-    }
-  }
-
-  if (Object.keys(detailsUpdate).length > 0) {
-    const { error } = await supabaseAdmin
-      .from("player_details")
-      .update(detailsUpdate)
-      .eq("player_id", existing.id);
-
-    if (error) {
-      return internalErrorResponse("PATCH /api/v1/profile: error", error);
     }
   }
 

@@ -2,7 +2,15 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import IdentityDocumentFields, {
+  EMPTY_IDENTITY,
+  useIdentityLabel,
+} from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
+import {
+  checkIdentityDocument,
+  type IdentityProblem,
+} from "@/lib/identity/document";
 import { countryName } from "@/lib/reference/countries";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
@@ -71,10 +79,15 @@ function EditForm({
 }) {
   const t = useTranslations("Dependents");
   const tChess = useTranslations("Chess");
+  const tIdentity = useTranslations("Identity");
+  const identityLabel = useIdentityLabel();
   const genderLabel = useGenderLabel();
   const apiErrorText = useApiErrorText();
   const [gender, setGender] = useState("");
   const [nationality, setNationality] = useState("");
+  const [identity, setIdentity] = useState(EMPTY_IDENTITY);
+  const [identityProblem, setIdentityProblem] =
+    useState<IdentityProblem | null>(null);
   const [fideId, setFideId] = useState("");
   const unconfirmedMcfId =
     dependent.national_rating_id != null && !dependent.national_rating_verified
@@ -102,6 +115,17 @@ function EditForm({
     if (dependent.gender == null && gender) body.gender = gender;
     if (dependent.nationality == null && nationality)
       body.nationality = nationality;
+    if (identity.id_type) {
+      const check = checkIdentityDocument(identity, {
+        date_of_birth: dependent.date_of_birth,
+        nationality: dependent.nationality ?? (nationality || null),
+      });
+      if (!check.ok) {
+        setIdentityProblem(check.problem);
+        return tIdentity(`problems.${check.problem}`);
+      }
+      Object.assign(body, identity);
+    }
     for (const [key, raw, label, locked] of [
       ["fide_id", fideId, t("fideId"), dependent.fide_id != null],
       [
@@ -135,6 +159,7 @@ function EditForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (saving) return;
+    setIdentityProblem(null);
     const body = buildBody();
     if (typeof body === "string") {
       setError(body);
@@ -221,6 +246,20 @@ function EditForm({
           />
         )}
       </div>
+
+      {dependent.id_type == null ? (
+        <IdentityDocumentFields
+          idPrefix={idPrefix}
+          value={identity}
+          onChange={setIdentity}
+          problem={identityProblem}
+        />
+      ) : (
+        <LockedValue
+          label={tIdentity("document")}
+          value={identityLabel(dependent)}
+        />
+      )}
 
       <div className="input-row">
         {dependent.fide_id == null ? (
@@ -399,6 +438,8 @@ export default function DependentCard({
 }) {
   const t = useTranslations("Dependents");
   const tChess = useTranslations("Chess");
+  const tIdentity = useTranslations("Identity");
+  const identityLabel = useIdentityLabel();
   const locale = useLocale();
   const genderLabel = useGenderLabel();
   const [mode, setMode] = useState<Mode>("view");
@@ -472,6 +513,10 @@ export default function DependentCard({
           <Detail
             label={t("nationality")}
             value={countryName(dependent.nationality) ?? ""}
+          />
+          <Detail
+            label={tIdentity("document")}
+            value={identityLabel(dependent)}
           />
           <Detail
             label={t("fideId")}

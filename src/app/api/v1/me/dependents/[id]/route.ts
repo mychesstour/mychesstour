@@ -14,6 +14,14 @@ import {
   resolveNewFideId,
   validateProfileFields,
 } from "@/services/profile/profile-fields";
+import {
+  hasIdentityFields,
+  identityConflictResponse,
+  identityInUse,
+  isIdentityConflict,
+  readNewIdentityDocument,
+  type IdentityColumns,
+} from "@/services/profile/identity-document";
 import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
 import {
   dependentErrorResponse,
@@ -124,7 +132,23 @@ async function handlePatch(
     );
   }
 
-  if (Object.keys(update).length === 0 && contactEmailUpdate === null) {
+  let identity: IdentityColumns | null = null;
+  if (hasIdentityFields(body)) {
+    const read = readNewIdentityDocument(
+      body,
+      dependent,
+      update,
+      "PATCH /api/v1/me/dependents/[id]",
+    );
+    if (!read.ok) return read.response;
+    identity = read.columns;
+  }
+
+  if (
+    Object.keys(update).length === 0 &&
+    contactEmailUpdate === null &&
+    identity === null
+  ) {
     return NextResponse.json(
       {
         error: {
@@ -143,6 +167,15 @@ async function handlePatch(
     "PATCH /api/v1/me/dependents/[id]",
   );
   if (idTaken) return idTaken;
+
+  if (identity) {
+    const inUse = await identityInUse(
+      identity,
+      dependent.id,
+      "PATCH /api/v1/me/dependents/[id]",
+    );
+    if (inUse) return inUse;
+  }
 
   const nationalId = await resolveNationalId(
     body,
@@ -166,6 +199,31 @@ async function handlePatch(
     update,
     nationalId.verified,
   );
+  const detailsUpdate = {
+    ...details,
+    ...identity,
+    ...(contactEmailUpdate && { contact_email: contactEmailUpdate.value }),
+  };
+  if (Object.keys(detailsUpdate).length > 0) {
+    const { error } = await supabaseAdmin
+      .from("player_details")
+      .update(detailsUpdate)
+      .eq("player_id", dependent.id);
+    if (identity && isIdentityConflict(error)) {
+      return identityConflictResponse(
+        identity,
+        dependent.id,
+        "PATCH /api/v1/me/dependents/[id]",
+      );
+    }
+    if (error) {
+      return internalErrorResponse(
+        "PATCH /api/v1/me/dependents/[id]: details update failed",
+        error,
+      );
+    }
+  }
+
   if (Object.keys(playerUpdate).length > 0) {
     const { error } = await supabaseAdmin
       .from("players")
@@ -178,23 +236,6 @@ async function handlePatch(
           "PATCH /api/v1/me/dependents/[id]: profile update failed",
           error,
         )
-      );
-    }
-  }
-
-  const detailsUpdate =
-    contactEmailUpdate === null
-      ? details
-      : { ...details, contact_email: contactEmailUpdate.value };
-  if (Object.keys(detailsUpdate).length > 0) {
-    const { error } = await supabaseAdmin
-      .from("player_details")
-      .update(detailsUpdate)
-      .eq("player_id", dependent.id);
-    if (error) {
-      return internalErrorResponse(
-        "PATCH /api/v1/me/dependents/[id]: details update failed",
-        error,
       );
     }
   }

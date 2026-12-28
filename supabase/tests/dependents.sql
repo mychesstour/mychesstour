@@ -92,7 +92,7 @@ BEGIN
   RETURNING id INTO v_t_second;
 
   -- ===== D1 ===============================================================
-  v_res := create_dependent(v_guardian, '  Kai ', 'Child', v_child_dob,
+  v_res := test.create_dependent(v_guardian, '  Kai ', 'Child', v_child_dob,
                             'parent', 'minor', '2026-11-24', 'male', 'MY');
   v_child   := (v_res->>'dependent_id')::uuid;
   v_child_g := (v_res->>'guardianship_id')::uuid;
@@ -135,7 +135,7 @@ BEGIN
   RAISE NOTICE 'D1 PASS: a minor dependent is created in one call';
 
   -- ===== D2 ===============================================================
-  v_res := create_dependent(v_guardian, 'Ada', 'Assisted', v_adult_dob,
+  v_res := test.create_dependent(v_guardian, 'Ada', 'Assisted', v_adult_dob,
                             'carer', 'authorised', '2026-11-24',
                             p_contact_email => '  Ada.Assisted@Example.COM ');
   v_adult := (v_res->>'dependent_id')::uuid;
@@ -148,7 +148,7 @@ BEGIN
     RAISE EXCEPTION 'D2 FAIL: authorised dependent is %', row_to_json(v_row);
   END IF;
 
-  v_res := create_dependent(v_guardian, 'Eve', 'Eighteen', v_just_18_dob,
+  v_res := test.create_dependent(v_guardian, 'Eve', 'Eighteen', v_just_18_dob,
                             'coach', 'authorised', '2026-11-24');
   PERFORM revoke_dependent(v_guardian, (v_res->>'dependent_id')::uuid);
   RAISE NOTICE 'D2 PASS: an authorised adult records the attestation and contact email';
@@ -157,55 +157,55 @@ BEGIN
   SELECT count(*) INTO v_users_before FROM players;
 
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Old', 'Minor', v_adult_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Old', 'Minor', v_adult_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: an adult was added as a minor';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'BASIS_AGE_MISMATCH%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Young', 'Adult', v_child_dob, 'carer', 'authorised', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Young', 'Adult', v_child_dob, 'carer', 'authorised', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: a child was added as authorised';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'BASIS_AGE_MISMATCH%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Just', 'Turned', v_just_18_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Just', 'Turned', v_just_18_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: someone turning 18 today was added as a minor';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'BASIS_AGE_MISMATCH%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'App', 'Ointed', v_adult_dob, 'legal_guardian', 'appointed', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'App', 'Ointed', v_adult_dob, 'legal_guardian', 'appointed', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: an appointed guardianship was created';
   EXCEPTION WHEN invalid_text_representation THEN NULL;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Not', 'Born', v_today + 1, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Not', 'Born', v_today + 1, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: a future date of birth was accepted';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVALID_DEPENDENT%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, '   ', 'Blank', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, '   ', 'Blank', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: a blank first name was accepted';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVALID_DEPENDENT%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'No', 'Terms', v_child_dob, 'parent', 'minor', ' ');
+    PERFORM test.create_dependent(v_guardian, 'No', 'Terms', v_child_dob, 'parent', 'minor', ' ');
     RAISE EXCEPTION 'D3 FAIL: missing Terms were accepted';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVALID_DEPENDENT%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Kid', 'Mail', v_child_dob, 'parent', 'minor', '2026-11-24',
+    PERFORM test.create_dependent(v_guardian, 'Kid', 'Mail', v_child_dob, 'parent', 'minor', '2026-11-24',
                              p_contact_email => 'kid@example.com');
     RAISE EXCEPTION 'D3 FAIL: a minor got a contact email';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'INVALID_DEPENDENT%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Carer', 'Kid', v_child_dob, 'carer', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Carer', 'Kid', v_child_dob, 'carer', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D3 FAIL: a carer was recorded as a minor''s guardian';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
@@ -218,20 +218,20 @@ BEGIN
 
   -- ===== D4 ===============================================================
   BEGIN
-    PERFORM create_dependent(v_managed, 'Sub', 'Dependent', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_managed, 'Sub', 'Dependent', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D4 FAIL: a player with no account added a dependent';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'GUARDIAN_NOT_ELIGIBLE%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(gen_random_uuid(), 'Nobody', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(gen_random_uuid(), 'Nobody', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D4 FAIL: a missing guardian added a dependent';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'GUARDIAN_NOT_ELIGIBLE%' THEN RAISE; END IF;
   END;
   UPDATE users SET deleted_at = now() WHERE id = v_other;
   BEGIN
-    PERFORM create_dependent(v_other, 'Deleted', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_other, 'Deleted', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D4 FAIL: a deleted account added a dependent';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'GUARDIAN_NOT_ELIGIBLE%' THEN RAISE; END IF;
@@ -241,20 +241,20 @@ BEGIN
 
   -- ===== D5 ===============================================================
   BEGIN
-    PERFORM create_dependent(v_guardian, 'kai', 'CHILD', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'kai', 'CHILD', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D5 FAIL: the same active dependent was added twice';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'DEPENDENT_EXISTS%' THEN RAISE; END IF;
   END;
 
-  v_res := create_dependent(v_other, 'Kai', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+  v_res := test.create_dependent(v_other, 'Kai', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
   IF (v_res->>'dependent_id')::uuid = v_child THEN
     RAISE EXCEPTION 'D5 FAIL: another guardian was attached to this guardian''s dependent by name';
   END IF;
 
   PERFORM revoke_dependent(v_guardian, v_child);
   SELECT count(*) INTO v_users_before FROM players;
-  v_res := create_dependent(v_guardian, 'KAI', 'child', v_child_dob,
+  v_res := test.create_dependent(v_guardian, 'KAI', 'child', v_child_dob,
                             'legal_guardian', 'minor', '2026-12-01');
   IF NOT (v_res->>'reactivated')::boolean
      OR (v_res->>'dependent_id')::uuid <> v_child
@@ -348,16 +348,16 @@ BEGIN
   SELECT count(*) INTO v_count FROM guardianships
     WHERE guardian_user_id = v_guardian AND status = 'active';
   FOR v_i IN 1 .. (10 - v_count) LOOP
-    PERFORM create_dependent(v_guardian, 'Cap' || v_i, 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Cap' || v_i, 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
   END LOOP;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Eleventh', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Eleventh', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D7 FAIL: an 11th dependent was created';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'GUARDIANSHIP_LIMIT_REACHED%' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM create_dependent(v_guardian, 'Kai', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM test.create_dependent(v_guardian, 'Kai', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
     RAISE EXCEPTION 'D7 FAIL: a revoked dependent was reactivated past the cap';
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'GUARDIANSHIP_LIMIT_REACHED%' THEN RAISE; END IF;
@@ -377,7 +377,8 @@ BEGIN
     json_build_object('sub', v_guardian_auth, 'role', 'authenticated')::text, true);
   BEGIN
     SET LOCAL ROLE authenticated;
-    PERFORM create_dependent(v_guardian, 'Client', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24');
+    PERFORM create_dependent(v_guardian, 'Client', 'Child', v_child_dob, 'parent', 'minor', '2026-11-24',
+                             'passport', test.id_hash('client'), '0001');
     RAISE EXCEPTION 'D9 FAIL: a client called create_dependent';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;

@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 import type { DependentView } from "@/services/guardianship/dependents";
@@ -15,8 +16,10 @@ const {
   mockFetchFidePlayer,
   mockRatingUpsert,
   mockNationalPlayer,
+  mockIdentityHolder,
 } = vi.hoisted(() => {
   const mockNationalPlayer = vi.fn();
+  const mockIdentityHolder = vi.fn();
   const mockUpsert = vi.fn();
   const mockRatingUpsert = vi.fn();
   const mockOr = vi.fn();
@@ -37,13 +40,19 @@ const {
     mockUpdate,
     mockRatingUpsert,
     mockNationalPlayer,
-    mockFrom: vi.fn(() => ({
+    mockIdentityHolder,
+    mockFrom: vi.fn((table: string) => ({
       update,
       upsert: mockRatingUpsert,
       select: vi.fn(() => ({
         neq: vi.fn(() => ({ or: mockOr })),
         eq: vi.fn(() => ({
-          eq: vi.fn(() => ({ maybeSingle: mockNationalPlayer })),
+          eq: vi.fn(() => ({
+            maybeSingle:
+              table === "player_details"
+                ? mockIdentityHolder
+                : mockNationalPlayer,
+          })),
         })),
       })),
     })),
@@ -114,6 +123,8 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     date_of_birth: "2016-05-01",
     gender: null,
     nationality: null,
+    id_type: null,
+    id_last4: null,
     fide_id: null,
     national_rating_id: null,
     national_rating_verified: false,
@@ -154,6 +165,8 @@ const MINOR_BODY = {
   relationship: "parent",
   basis: "minor",
   accept_terms: true,
+  id_type: "nric",
+  id_number: "160501-14-0001",
 };
 
 const ADULT_BODY = {
@@ -165,10 +178,22 @@ const ADULT_BODY = {
   accept_terms: true,
   authorised_by_player: true,
   contact_email: " Ada@Example.com ",
+  nationality: "sg",
+  id_type: "passport",
+  id_number: "k 1234 567e",
+};
+
+const hashOf = (countryAndNumber: string) =>
+  createHmac("sha256", "dummy").update(countryAndNumber).digest("hex");
+const IDENTITY_TAKEN = {
+  code: "23505",
+  message:
+    'duplicate key value violates unique constraint "uq_player_details_identity"',
 };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockIdentityHolder.mockResolvedValue({ data: null, error: null });
   mockGetClaims.mockResolvedValue({
     data: { claims: { sub: AUTH_SUB } },
     error: null,
@@ -249,6 +274,9 @@ describe("POST /api/v1/me/dependents", () => {
       p_relationship: "parent",
       p_basis: "minor",
       p_terms_version: TERMS_VERSION,
+      p_id_type: "nric",
+      p_id_hash: hashOf("MY:160501140001"),
+      p_id_last4: "0001",
       p_gender: null,
       p_nationality: null,
       p_contact_email: null,
@@ -275,6 +303,10 @@ describe("POST /api/v1/me/dependents", () => {
     expect(mockRpc.mock.calls[0][1]).toMatchObject({
       p_basis: "authorised",
       p_contact_email: "ada@example.com",
+      p_id_type: "passport",
+      p_nationality: "SG",
+      p_id_hash: hashOf("SG:K1234567E"),
+      p_id_last4: "567E",
     });
   });
 
@@ -304,6 +336,13 @@ describe("POST /api/v1/me/dependents", () => {
     [
       "a contact email on a minor",
       { ...MINOR_BODY, contact_email: "kid@example.com" },
+    ],
+    ["no identity document", { ...MINOR_BODY, id_type: undefined }],
+    ["no document number", { ...MINOR_BODY, id_number: " - " }],
+    ["a passport without a nationality", { ...ADULT_BODY, nationality: null }],
+    [
+      "a MyKad number that doesn't match the date of birth",
+      { ...MINOR_BODY, id_number: "160502-14-0001" },
     ],
     ["no player authorisation", { ...ADULT_BODY, authorised_by_player: false }],
   ])("400s for %s", async (_label, body) => {
@@ -386,6 +425,49 @@ describe("POST /api/v1/me/dependents", () => {
     );
     expect(res.status).toBe(status);
     expect((await res.json()).error.code).toBe(code);
+  });
+
+  it.each([
+    [
+      "a player someone manages",
+      { user_id: null, guardianships: [{ status: "active" }] },
+      "already managed by another account",
+    ],
+    [
+      "a player nobody manages",
+      { user_id: null, guardianships: [{ status: "revoked" }] },
+      "nobody manages now",
+    ],
+    [
+      "an account holder",
+      { user_id: "someone", guardianships: [] },
+      "already belongs to another player",
+    ],
+  ])("409s a document of %s", async (_label, player, text) => {
+    mockRpc.mockResolvedValue({ data: null, error: IDENTITY_TAKEN });
+    mockIdentityHolder.mockResolvedValue({
+      data: { player_id: ADULT_ID, player },
+      error: null,
+    });
+    const res = await POST(
+      jsonReq("/api/v1/me/dependents", "POST", MINOR_BODY),
+    );
+    expect(res.status).toBe(409);
+    const { error } = await res.json();
+    expect(error.code).toBe("IDENTITY_IN_USE");
+    expect(error.message).toContain(text);
+    expect(error.message).not.toContain(ADULT_ID);
+  });
+
+  it("500s without the hash key, sending nothing to the database", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubEnv("IDENTITY_HASH_KEY", "");
+    const res = await POST(
+      jsonReq("/api/v1/me/dependents", "POST", MINOR_BODY),
+    );
+    vi.unstubAllEnvs();
+    expect(res.status).toBe(500);
+    expect(mockRpc).not.toHaveBeenCalled();
   });
 
   it("500s on an unexpected database error without leaking it", async () => {
@@ -516,6 +598,52 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     ]) {
       expect(message).toContain(field);
     }
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("stores a missing identity document as a hash and last 4", async () => {
+    const res = await patch({
+      id_type: "nric",
+      id_number: "160501-14-0001",
+    });
+    expect(res.status).toBe(200);
+    expect(mockUpsert).toHaveBeenCalledExactlyOnceWith({
+      id_type: "nric",
+      id_hash: hashOf("MY:160501140001"),
+      id_last4: "0001",
+    });
+  });
+
+  it("refuses a second identity document, or half of one", async () => {
+    expect((await patch({ id_number: "160501140001" })).status).toBe(400);
+    mockGetDependent.mockResolvedValue({
+      ok: true,
+      data: view({ id_type: "nric", id_last4: "0001" }),
+    });
+    const res = await patch({
+      id_type: "passport",
+      id_number: "A12345678",
+    });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.message).toContain("only be set once");
+    expect(mockUpsert).not.toHaveBeenCalled();
+  });
+
+  it("409s another player's document before saving anything", async () => {
+    mockIdentityHolder.mockResolvedValue({
+      data: {
+        player_id: ADULT_ID,
+        player: { user_id: null, guardianships: [{ status: "active" }] },
+      },
+      error: null,
+    });
+    const res = await patch({
+      gender: "male",
+      id_type: "nric",
+      id_number: "160501-14-0001",
+    });
+    expect(res.status).toBe(409);
+    expect((await res.json()).error.code).toBe("IDENTITY_IN_USE");
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
