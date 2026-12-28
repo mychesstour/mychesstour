@@ -115,9 +115,11 @@ See [roles-and-permissions.md](./roles-and-permissions.md) for the full list of 
 - An organization has at most one pending or approved application. Once approved, it can't apply again.
 - An application needs an entity type, the legal registered name, acceptance of the Organizer Agreement, and 1 to 10 documents.
 - A registration number is required, except for an independent organizer or an institution.
+- A company gives its new 12-digit SSM number. The old format (`1234567-X`) is refused, so one company can't appear under two numbers.
 - An admin approves or rejects the application, and a rejection needs a note. A rejected application can be corrected and sent again.
 - Approved organizations can't share a name. Pending ones can.
-- **Planned (#1174):** a company gives its new 12-digit SSM number, not the old format. Approved organizations can't share a registration number, and the admin is warned about a match.
+- Approved organizations can't share a registration number, unless they are different entity types. Spaces, dashes and case don't count. Pending ones can share one, and whichever is approved first gets it. Deleting an organization frees its number.
+- The admin sees a warning on an application whose number another approved or pending organization has, with a link to it. The applicant isn't told, since that would reveal another organization's number.
 - An organization's web address is set at approval and is never given to another organization.
 
 **Staff**

@@ -9,6 +9,7 @@ import { REJECTED_DOCUMENT_DAYS } from "@/lib/organizations/document-retention";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
 import {
   ORG_ENTITY_TYPES,
+  companyRegistrationNumber,
   needsRegistrationNumber,
   type OrgEntityType,
 } from "@/lib/reference/org-entity";
@@ -242,6 +243,15 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
           label: entityConfig.registrationLabel ?? "",
         }),
       );
+      setStatus("error");
+      return;
+    }
+
+    if (
+      entityType === "company" &&
+      !companyRegistrationNumber(registrationNumber)
+    ) {
+      setErrorMessage(t("entity.company.registrationInvalid"));
       setStatus("error");
       return;
     }
@@ -638,8 +648,21 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
                 }}
                 placeholder={t("registrationPlaceholder")}
                 maxLength={100}
+                aria-describedby={
+                  entityType === "company"
+                    ? "registration_number_hint"
+                    : undefined
+                }
                 className="border-border bg-bg-raised font-lato text-text-primary placeholder:text-text-disabled focus:border-gold-bright w-full rounded-md border px-3 py-2.5 text-sm transition-colors focus:outline-none"
               />
+              {entityType === "company" && (
+                <p
+                  id="registration_number_hint"
+                  className="font-lato text-text-muted text-xs"
+                >
+                  {t("entity.company.registrationHint")}
+                </p>
+              )}
             </div>
           )}
 

@@ -602,6 +602,21 @@ describe("ApplyForm — amending a rejected application", () => {
     expect(getAgreementCheckbox().checked).toBe(false);
   });
 
+  it("asks for the new SSM number when the declined one was in the old format", async () => {
+    render(<ApplyForm amend={{ ...AMEND, registrationNumber: "1234567-X" }} />);
+    const input = screen.getByLabelText(/SSM Registration Number/);
+    const hint = document.getElementById(
+      input.getAttribute("aria-describedby")!,
+    );
+    expect(hint?.textContent).toMatch(/new 12-digit number/);
+    acceptAgreement();
+    await submit();
+    expect(
+      screen.getByText(/Please enter your new 12-digit SSM number/),
+    ).toBeDefined();
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+
   it("says when the uploaded documents will be deleted", () => {
     render(<ApplyForm amend={AMEND} />);
     expect(

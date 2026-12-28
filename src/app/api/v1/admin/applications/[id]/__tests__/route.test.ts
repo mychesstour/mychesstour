@@ -177,6 +177,7 @@ describe("GET /api/v1/admin/applications/:id", () => {
       error: null,
     });
     mockFrom.mockReturnValue(mockDetailBuilder);
+    mockAdminRpc.mockResolvedValue({ data: [], error: null });
   });
 
   afterEach(() => {
@@ -208,6 +209,31 @@ describe("GET /api/v1/admin/applications/:id", () => {
       past_tournament_refs: "Penang Open 2025 — 80 participants",
     });
     expect(data).not.toHaveProperty("applications");
+  });
+
+  it("returns the other organizations with the same registration number", async () => {
+    const matches = [
+      { id: "org-2", name: "Georgetown Chess Club", status: "approved" },
+    ];
+    mockAdminRpc.mockResolvedValue({ data: matches, error: null });
+    const res = await GET(makeGetRequest(), {
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    expect((await res.json()).data.registration_number_matches).toEqual(
+      matches,
+    );
+    expect(mockAdminRpc).toHaveBeenCalledWith(
+      "organizations_sharing_registration_number",
+      { p_org_id: APP_ID },
+    );
+  });
+
+  it("returns 500 when the matches can't be read", async () => {
+    mockAdminRpc.mockResolvedValue({ data: null, error: { message: "down" } });
+    const res = await GET(makeGetRequest(), {
+      params: Promise.resolve({ id: APP_ID }),
+    });
+    expect(res.status).toBe(500);
   });
 
   // ── Authentication ────────────────────────────────────────────────────────
@@ -659,6 +685,28 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       const json = await res.json();
       expect(json.error.code).toBe("NAME_TAKEN");
       expect(json.error.message).toMatch(/reject this application/i);
+      await runAfterCallbacks();
+      expect(mockRegisterBank).not.toHaveBeenCalled();
+      expect(mockNotifyReviewed).not.toHaveBeenCalled();
+    });
+
+    it("returns 409 naming the organization that has the registration number", async () => {
+      mockAdminRpc.mockResolvedValue({
+        data: null,
+        error: {
+          code: "P0001",
+          message:
+            "REGISTRATION_NUMBER_TAKEN: an approved organization already has this registration number",
+          details: "Georgetown Chess Club",
+        },
+      });
+      const res = await PATCH(makePatchRequest(), {
+        params: Promise.resolve({ id: APP_ID }),
+      });
+      expect(res.status).toBe(409);
+      const json = await res.json();
+      expect(json.error.code).toBe("REGISTRATION_NUMBER_TAKEN");
+      expect(json.error.message).toContain('"Georgetown Chess Club"');
       await runAfterCallbacks();
       expect(mockRegisterBank).not.toHaveBeenCalled();
       expect(mockNotifyReviewed).not.toHaveBeenCalled();
