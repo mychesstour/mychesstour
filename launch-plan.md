@@ -1,37 +1,30 @@
 # Launch Plan — Open Issues by Phase
 
-> Snapshot: 2026-12-27 afternoon (MYT), the 60 open issues on `mychesstour/mychesstour`.
-> Previous snapshot: 2026-12-15 morning (35 open). Since then 7 issues from the plan have closed and
-> 32 new ones are open. Most of the new ones come from rebuilding the database and from the privacy
-> rules decided on 2026-12-26.
-> - **The schema was rebuilt (#1072).** PR #1187 merged into `staging` on 2026-12-27: 49 tables in
->   178 migration files (`010`–`495`) replace `001`–`007`, and the app has moved onto them. It
->   shipped the same day in `v1.0.0-beta`.
-> - **The platform no longer handles prize money.** Prize funding, awards, claims and returns, and
->   players' bank accounts, are removed. Organizers pay their winners themselves.
-> - **Commission is now by pricing plan:** 7% (minimum RM2) as standard, 5% (minimum RM2) for sports
->   bodies. Entry fees are free or at least RM5 (#1058).
+> Snapshot: 2026-12-28, end of day (MYT), the 58 open issues on `mychesstour/mychesstour`.
+> Previous snapshot: 2026-12-27 afternoon (60 open). Since then 7 issues from the plan have closed and
+> 5 new ones are open. Others were opened and closed in between.
+> - **Staging is reset, seeded and being tested.** The smoke test (#673) has passed 8 of its 21
+>   release gates, on releases up to `v1.1.1-beta`. See [Now](#now-finish-the-smoke-test).
+> - **Signup was broken in `v1.0.0-beta` and `v1.0.1-beta`,** for everyone. The smoke test found it,
+>   and `v1.0.2-beta` fixed it (PR #1190). The unit and SQL tests had all passed.
+> - Four betas shipped: `v1.0.1-beta` (reads through the session client #966), `v1.0.2-beta` (the
+>   signup fix, MCF ratings #1007 and unlisted MCF IDs #1192), `v1.1.0-beta` (identity documents
+>   #1037, complete profiles #1199, #1053, #1070, #1174, #1186, #1191, #1198) and `v1.1.1-beta`
+>   (#1210, #1212, #1214, #1215, #1216, #1218).
+> - **Merged but not released:** #1193 (unlisted FIDE IDs, PR #1208, migration `512`) and #1213 (jump
+>   to the first form error, PR #1224). Staging gets them with the next release.
+> - **MCF ratings are on staging.** The first import, on 2026-12-27, added 3,670 players, so an
+>   MCF-rated tournament no longer refuses everyone.
+> - **CHIP Send still doesn't work on staging.** The payout run failed again on 2026-12-28 with
+>   `balance: null`, as it has every day since 2026-12-10. It now blocks the payout gates of the
+>   smoke test. See #1054.
 > - **[business-rules.md](docs/wiki/business-rules.md)** lists every rule in plain words. Rules marked
->   **Planned** there are decided but not built, and are the open issues below.
-> - Three betas shipped: `v0.18.6-beta` (Malay release notes #929, PostHog relay #757, Sentry titles
->   #946), `v0.18.7-beta` (CHIP Send checksum version 2 #947, and the fixed-IP proxy #1054) and
->   `v1.0.0-beta` (the revised schema #1072).
-> - **Staging was reset for it.** On 2026-12-27 at 07:09 UTC all 178 migrations were applied and
->   `v1.0.0-beta` was deployed, but the database was still empty: no accounts, no tournaments, and no
->   read access for the QA role. See [Now](#now-finish-the-staging-reset).
-> - **CHIP Send still doesn't work on staging.** The daily payout run has failed every day since
->   2026-12-10. That includes the two runs after `v0.18.7-beta`, on 2026-12-26 and 2026-12-27, both
->   with `balance: null`. See #1054.
-> - Closed: #861, #901, #929, #947 and #1006 (done), #467 (duplicate of #1007) and #584 (not planned:
->   a nominee can't withdraw, see #1177).
-> - Moved: #1007 (MCF ratings) from phase 3 to phase 2. Without it, nobody can enter an MCF-rated
->   tournament.
-> - Confirmed: production's `waitlist` has RLS on, and `anon` and `authenticated` hold INSERT only
->   (#949). Production has had no CLI push yet.
-> - Correction: the last snapshot said PR #1016 was closed unmerged. It was merged on 2026-12-15.
->   **Staging now migrates and deploys only when a release is published**, not on every push.
-> - Open PRs: #987 (#632) and #770 (#753), both in conflict with `staging`, and four Dependabot bumps
->   (#534, #578, #811, #812).
+>   **Planned** there are decided but not built, and are among the open issues below.
+> - Closed from the plan: #966, #1007, #1037, #1053, #1070, #1174 and #1186.
+> - New: #1228 in phase 2, and #1209, #1211, #1227 and #1229 in phase 3.
+> - Open PRs: #1226 (overlapping schedule items, ready to merge; its issue #1225 is already closed),
+>   #987 (#632) and #770 (#753), both in conflict with `staging`, and four Dependabot bumps (#534,
+>   #578, #811, #812).
 >
 > **Refund policy:** a player is refunded only when the tournament is cancelled, when they turn down
 > new dates, or when an entry was paid for twice. There are no refunds for withdrawing or for a venue
@@ -45,9 +38,9 @@
 |---|---|
 | [0. Server migration](#0-server-migration) | 0 (done) |
 | [1. Staging pre-launch](#1-staging-pre-launch) | 3 |
-| [2. Production pre-launch](#2-production-pre-launch) | 34 |
-| [3. Production post-launch](#3-production-post-launch) | 23 |
-| **Total** | **60** |
+| [2. Production pre-launch](#2-production-pre-launch) | 29 |
+| [3. Production post-launch](#3-production-post-launch) | 26 |
+| **Total** | **58** |
 
 ---
 
@@ -63,14 +56,10 @@ Nothing is left in this phase.
 
 ### Still to do by hand
 
-- Set `CLOUDFLARE_EMAIL_API_TOKEN` on the staging Worker, its Previews Base and the production
-  Worker. PR #837 needs it to send. #846 (a helper invitation on staging at v0.12.4, after #837,
-  that saved but didn't send) suggests staging doesn't have it yet. PR #859 closed #846 by
-  renaming the button, which doesn't fix sending. Sentry issue MY-CHESS-TOUR-Q (`Failed to send
-  helper invitation email: [object Object]`, listed in #946) is more evidence that sending fails
-  on staging. Since PR #1024 that event is titled with Cloudflare's actual refusal, so the next
-  failed send says why. Check the Worker's secrets and that event before treating it as a code
-  bug. The commission-change emails (#858) need it too.
+- Set `CLOUDFLARE_EMAIL_API_TOKEN` on the production Worker, and check that the staging Worker's
+  Previews Base has it. Staging itself sends: signup and registration emails arrived in the smoke
+  test (#673). A helper invitation, which failed to send at v0.12.4 (#846), isn't ticked there
+  yet. If it fails again, Sentry titles the event with Cloudflare's refusal since PR #1024.
 - Finish #934 by hand. The build-hook secret, the Netlify sites and team, the `RESEND_*`
   secrets and the Resend account are deleted (ticked in PR #940). Left: check that the CHIP
   Collect and Send webhooks don't still point at `*.netlify.app` (part of #928), then drop the
@@ -110,27 +99,29 @@ Nothing is left in this phase.
 
 ## 1. Staging pre-launch
 
-Needed before staging opens for public testing. Every feature planned for the beta is built and
-`v1.0.0-beta` is on staging. What's left is getting CHIP Send to answer, then testing it all.
+Needed before staging opens for public testing. Every feature planned for the beta is built and on
+staging. What's left is getting CHIP Send to answer, and finishing the smoke test.
 
-### Now: finish the staging reset
+### Now: finish the smoke test
 
-The database is rebuilt and the new app is deployed. Left, from
-[database-migrations.md](docs/wiki/database-migrations.md#resetting-a-database) (checked on
-2026-12-27 at 07:09 UTC):
+The reset is done: migrated, seeded, and the QA role applied. Next:
 
-1. Run `supabase/staging/seed.sql`, then `apply_qa_readonly_role.sql` with `COMMIT`.
-2. Run **Refresh FIDE ratings** by hand. Its last three monthly runs failed (the latest, on
-   2026-12-02, had no site URL set). The next scheduled run is on 2 January.
-3. Click through the four flows the release notes name first: signing up, applying as an organizer,
-   publishing a tournament with a late fee, and paying for an entry.
+1. Merge PR #1226, then publish a release. It brings #1193, #1213 and #1225 to staging, with
+   migrations `512` and `513`. No reset is needed.
+2. Get CHIP Send to answer (#1054). The payout, early payout and bank account gates wait for it.
+3. After that release, run **Refresh FIDE ratings** by hand. Every monthly run so far, August to
+   December, has failed, and it now also confirms unlisted FIDE IDs (#1193). The next scheduled run is on 2 January, along
+   with the MCF import.
+4. Check that **Tournament requests**, the new daily job (#1186), succeeds. It hadn't run yet at
+   this snapshot.
+5. Work through the 13 gates left in #673.
 
 ### Must
 
 | # | Issue | Why it gates opening |
 |---|---|---|
-| #1054 | Send CHIP Send API calls through a static-IP proxy | The proxy runs on Fly.io (PRs #1179, #1184, #1185) and requests are signed with version 2 (#947), but the payout run still gets no balance. The proxy itself is up (checked on 2026-12-27), so the cause is the token, CHIP's allowlist or the CHIP keys. To find out which, run `chip_send GET /send/accounts` through the proxy with the sandbox key. An empty 403 means CHIP hasn't allowed `209.198.245.223` yet, an empty 401 means the proxy refused the token, and a 401 with a message means CHIP refused the key or signature ([answers](docs/wiki/chip-send-proxy.md#check-it)). Then test a bank account registration, a balance top-up and a payout from the deployed Worker. The production half is in [phase 2](#go-live-operations). |
-| #673 | Smoke test staging before opening the first beta release | The run sheet was rewritten on 2026-12-27 for the new schema and all earlier ticks were cleared, so **start from scratch** on `v1.0.0-beta`. #1187 passed its unit and SQL tests, but nobody has clicked through it in a browser, and real emails and CHIP weren't tested. The payout, early payout and bank account steps need #1054 first. |
+| #1054 | Send CHIP Send API calls through a static-IP proxy | The proxy runs on Fly.io (PRs #1179, #1184, #1185) and requests are signed with version 2 (#947), but the payout run still gets no balance. The proxy itself is up (checked on 2026-12-28), so the cause is the token, CHIP's allowlist or the CHIP keys. To find out which, run `chip_send GET /send/accounts` through the proxy with the sandbox key. An empty 403 means CHIP hasn't allowed `209.198.245.223` yet, an empty 401 means the proxy refused the token, and a 401 with a message means CHIP refused the key or signature ([answers](docs/wiki/chip-send-proxy.md#check-it)). Then test a bank account registration, a balance top-up and a payout from the deployed Worker. The production half is in [phase 2](#go-live-operations). |
+| #673 | Smoke test staging before opening the first beta release | **8 of 21 gates passed:** signup and login, a paid checkout, a free entry, identity documents, language, access control, bug reports and the legal pages. **Left:** several players in one checkout, the other CHIP sandbox scenarios, a price change at checkout, capacity, cancellation, new dates, organizer onboarding, the Organizer Agreement, create and publish, payout, early payout, winners and OKU consent. The rest of the checklist (45 items) and most environment checks haven't been started. |
 
 ### Should, since testers will hit it in the first session
 
@@ -138,9 +129,9 @@ The database is rebuilt and the new app is deployed. Left, from
 |---|---|---|
 | #753 | [User report] User has to click `Edit Profile` twice to update their info | PR #770 is from before the i18n move and the new schema, and conflicts. A fresh branch on the `[locale]` routes is probably quicker than a rebase. |
 
-#673 also lists the known issues to fix first or name in the release notes: #753, #847, #917, #1026,
-#1180 and #1186. Of these, consider doing the first part of #1180 before opening: taking age and the
-OKU badge off the public profile. Testers are real people, and OKU status is health data.
+Known issues to fix first or name in the release notes: #753, #847, #917, #1026 and #1180. Of these,
+consider doing the first part of #1180 before opening: taking age and the OKU badge off the public
+profile. Testers are real people, and OKU status is health data.
 
 The waitlist was invited to the limited beta on `v0.14.0-beta` (#290). The reset deleted every
 account, so tell those testers to sign up again.
@@ -187,6 +178,17 @@ Then, in `v0.18.7-beta`: #947 (CHIP Send checksum version 2, PR #986) and #1071 
 `duitnow_qr` code removed, PR #1178).
 Then, in `v1.0.0-beta`: the revised schema (#1072, PR #1187), which also closes #901 (a player can
 win only one prize per tournament). PR #941 is superseded.
+Then, in `v1.0.1-beta`: #966 (user-scoped reads go through the session client, PR #1189, ADR 0039).
+Then, in `v1.0.2-beta`: the signup fix (PR #1190), #1007 (MCF ratings, PR #1194, ADR 0040), #1192 (an
+MCF ID that isn't listed yet, PR #1195, ADR 0041) and English and Malay legal texts with equal effect
+(PR #1197).
+Then, in `v1.1.0-beta`: #1037 (identity documents, PR #1200, ADR 0042), #1199 (a complete profile
+before registering, PR #1201), #1186 (registration paused while a cancellation waits, PR #1207),
+#1174 (one organization per registration number, PR #1206), #1053 (OKU review tied to the card the
+admin saw, PR #1205), #1070 (time control delay, PR #1204), #1191 (password checklist, PR #1202) and
+#1198 (flags on Windows, PR #1203).
+Then, in `v1.1.1-beta`: #1210, #1212, #1214, #1215, #1216 and #1218 (PRs #1217 and #1219–#1223),
+all found while testing.
 
 ---
 
@@ -210,7 +212,7 @@ Needed before real money and real users. Staging testing covers some of these al
 
 | # | Issue | Notes |
 |---|---|---|
-| #632 | Automate db migrations for production | See above. Left by hand: the first push, then `GRANT INSERT ON public.waitlist TO anon, authenticated` straight after it, because `010_privileges.sql` revokes what `master`'s form needs ([steps](docs/wiki/database-migrations.md#first-push-once)). Then add `PRODUCTION_DATABASE_URL` to the `production` environment, and let that environment admit `v*` tags as well as `master`. When PR #987 was written, on 2026-12-13, neither was set. |
+| #632 | Automate db migrations for production | See above. Left by hand: the first push, then `GRANT INSERT ON public.waitlist TO anon, authenticated` straight after it, because `010_privileges.sql` revokes what `master`'s form needs ([steps](docs/wiki/database-migrations.md#first-push-once)). Then add `PRODUCTION_DATABASE_URL` to the `production` environment, and let that environment admit `v*` tags as well as `master`. On 2026-12-28 neither was done: the environment has no secrets and admits only `master`. |
 | #790 | Update the site metadata at launch | The old tagline is already gone. At launch, remove the "Coming Soon" text with the waitlist page (#822), decide on the site description, and check the link preview on the production domain. |
 | #928 | Review and update CHIP Collect and Send webhooks for staging and production | Dashboard and secrets work. Collect needs the purchase, refund and chargeback events. Send needs `bank_account_status`, `send_instruction_status` and `budget_allocation_status`. Check each public key against its Worker secret, remove stale Netlify or preview hosts, and send a test delivery. A bad signature on the Send route returns 200 and is only logged. |
 | #1054 | CHIP Send proxy, production half *(counted in phase 1)* | Get `209.198.245.223` on CHIP's production allowlist, set production's `CHIP_SEND_PROXY_TOKEN`, and add a second machine at launch. |
@@ -223,6 +225,16 @@ Needed before real money and real users. Staging testing covers some of these al
 
 ### Still to do by hand
 
+- **`IDENTITY_HASH_KEY` (#1037):** give the production Worker its own value, and keep a copy somewhere
+  safe **before the first player signs up**. It can never change: a new key means asking every player
+  for their document again.
+- **Scheduled jobs (#835):** at launch, point `cron-call.yml` at production. It needs an environment of
+  its own that admits `staging` and holds production's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL`.
+- **MCF ratings (#1007):** once the jobs call production, run **Import MCF ratings** by hand. Until
+  then its list is empty, and every MCF ID is saved as unconfirmed.
+- **Organizer page promises:** `/organizations` advertises registration trends (#1209), and
+  announcements and schedule updates to players (#1211, #1173). None are built. Take out what isn't
+  ready by launch.
 - **Search Console (#647):** add a **Domain** property for `mychesstour.com` with the shared ops
   Google account, add its `google-site-verification` TXT record in Cloudflare DNS, verify, and
   list the record in `infrastructure.md`. At launch, submit `https://www.mychesstour.com/sitemap.xml`.
@@ -240,17 +252,17 @@ Needed before real money and real users. Staging testing covers some of these al
 
 The rules were decided in the #861 review and on 2026-12-26. The database part of several is already
 in place. They're listed roughly in build order; the notes say which ones need another first.
+#1037 (identity documents) shipped in `v1.1.0-beta`, before any real player signed up.
 
 | # | Issue | Notes |
 |---|---|---|
 | #1180 | Stop showing players' age and OKU status publicly | Approved OKU status is health data, and the consent players give says only organizers see it. Also adds OKU prizes, marked by the organizer and won only by verified players. |
 | #1181 | End organizers' access to players' data once results are final | The list and its export close on the 3rd day after the tournament ends. Needs a clause in the Organizer Agreement (#917). |
-| #1037 | Collect an identity document for every player | One person, one player record. Stores a scrambled number and the last 4 digits only. Needs a server secret that can't change later. Build it before real players sign up, so nobody has to be asked again. |
 | #1050 | Purge soft-deleted accounts 30 days after deletion starts | An account that has paid is closed instead, and its payment records are kept for 7 years. Until then, support follows the by-hand steps in `account-deletion.md`. |
 | #1051 | Cancel a pending account deletion by signing in within 30 days | Signing in already cancels it. Left: sign the user out everywhere, check that a token refresh doesn't count as a sign-in, and tell the user. |
 | #1052 | Email the user when account deletion starts, is cancelled, and completes | After #1050 and #1051. |
 | #1041 | Show "Deleted player" for a winner who was deleted | Only the display is left. Goes with #1050. |
-| #1038 | Let a new account claim an orphaned dependent profile, with admin approval | Needs #1037. The table and permissions exist. |
+| #1038 | Let a new account claim an orphaned dependent profile, with admin approval | Can start: it needed #1037, which has shipped. The table and permissions exist. |
 | #1039 | Purge orphaned dependent profiles 30 days after they are orphaned | After #1038, so a pending claim is respected. Shares its rules with #1050. |
 | #1172 | Purge ended invitations after 30 days | Settle what happens to the address in the audit log first. |
 
@@ -270,8 +282,8 @@ schema was then written again from the result, one table per PR (#1122–#1170),
   the platform.
 - **Money:** every movement is now an entry in one `ledger`.
 - **Permissions** are split per operation (ADR 0037).
-- **Follow-ups:** #1053 is in [integrity](#integrity-security--quality). #959, #966, #967 and
-  #1055–#1057 are in phase 3.
+- **Follow-ups:** #966 and #1053 have shipped. #959, #967 and #1055–#1057 are in phase 3.
+- **New migrations** are numbered from `501`. Staging has them up to `511`.
 
 The migrations don't create the `waitlist` table, which exists only in production. Decide at launch
 whether to email the list again (#290), then drop the table by hand.
@@ -292,14 +304,15 @@ are closed.
 
 | # | Issue | Notes |
 |---|---|---|
-| #917 | Align the Terms, Privacy Policy and Organizer Agreement with the app before launch | #1187 re-dated all three to 2026-12-27, took out platform prizes and players' bank accounts, and set 90 days' notice for a commission increase. Main gaps left: (1) the refund policy; (2) service providers missing from Privacy §7 (Supabase, Cloudflare, Upstash, Fly.io, Zoho, Lichess, GitHub); (3) what is shown publicly, dependents under 18 included; (4) payout timing, chargebacks and venue changes in the Agreement; (5) no clause on ending the partnership; (6) the promise of 14 days' notice of changes, which the app can't send. |
+| #917 | Align the Terms, Privacy Policy and Organizer Agreement with the app before launch | #1187 took out platform prizes and players' bank accounts, and set 90 days' notice for a commission increase. The Terms and Privacy Policy are now dated 2026-12-28 and cover identity documents; the Agreement is still dated 2026-12-27. Main gaps left: (1) the refund policy; (2) service providers missing from Privacy §7 (Supabase, Cloudflare, Upstash, Fly.io, Zoho, Lichess, GitHub); (3) what is shown publicly, dependents under 18 included; (4) payout timing, chargebacks and venue changes in the Agreement; (5) no clause on ending the partnership; (6) the promise of 14 days' notice of changes, which the app can't send. |
 | #1068 | Legal: Organizer Agreement for pricing plans, the RM2 minimum and the RM5 minimum entry fee | **Before real money.** Left: what each plan is, the launch promotion, no charge for payouts or refunds, and the RM5 minimum fee. Do it with #917, so organizers accept a new version once. |
-| #1026 | Review the Bahasa Melayu text with a native speaker before launch | About 2,000 UI strings, 110 email strings, the legal pages and the release notes. Also rename "Bahasa Malaysia" to "Bahasa Melayu" everywhere (decided 2026-12-15). Do it after the text above has settled. |
-| #383 | Compliance: CHIP Send Review — 7. Supporting Documents / Materials | The last open section of the review, which gates #123. The payment, payout and refund flows are ready. Left: one page on organizer onboarding and checks, a player onboarding page, and screenshots taken after the staging reset. Send the legal pages after #917. Tell CHIP that Send only pays organizers their net entry fees. |
+| #1026 | Review the Bahasa Melayu text with a native speaker before launch | About 2,000 UI strings, 110 email strings, the legal pages and the release notes. Also rename "Bahasa Malaysia" to "Bahasa Melayu" everywhere (decided 2026-12-15). The English and Malay legal texts now have equal effect (PR #1197), so the Malay has to mean exactly the same. Do it after the text above has settled. |
+| #383 | Compliance: CHIP Send Review — 7. Supporting Documents / Materials | The last open section of the review, which gates #123. The payment, payout and refund flows are ready. Left: one page on organizer onboarding and checks, a player onboarding page, and screenshots from staging, which can be taken now that it is reset. Send the legal pages after #917. Tell CHIP that Send only pays organizers their net entry fees. |
 
-**For a lawyer:** the English and Malay legal pages, the personal data rules in
-[business-rules.md](docs/wiki/business-rules.md#personal-data), and whether 60 months of inactivity is
-allowed (#1182). **For an accountant:** how the 7 years for payment records are counted (#1050).
+**For a lawyer:** the English and Malay legal pages, whether they can have equal effect with no rule
+for settling a difference, the personal data rules in
+[business-rules.md](docs/wiki/business-rules.md#personal-data), and whether 60 months of inactivity
+is allowed (#1182). **For an accountant:** how the 7 years for payment records are counted (#1050).
 
 #670 (every published legal version readable at its own URL, PR #914, ADR 0034) is closed. Before
 launch, a text change re-dates the document and every organization accepts the Agreement again.
@@ -313,10 +326,9 @@ closed. #668 (prize claim deadline) no longer applies.
 
 | # | Issue | Notes |
 |---|---|---|
-| #1186 | Pause registration while a cancellation request waits, and close unreviewed requests when the tournament starts | Today players can still pay while a cancellation is waiting, and a request can be approved after the tournament was played, which refunds everyone. Admins also aren't emailed about new requests. |
-| #1174 | Allow each registration number only once among approved organizations | The same company can be approved twice under different names. Companies give their 12-digit SSM number. |
-| #1007 | Import MCF national ratings | `national_players` starts empty, and an MCF ID has to be in it before a player can add it. An MCF-rated tournament refuses anyone without an MCF ID, so **nobody can enter one** until this is done. If it can't be ready, hide the "MCF rated" option for launch. |
 | #687 | Update the CHIP interfaces | The rate limits are documented. Left: the Collect, Send and webhook types. |
+
+#1007, #1174 and #1186 shipped in `v1.0.2-beta` and `v1.1.0-beta`.
 
 Shipped in `v0.17.0-beta` and still in use, some of it changed by #1187:
 - #498 (PR #921): a refund made in the CHIP dashboard is booked automatically.
@@ -351,25 +363,25 @@ the next day.
 
 | # | Issue | Notes |
 |---|---|---|
-| #1053 | Tie an OKU review to the card the admin saw | A player can replace the card while an admin is looking at it, and the new one is approved unseen. Small fix. |
-| #918 | Add integration tests that run routes and services against a real local database | The layer between the mocked unit tests and the SQL tests. Worth more now that the app has moved to 49 new tables. Checkout and cancellation refunds come first. |
+| #918 | Add integration tests that run routes and services against a real local database | The layer between the mocked unit tests and the SQL tests. The signup failure in `v1.0.0-beta` passed both of those. Signup, checkout and cancellation refunds come first. |
 | #471 | Add end-to-end tests on critical and high risk flows | |
 
-#470 (audit attribution), #286 (plus signs in email addresses) and #781 (unique FIDE and MCF IDs,
-PR #806) are closed.
+#1053 (OKU review), #470 (audit attribution), #286 (plus signs in email addresses) and #781 (unique
+FIDE and MCF IDs, PR #806) are closed.
 
 ### UX polish
 
 | # | Issue | Notes |
 |---|---|---|
-| #1070 | Show the time control's delay on public tournament views when it's above 0 | A "90 min + 10 sec delay" tournament shows as "90 min", so players see the wrong time control before they pay. |
+| #1228 | Send one confirmation email per checkout, with each player's fee and the total paid | Today the payer gets one email per player, and none shows the total. Paid and free checkouts. |
 | #847 | [User report] Invitations to existing accounts are only reachable by email | Organization invitations now show on `/my`. Left: helper invitations, in the same panel. |
 | #358 | Add info tooltip to Pending card in organiser tournament view | |
 
+#1070 (time control delay) is closed, and so are the older ones:
 #791 (email template review, PR #837), #191 (name field examples), #780 (gender icon colours, PR
 #804), #671 (deferred bank details on the organization application), #672 (organization name
 checked as it's typed), #361 (Manage button feedback) and #849 (payer, date and venue on the CHIP
-receipt, PR #863) are closed.
+receipt, PR #863).
 
 ---
 
@@ -391,7 +403,9 @@ Each of these has a workable interim (manual process, Supabase dashboard, or sim
 | # | Issue | Interim / notes |
 |---|---|---|
 | #1177 | Settle the payout nomination before a tournament is published | Today the choice locks at the first payment or the start date, and a nomination not accepted by then lapses. |
-| #1173 | Email registered players when an organizer changes a published tournament | The tournament page shows the new values. Cancellations and new dates already send emails. |
+| #1173 | Email registered players when an organizer changes a published tournament | The tournament page shows the new values. Cancellations and new dates already send emails. Also promised on the organizer page. |
+| #1211 | Let organizers send announcements to a tournament's registered players | Organizers have no way to reach their players. The organizer page promises this, so build it or take the text out by launch. Still to decide: the limit, when sending closes and where replies go. |
+| #1209 | Show registration trends on the organizer dashboard | The dashboard shows totals only. Also promised on the organizer page. |
 | #1176 | Let organizers delete tournament drafts, and delete drafts left unedited for 90 days | Drafts just stay. |
 | #959 | Let an organization owner transfer ownership | Support swaps the two roles by hand, in one transaction. #1050 will refuse to delete an owner's account, so owners need this or #676 to leave. |
 | #676 | Allow organizer to delete organization | Support handles it. The rules were decided on 2026-12-25. |
@@ -405,6 +419,15 @@ Each of these has a workable interim (manual process, Supabase dashboard, or sim
 (archived tournaments page, PR #933) shipped in `v0.18.0-beta`. #582 (re-apply after rejection) has
 shipped as amend-and-resubmit. #504, #505 and #506 shipped with phase 1. #509, #510, #581, #584, #590
 and #117 are closed as not planned.
+
+### UX polish
+
+Both came in through the bug report button on `v1.1.1-beta`.
+
+| # | Issue | Interim / notes |
+|---|---|---|
+| #1229 | [User report] Hide the MCF ID and rating in the starting rank of a tournament that isn't MCF-rated | Display only: the columns appear where they mean nothing. |
+| #1227 | [User report] Schedule titles should be on the left, followed by the times | Layout only. |
 
 ### Infrastructure & compliance
 
@@ -424,7 +447,6 @@ cache for participant counts) is closed as not planned.
 
 | # | Issue | Interim / notes |
 |---|---|---|
-| #966 | Read user-scoped data through the session client | The admin-client reads are safe in the meantime, just broader than needed. Do the winners tab with #1041. |
 | #1055 | Limit documents to 10 in `create_organization_application` | The API already checks it. |
 | #279 | Refactor UI using shadcn | |
 | #1035 | Review Claude memory | No description. Not part of the launch. |
