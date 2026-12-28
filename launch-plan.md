@@ -246,7 +246,7 @@ in place. They're listed roughly in build order; the notes say which ones need a
 | #1180 | Stop showing players' age and OKU status publicly | Approved OKU status is health data, and the consent players give says only organizers see it. Also adds OKU prizes, marked by the organizer and won only by verified players. |
 | #1181 | End organizers' access to players' data once results are final | The list and its export close on the 3rd day after the tournament ends. Needs a clause in the Organizer Agreement (#917). |
 | #1037 | Collect an identity document for every player | One person, one player record. Stores a scrambled number and the last 4 digits only. Needs a server secret that can't change later. Build it before real players sign up, so nobody has to be asked again. |
-| #1050 | Purge soft-deleted accounts 30 days after deletion starts | An account that has paid is closed instead, and its payment records are kept for 7 years. Until then, support follows the by-hand steps in `account-deletion.md`. |
+| #1050 | Purge soft-deleted accounts 30 days after deletion starts | An account that has paid is closed instead, and its payment records are kept for 7 years. Support starts a deletion as in `account-deletion.md`. |
 | #1051 | Cancel a pending account deletion by signing in within 30 days | Signing in already cancels it. Left: sign the user out everywhere, check that a token refresh doesn't count as a sign-in, and tell the user. |
 | #1052 | Email the user when account deletion starts, is cancelled, and completes | After #1050 and #1051. |
 | #1041 | Show "Deleted player" for a winner who was deleted | Only the display is left. Goes with #1050. |
