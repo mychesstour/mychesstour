@@ -243,6 +243,48 @@ describe("CompleteProfilePrompt", () => {
     });
   });
 
+  it("saves unlisted FIDE and MCF IDs once the player confirms each number", async () => {
+    const refuse = (code: string) =>
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        json: vi.fn().mockResolvedValue({ error: { code, message: code } }),
+      });
+    const onSaved = vi.fn();
+    render(
+      <CompleteProfilePrompt
+        missing={["fide_id", "national_rating_id"]}
+        onSaved={onSaved}
+      />,
+    );
+    const save = async (name: string) =>
+      act(async () => {
+        fireEvent.click(screen.getByRole("button", { name }));
+      });
+    const keep = "The number is right, save it";
+    const [fide, mcf] = screen.getAllByRole("textbox");
+    fireEvent.change(fide, { target: { value: "35700001" } });
+    fireEvent.change(mcf, { target: { value: "261200098" } });
+
+    refuse("MCF_ID_UNLISTED");
+    await save("Save & Continue");
+    refuse("FIDE_ID_UNLISTED");
+    await save(keep);
+    expect(screen.getByText("FIDE_ID_UNLISTED")).toBeDefined();
+    expect(onSaved).not.toHaveBeenCalled();
+
+    await save(keep);
+    expect(JSON.parse(mockFetch.mock.calls[2][1].body)).toEqual({
+      fide_id: 35700001,
+      accept_unlisted_fide_id: true,
+      national_rating_id: 261200098,
+      accept_unlisted_national_rating_id: true,
+    });
+    expect(onSaved).toHaveBeenCalledWith({
+      fide_id: 35700001,
+      national_rating_id: 261200098,
+    });
+  });
+
   it("surfaces the API error message when the PATCH fails", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,

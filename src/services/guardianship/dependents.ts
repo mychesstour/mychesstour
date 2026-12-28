@@ -28,6 +28,7 @@ interface DependentProfile extends IdentityOnFile {
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;
+  fide_rating_verified: boolean;
   national_rating_id: number | null;
   national_rating_verified: boolean;
   title: ChessTitle | null;
@@ -74,7 +75,7 @@ interface DependentRow {
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   created_at,
   dependent:players!dependent_player_id(id, first_name, last_name, user_id,
-    ...player_details(contact_email, date_of_birth, id_type, id_last4), gender, nationality, fide_id, national_rating_id, national_rating_verified, oku:oku_verifications(status, review_note),
+    ...player_details(contact_email, date_of_birth, id_type, id_last4), gender, nationality, fide_id, fide_rating_verified, national_rating_id, national_rating_verified, oku:oku_verifications(status, review_note),
     fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
@@ -98,6 +99,7 @@ function toDependentView(row: DependentRow): DependentView | null {
     id_type: profile.id_type ?? null,
     id_last4: profile.id_last4 ?? null,
     fide_id: profile.fide_id ?? null,
+    fide_rating_verified: profile.fide_rating_verified,
     national_rating_id: profile.national_rating_id ?? null,
     national_rating_verified: profile.national_rating_verified,
     title: ratings.title,

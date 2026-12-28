@@ -11,7 +11,7 @@ import {
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   playerIdConflictResponse,
-  resolveNewFideId,
+  resolveFideId,
   validateProfileFields,
 } from "@/services/profile/profile-fields";
 import {
@@ -185,20 +185,19 @@ async function handlePatch(
   );
   if (!nationalId.ok) return nationalId.response;
 
-  if (update.fide_id != null && update.fide_id !== dependent.fide_id) {
-    const fide = await resolveNewFideId(
-      request,
-      guardianId,
-      update.fide_id,
-      async () => dependent,
-    );
-    if (!fide.ok) return fide.response;
-  }
-
-  const { players: playerUpdate, details } = splitProfileUpdate(
+  const fideId = await resolveFideId(
+    request,
+    guardianId,
+    body,
     update,
-    nationalId.verified,
+    dependent,
   );
+  if (!fideId.ok) return fideId.response;
+
+  const { players: playerUpdate, details } = splitProfileUpdate(update, {
+    fideId: fideId.verified,
+    nationalId: nationalId.verified,
+  });
   const detailsUpdate = {
     ...details,
     ...identity,

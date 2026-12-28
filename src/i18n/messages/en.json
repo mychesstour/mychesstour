@@ -356,10 +356,12 @@
     "pending": "not started"
   },
   "Chess": {
-    "mcfIdUnconfirmed": "{id} (not confirmed yet)",
+    "idUnconfirmed": "{id} (not confirmed yet)",
+    "fideIdUnconfirmedNote": "not confirmed yet",
+    "fideIdUnconfirmedHint": "FIDE hasn't listed this ID under the player's name yet. We check every month and confirm it once it's listed. Until then it can still be corrected.",
     "mcfIdUnconfirmedNote": "MCF ID {id}, not confirmed by MCF yet",
     "mcfIdUnconfirmedHint": "MCF hasn't listed this ID under the player's name yet. We check every month and confirm it once it's listed. Until then it can still be corrected.",
-    "mcfIdKeepUnlisted": "The number is right, save it",
+    "idKeepUnlisted": "The number is right, save it",
     "format": {
       "rapid": "Rapid",
       "blitz": "Blitz",
@@ -2044,7 +2046,7 @@
     "validEmail": "Enter a valid email address.",
     "claimLinkUsed": "This link can't be used any more. Ask whoever sent it for a new one.",
     "fideUnavailable": "We couldn't reach FIDE to check this FIDE ID. Please try again in a few minutes.",
-    "fideNotFound": "FIDE ID {id} was not found on FIDE. Please check the number.",
+    "fideUnlisted": "FIDE ID {id} was not found on FIDE. Please check the number. If it's right, for example because you got it recently, save it again. We'll confirm it once FIDE lists it under the player's name.",
     "mcfUnlisted": "MCF ID {id} isn't on MCF's rating list yet. Please check the number. If it's right, for example because you joined MCF recently, save it again. We'll confirm it once MCF lists it.",
     "mcfNameMismatch": "MCF ID {id} is registered to {name}, which doesn't match the name on this profile. Please check the number. If it is the right ID, contact {email}.",
     "fideNameMismatch": "FIDE ID {id} is registered to {name}, which doesn't match the name on this profile. Please check the number. If it is the right ID, contact {email}.",

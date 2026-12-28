@@ -66,6 +66,7 @@ const ENTRIES = [
     nationality: "MY",
     is_oku: true,
     fide_id: 5701234,
+    fide_rating_verified: true,
     fide_rating: 1750,
     national_rating_id: 1234,
     national_rating_verified: true,
@@ -87,7 +88,8 @@ const ENTRIES = [
     date_of_birth: null,
     nationality: null,
     is_oku: false,
-    fide_id: null,
+    fide_id: 35700001,
+    fide_rating_verified: false,
     fide_rating: null,
     national_rating_id: 261200098,
     national_rating_verified: false,
@@ -127,9 +129,9 @@ describe("GET participants/export", () => {
     const csv = await res.text();
     // Response.text() drops the BOM; check the raw bytes for it separately.
     expect(csv.split("\r\n")).toEqual([
-      "#,Title,First name,Last name,Gender,Date of birth,Nationality,OKU,FIDE ID,FIDE rating,MCF ID,MCF ID confirmed,National rating,Fee tier,Status,Registered (MYT)",
-      '1,WFM,Alice,"Tan, Jr.",Female,2008-03-14,Malaysia,Yes,5701234,1750,1234,Yes,1690,Standard,Confirmed,2026-11-01 10:30',
-      "2,,'=cmd,Lim,,,,No,,,261200098,No,,Student U18,Pending payment,2026-11-03 00:05",
+      "#,Title,First name,Last name,Gender,Date of birth,Nationality,OKU,FIDE ID,FIDE ID confirmed,FIDE rating,MCF ID,MCF ID confirmed,National rating,Fee tier,Status,Registered (MYT)",
+      '1,WFM,Alice,"Tan, Jr.",Female,2008-03-14,Malaysia,Yes,5701234,Yes,1750,1234,Yes,1690,Standard,Confirmed,2026-11-01 10:30',
+      "2,,'=cmd,Lim,,,,No,35700001,No,,261200098,No,,Student U18,Pending payment,2026-11-03 00:05",
       "",
     ]);
   });

@@ -7,10 +7,12 @@ import type {
 import {
   fetchFidePlayer,
   saveFideRatings,
+  saveUnlistedFidePlayer,
   type FidePlayer,
 } from "@/services/fide/fide";
 import type { IdType } from "@/lib/identity/document";
 import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
+import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
 import { MCF_COUNTRY, MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
@@ -24,7 +26,7 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 const MAX_DB_INTEGER = 2147483647;
 
 export const PROFILE_FIELDS_SELECT =
-  "gender, nationality, fide_id, national_rating_id, national_rating_verified, ...player_details(date_of_birth, id_type)";
+  "gender, nationality, fide_id, fide_rating_verified, national_rating_id, national_rating_verified, ...player_details(date_of_birth, id_type)";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
@@ -32,6 +34,7 @@ export interface ExistingProfileFields {
   gender: Gender | null;
   nationality: string | null;
   fide_id: number | null;
+  fide_rating_verified: boolean;
   national_rating_id: number | null;
   national_rating_verified: boolean;
 }
@@ -121,7 +124,13 @@ export function validateProfileFields(
     errors.push("title is read from FIDE and cannot be edited");
   }
 
-  readPositiveInteger(body, "fide_id", existing?.fide_id, update, errors);
+  readPositiveInteger(
+    body,
+    "fide_id",
+    existing?.fide_rating_verified ? existing.fide_id : null,
+    update,
+    errors,
+  );
   readPositiveInteger(
     body,
     "national_rating_id",
@@ -170,16 +179,28 @@ export function validateProfileFields(
   return { update, errors };
 }
 
-export type FideFieldsResult =
-  | { ok: true }
+export type PlayerIdResult =
+  | { ok: true; verified: boolean }
   | { ok: false; response: NextResponse };
 
-export async function resolveNewFideId(
+type NamedProfile = Partial<ExistingProfileFields> & {
+  first_name: string;
+  last_name: string;
+};
+
+export async function resolveFideId(
   request: NextRequest,
   callerId: string,
-  fideId: number,
-  playerName: () => Promise<{ first_name: string; last_name: string } | null>,
-): Promise<FideFieldsResult> {
+  body: Record<string, unknown>,
+  update: UpdateProfilePayload,
+  existing: NamedProfile,
+): Promise<PlayerIdResult> {
+  const fideId = update.fide_id;
+  if (fideId == null) return { ok: true, verified: false };
+  const unchanged = fideId === existing.fide_id;
+  if (unchanged && existing.fide_rating_verified)
+    return { ok: true, verified: true };
+
   const limited = await enforceRateLimit("fideLookup", request, callerId);
   if (limited) return { ok: false, response: limited };
 
@@ -208,24 +229,36 @@ export async function resolveNewFideId(
   }
 
   if (player === null) {
+    if (unchanged) return { ok: true, verified: false };
+    if (body.accept_unlisted_fide_id === true) {
+      const unlistedError = await saveUnlistedFidePlayer(
+        fideId,
+        new Date().toISOString(),
+      );
+      if (!unlistedError) return { ok: true, verified: false };
+      return {
+        ok: false,
+        response: internalErrorResponse(
+          `Unlisted FIDE ID write failed for user ${callerId} (fide_id ${fideId})`,
+          unlistedError,
+        ),
+      };
+    }
     return {
       ok: false,
       response: NextResponse.json(
         {
           error: {
-            code: "VALIDATION_ERROR",
-            message: errorText("fideNotFound", { id: fideId }),
+            code: FIDE_ID_UNLISTED,
+            message: errorText("fideUnlisted", { id: fideId }),
           },
         },
-        { status: 400 },
+        { status: 409 },
       ),
     };
   }
 
-  const name = await playerName();
-  const firstName = name?.first_name ?? "";
-  const lastName = name?.last_name ?? "";
-  if (!matchesFideName(firstName, lastName, player.name)) {
+  if (!matchesFideName(existing.first_name, existing.last_name, player.name)) {
     return {
       ok: false,
       response: NextResponse.json(
@@ -256,40 +289,44 @@ export async function resolveNewFideId(
     };
   }
 
-  return { ok: true };
+  return { ok: true, verified: true };
 }
 
-export type NationalIdResult =
-  | { ok: true; verified: boolean }
-  | { ok: false; response: NextResponse };
+function fideIdColumns(id: number | null | undefined, verified: boolean) {
+  if (id === undefined) return {};
+  return { fide_id: id, fide_rating_verified: verified };
+}
+
+function nationalIdColumns(id: number | null | undefined, verified: boolean) {
+  if (id === undefined) return {};
+  return {
+    national_rating_id: id,
+    national_rating_country: id === null ? null : MCF_COUNTRY,
+    national_rating_verified: verified,
+  };
+}
 
 export function splitProfileUpdate(
   update: UpdateProfilePayload,
-  nationalIdVerified: boolean,
+  verified: { fideId: boolean; nationalId: boolean },
 ) {
-  const { national_rating_id, date_of_birth, ...rest } = update;
-  const details = date_of_birth == null ? {} : { date_of_birth };
-  if (national_rating_id === undefined) return { players: rest, details };
+  const { fide_id, national_rating_id, date_of_birth, ...rest } = update;
   return {
     players: {
       ...rest,
-      national_rating_id,
-      national_rating_country: national_rating_id === null ? null : MCF_COUNTRY,
-      national_rating_verified: nationalIdVerified,
+      ...fideIdColumns(fide_id, verified.fideId),
+      ...nationalIdColumns(national_rating_id, verified.nationalId),
     },
-    details,
+    details: date_of_birth == null ? {} : { date_of_birth },
   };
 }
 
 export async function resolveNationalId(
   body: Record<string, unknown>,
   update: UpdateProfilePayload,
-  existing: Partial<ExistingProfileFields> & {
-    first_name: string;
-    last_name: string;
-  },
+  existing: NamedProfile,
   context: string,
-): Promise<NationalIdResult> {
+): Promise<PlayerIdResult> {
   const id = update.national_rating_id;
   if (id == null) return { ok: true, verified: false };
   const unchanged = id === existing.national_rating_id;
@@ -365,7 +402,7 @@ const PLAYER_ID_INDEXES: Record<PlayerIdField, string> = {
 };
 
 const PLAYER_ID_FILTERS: Record<PlayerIdField, (value: number) => string> = {
-  fide_id: (value) => `fide_id.eq.${value}`,
+  fide_id: (value) => `and(fide_id.eq.${value},fide_rating_verified.is.true)`,
   national_rating_id: (value) =>
     `and(national_rating_country.eq.${MCF_COUNTRY},national_rating_id.eq.${value},national_rating_verified.is.true)`,
 };

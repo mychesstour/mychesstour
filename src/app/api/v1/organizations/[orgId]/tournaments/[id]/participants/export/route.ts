@@ -35,6 +35,11 @@ const STATUS_LABELS: Record<string, string> = {
   pending_payment: "Pending payment",
 };
 
+function fideIdConfirmed(entry: RosterEntry): string | null {
+  if (entry.fide_id == null) return null;
+  return entry.fide_rating_verified ? "Yes" : "No";
+}
+
 function mcfIdConfirmed(entry: RosterEntry): string | null {
   if (entry.national_rating_id == null) return null;
   return entry.national_rating_verified ? "Yes" : "No";
@@ -62,6 +67,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
     "Nationality",
     "OKU",
     "FIDE ID",
+    "FIDE ID confirmed",
     "FIDE rating",
     "MCF ID",
     "MCF ID confirmed",
@@ -85,6 +91,7 @@ function rosterRows(entries: RosterEntry[], timeZone: string): Row[] {
         countryName(e.nationality),
         e.is_oku ? "Yes" : "No",
         e.fide_id,
+        fideIdConfirmed(e),
         e.fide_rating,
         e.national_rating_id,
         mcfIdConfirmed(e),

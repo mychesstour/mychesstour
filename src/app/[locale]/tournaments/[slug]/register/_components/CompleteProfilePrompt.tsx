@@ -18,6 +18,7 @@ import {
   lastFour,
 } from "@/lib/identity/document";
 import type { RequiredDetail } from "@/lib/profile/required-details";
+import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import type { PlayerProfile } from "../types";
 
@@ -62,6 +63,7 @@ export default function CompleteProfilePrompt({
   const [dob, setDob] = useState("");
   const [fideId, setFideId] = useState("");
   const [mcfId, setMcfId] = useState("");
+  const [unlistedFideId, setUnlistedFideId] = useState<string | null>(null);
   const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
   const [nationality, setNationality] = useState("");
   const [identity, setIdentity] = useState(EMPTY_IDENTITY);
@@ -71,7 +73,9 @@ export default function CompleteProfilePrompt({
   const [cardRef, showFirstError] = useShowFirstError<HTMLDivElement>();
 
   const needs = (f: CompletableField) => missing.includes(f);
-  const acceptUnlisted =
+  const acceptUnlistedFideId =
+    needs("fide_id") && fideId !== "" && fideId === unlistedFideId;
+  const acceptUnlistedMcfId =
     needs("national_rating_id") && mcfId !== "" && mcfId === unlistedMcfId;
   const hasIdField = needs("fide_id") || needs("national_rating_id");
 
@@ -175,12 +179,14 @@ export default function CompleteProfilePrompt({
     if (needs("fide_id")) {
       const n = parseInt(fideId, 10);
       payload.fide_id = n;
+      if (acceptUnlistedFideId) payload.accept_unlisted_fide_id = true;
       updated.fide_id = n;
     }
     if (needs("national_rating_id")) {
       const n = parseInt(mcfId, 10);
       payload.national_rating_id = n;
-      if (acceptUnlisted) payload.accept_unlisted_national_rating_id = true;
+      if (acceptUnlistedMcfId)
+        payload.accept_unlisted_national_rating_id = true;
       updated.national_rating_id = n;
     }
 
@@ -192,6 +198,7 @@ export default function CompleteProfilePrompt({
       });
       const json = await res.json();
       if (!res.ok) {
+        if (json.error?.code === FIDE_ID_UNLISTED) setUnlistedFideId(fideId);
         if (json.error?.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
         setError(json.error?.message ?? t("saveFailed"));
         showFirstError();
@@ -363,8 +370,8 @@ export default function CompleteProfilePrompt({
       >
         {saving
           ? t("saving")
-          : acceptUnlisted
-            ? tChess("mcfIdKeepUnlisted")
+          : acceptUnlistedFideId || acceptUnlistedMcfId
+            ? tChess("idKeepUnlisted")
             : t("save")}
       </button>
     </div>

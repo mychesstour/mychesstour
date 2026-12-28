@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-12-27
 - Issue: #1192
+- Update (2026-12-28): [ADR 0043](0043-a-fide-id-can-be-used-before-it-is-listed.md)
+  does the same for FIDE IDs (#1193).
 
 ## Context
 

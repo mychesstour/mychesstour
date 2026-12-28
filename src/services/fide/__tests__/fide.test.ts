@@ -1,10 +1,15 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockUpsert, mockFrom } = vi.hoisted(() => {
+const { mockUpsert, mockUpdate, mockUpdated, mockFrom } = vi.hoisted(() => {
   const mockUpsert = vi.fn();
+  const mockUpdated = vi.fn();
+  const query = { eq: () => query, select: mockUpdated };
+  const mockUpdate = vi.fn(() => query);
   return {
     mockUpsert,
-    mockFrom: vi.fn(() => ({ upsert: mockUpsert })),
+    mockUpdate,
+    mockUpdated,
+    mockFrom: vi.fn(() => ({ upsert: mockUpsert, update: mockUpdate })),
   };
 });
 
@@ -15,8 +20,10 @@ vi.mock("@/services/supabase/admin", () => ({
 import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
 import {
   fetchFidePlayer,
+  saveUnlistedFidePlayer,
   syncFidePlayer,
   userAgent,
+  type FideIdHolder,
   type LichessFidePlayer,
 } from "../fide";
 
@@ -240,6 +247,18 @@ describe("fetchFidePlayer", () => {
   });
 });
 
+const holder = (
+  fide_id: number,
+  overrides: Partial<FideIdHolder> = {},
+): FideIdHolder => ({
+  id: "player-1",
+  first_name: "Magnus",
+  last_name: "Carlsen",
+  fide_id,
+  fide_rating_verified: true,
+  ...overrides,
+});
+
 describe("syncFidePlayer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -249,11 +268,7 @@ describe("syncFidePlayer", () => {
 
   it("stores FIDE's record with its name and title, and the month's ratings", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
-    const result = await syncFidePlayer(
-      "player-1",
-      1503014,
-      "2026-07-31T17:00:00.000Z",
-    );
+    const result = await syncFidePlayer(holder(1503014), "2026-07-31T17:00:00.000Z");
     expect(result).toBe("updated");
     expect(mockFrom).toHaveBeenNthCalledWith(1, "fide_players");
     expect(mockUpsert).toHaveBeenNthCalledWith(
@@ -278,11 +293,7 @@ describe("syncFidePlayer", () => {
 
   it("stores no title when FIDE reports none", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(UNTITLED)));
-    await syncFidePlayer(
-      "u",
-      2309114,
-      "2026-07-02T00:00:00.000Z",
-    );
+    await syncFidePlayer(holder(2309114), "2026-07-02T00:00:00.000Z");
     expect(mockUpsert.mock.calls[0][0].title).toBeNull();
     expect(mockUpsert.mock.calls[1][0]).not.toHaveProperty("title");
   });
@@ -292,22 +303,14 @@ describe("syncFidePlayer", () => {
       "fetch",
       vi.fn().mockResolvedValue({ status: 404, ok: false }),
     );
-    const result = await syncFidePlayer(
-      "u",
-      99999999,
-      "2026-07-02T00:00:00.000Z",
-    );
+    const result = await syncFidePlayer(holder(99999999), "2026-07-02T00:00:00.000Z");
     expect(result).toBe("not_found");
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
   it("returns 'failed' when FIDE is unreachable", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("boom")));
-    const result = await syncFidePlayer(
-      "u",
-      1,
-      "2026-07-02T00:00:00.000Z",
-    );
+    const result = await syncFidePlayer(holder(1), "2026-07-02T00:00:00.000Z");
     expect(result).toBe("failed");
     expect(mockUpsert).not.toHaveBeenCalled();
   });
@@ -315,11 +318,7 @@ describe("syncFidePlayer", () => {
   it("writes no rating month when FIDE's record can't be saved", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
     mockUpsert.mockResolvedValueOnce({ error: { message: "db down" } });
-    const result = await syncFidePlayer(
-      "u",
-      1503014,
-      "2026-07-02T00:00:00.000Z",
-    );
+    const result = await syncFidePlayer(holder(1503014), "2026-07-02T00:00:00.000Z");
     expect(result).toBe("failed");
     expect(mockUpsert).toHaveBeenCalledTimes(1);
     expect(mockFrom).not.toHaveBeenCalledWith("fide_ratings");
@@ -328,11 +327,65 @@ describe("syncFidePlayer", () => {
   it("returns 'failed' when the rating write errors", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
     mockUpsert.mockResolvedValue({ error: { message: "db down" } });
+    const result = await syncFidePlayer(holder(1503014), "2026-07-02T00:00:00.000Z");
+    expect(result).toBe("failed");
+  });
+
+  it("verifies an unverified ID FIDE now lists under the player's name", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
+    mockUpdated.mockResolvedValue({ data: [{ id: "player-1" }], error: null });
     const result = await syncFidePlayer(
-      "u",
-      1503014,
+      holder(1503014, { fide_rating_verified: false }),
       "2026-07-02T00:00:00.000Z",
     );
-    expect(result).toBe("failed");
+    expect(result).toBe("verified");
+    expect(mockUpsert).toHaveBeenCalledTimes(2);
+    expect(mockUpdate).toHaveBeenCalledExactlyOnceWith({
+      fide_rating_verified: true,
+    });
+  });
+
+  it("leaves an ID listed under another name unverified", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
+    const result = await syncFidePlayer(
+      holder(1503014, { first_name: "Aina", fide_rating_verified: false }),
+      "2026-07-02T00:00:00.000Z",
+    );
+    expect(result).toBe("updated");
+    expect(mockUpdate).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["another player has verified", null, { code: "23505" }, "updated"],
+    ["the player has changed since", [], null, "updated"],
+    ["can't be written", null, { code: "57014", message: "slow" }, "failed"],
+  ])("doesn't count an ID %s as verified", async (_, data, error, expected) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
+    mockUpdated.mockResolvedValue({ data, error });
+    expect(
+      await syncFidePlayer(
+        holder(1503014, { fide_rating_verified: false }),
+        "2026-07-02T00:00:00.000Z",
+      ),
+    ).toBe(expected);
+  });
+});
+
+describe("saveUnlistedFidePlayer", () => {
+  it("adds a nameless record and an empty rating month, keeping any there", async () => {
+    vi.clearAllMocks();
+    mockUpsert.mockResolvedValue({ error: null });
+    expect(
+      await saveUnlistedFidePlayer(35700001, "2026-07-31T17:00:00.000Z"),
+    ).toBeNull();
+    expect(mockFrom.mock.calls).toEqual([["fide_players"], ["fide_ratings"]]);
+    expect(mockUpsert.mock.calls).toEqual([
+      [{ id: 35700001 }, { onConflict: "id", ignoreDuplicates: true }],
+      [
+        { id: 35700001, month: "2026-08-01" },
+        { onConflict: "id,month", ignoreDuplicates: true },
+      ],
+    ]);
   });
 });

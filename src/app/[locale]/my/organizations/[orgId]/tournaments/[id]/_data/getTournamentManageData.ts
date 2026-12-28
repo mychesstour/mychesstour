@@ -40,6 +40,7 @@ interface ManageParticipant {
   player_id: string | null;
   name: string;
   fide_id: number | null;
+  fide_rating_verified: boolean;
   rating: number | null;
   national_rating_id: number | null;
   national_rating_verified: boolean;
@@ -266,6 +267,7 @@ async function loadTournamentManageData(
     player_id: entry.player_id,
     name: rosterDisplayName(entry),
     fide_id: entry.fide_id,
+    fide_rating_verified: entry.fide_rating_verified,
     rating: entry.fide_rating,
     national_rating_id: entry.national_rating_id,
     national_rating_verified: entry.national_rating_verified,

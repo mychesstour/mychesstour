@@ -22,6 +22,7 @@ import {
 } from "@/lib/forms/first-error";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
+import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
@@ -140,19 +141,26 @@ export default function ProfileClient({ profile }: Props) {
     date_of_birth: profile.date_of_birth ?? "",
     gender: profile.gender ?? "",
     nationality: profile.nationality ?? "",
-    fide_id: profile.fide_id != null ? String(profile.fide_id) : "",
+    fide_id: String(profile.fide_id ?? ""),
     national_rating_id: String(profile.national_rating_id ?? ""),
   });
   const [identity, setIdentity] = useState(EMPTY_IDENTITY);
   const [identityProblem, setIdentityProblem] =
     useState<IdentityProblem | null>(null);
+  const [unlistedFideId, setUnlistedFideId] = useState<string | null>(null);
   const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
+  const fideIdUnchanged =
+    current.fide_id != null && form.fide_id === String(current.fide_id);
+  const fideIdUnconfirmed =
+    current.fide_id != null && !current.fide_rating_verified;
+  const acceptUnlistedFideId =
+    !fideIdUnchanged && form.fide_id !== "" && form.fide_id === unlistedFideId;
   const mcfIdUnchanged =
     current.national_rating_id != null &&
     form.national_rating_id === String(current.national_rating_id);
   const mcfIdUnconfirmed =
     current.national_rating_id != null && !current.national_rating_verified;
-  const acceptUnlisted =
+  const acceptUnlistedMcfId =
     !mcfIdUnchanged &&
     form.national_rating_id !== "" &&
     form.national_rating_id === unlistedMcfId;
@@ -163,7 +171,7 @@ export default function ProfileClient({ profile }: Props) {
   const canEditDob = profile.date_of_birth == null;
   const canEditGender = profile.gender == null;
   const canEditNationality = profile.nationality == null;
-  const canEditFideId = profile.fide_id == null;
+  const canEditFideId = !profile.fide_rating_verified;
   const canEditMcfId = !profile.national_rating_verified;
   const canEditIdentity = current.id_type == null;
 
@@ -224,7 +232,7 @@ export default function ProfileClient({ profile }: Props) {
       date_of_birth: current.date_of_birth ?? "",
       gender: current.gender ?? "",
       nationality: current.nationality ?? "",
-      fide_id: current.fide_id != null ? String(current.fide_id) : "",
+      fide_id: String(current.fide_id ?? ""),
       national_rating_id: String(current.national_rating_id ?? ""),
     });
   }
@@ -238,12 +246,18 @@ export default function ProfileClient({ profile }: Props) {
     if (canEditNationality && form.nationality.trim())
       fields.push(t("nationality"));
     if (canEditIdentity && identity.id_type) fields.push(tIdentity("document"));
-    if (canEditFideId && form.fide_id) fields.push(t("fideId"));
+    if (
+      canEditFideId &&
+      form.fide_id &&
+      !fideIdUnchanged &&
+      !acceptUnlistedFideId
+    )
+      fields.push(t("fideId"));
     if (
       canEditMcfId &&
       form.national_rating_id &&
       !mcfIdUnchanged &&
-      !acceptUnlisted
+      !acceptUnlistedMcfId
     )
       fields.push(t("mcfId"));
     return fields;
@@ -296,13 +310,15 @@ export default function ProfileClient({ profile }: Props) {
       const check = readIdentity();
       if (check.ok) newIdentity = check.document;
     }
-    if (canEditFideId)
+    if (canEditFideId && !fideIdUnchanged)
       payload.fide_id = form.fide_id ? parseInt(form.fide_id, 10) : null;
+    if (canEditFideId && acceptUnlistedFideId)
+      payload.accept_unlisted_fide_id = true;
     if (canEditMcfId && !mcfIdUnchanged)
       payload.national_rating_id = form.national_rating_id
         ? parseInt(form.national_rating_id, 10)
         : null;
-    if (canEditMcfId && acceptUnlisted)
+    if (canEditMcfId && acceptUnlistedMcfId)
       payload.accept_unlisted_national_rating_id = true;
 
     // Tracks the avatar value to apply locally on success: undefined = no
@@ -362,6 +378,8 @@ export default function ProfileClient({ profile }: Props) {
       const data = await res.json();
 
       if (!res.ok) {
+        if (data.error?.code === FIDE_ID_UNLISTED)
+          setUnlistedFideId(form.fide_id);
         if (data.error?.code === MCF_ID_UNLISTED)
           setUnlistedMcfId(form.national_rating_id);
         setSaveError(data.error?.message ?? tCommon("somethingWentWrong"));
@@ -382,12 +400,17 @@ export default function ProfileClient({ profile }: Props) {
           id_type: newIdentity.id_type,
           id_last4: lastFour(newIdentity.number),
         }),
-        ...(canEditFideId && { fide_id: payload.fide_id as number | null }),
+        ...(canEditFideId &&
+          !fideIdUnchanged && {
+            fide_id: payload.fide_id as number | null,
+            fide_rating_verified:
+              payload.fide_id != null && !acceptUnlistedFideId,
+          }),
         ...(canEditMcfId &&
           !mcfIdUnchanged && {
             national_rating_id: payload.national_rating_id as number | null,
             national_rating_verified:
-              payload.national_rating_id != null && !acceptUnlisted,
+              payload.national_rating_id != null && !acceptUnlistedMcfId,
           }),
         ...(nextAvatarUrl !== undefined && { avatar_url: nextAvatarUrl }),
       });
@@ -709,7 +732,15 @@ export default function ProfileClient({ profile }: Props) {
                       fide_id: e.target.value.replace(/\D/g, ""),
                     }))
                   }
+                  aria-describedby={
+                    fideIdUnconfirmed ? "fide_id_hint" : undefined
+                  }
                 />
+                {fideIdUnconfirmed && (
+                  <p className="input-hint" id="fide_id_hint">
+                    {tChess("fideIdUnconfirmedHint")}
+                  </p>
+                )}
               </div>
             ) : (
               <LockedField
@@ -790,8 +821,8 @@ export default function ProfileClient({ profile }: Props) {
             >
               {saving
                 ? t("saving")
-                : acceptUnlisted
-                  ? tChess("mcfIdKeepUnlisted")
+                : acceptUnlistedFideId || acceptUnlistedMcfId
+                  ? tChess("idKeepUnlisted")
                   : t("save")}
             </button>
           </div>
@@ -835,7 +866,11 @@ export default function ProfileClient({ profile }: Props) {
             <ProfileField label={t("chessTitle")} value={current.title ?? ""} />
             <ProfileField
               label={t("fideId")}
-              value={current.fide_id != null ? String(current.fide_id) : ""}
+              value={
+                fideIdUnconfirmed
+                  ? tChess("idUnconfirmed", { id: String(current.fide_id) })
+                  : String(current.fide_id ?? "")
+              }
             />
             <div className="border-border flex flex-col gap-0.5 border-b py-3">
               <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
@@ -898,7 +933,7 @@ export default function ProfileClient({ profile }: Props) {
               label={t("mcfId")}
               value={
                 mcfIdUnconfirmed
-                  ? tChess("mcfIdUnconfirmed", {
+                  ? tChess("idUnconfirmed", {
                       id: String(current.national_rating_id),
                     })
                   : String(current.national_rating_id ?? "")

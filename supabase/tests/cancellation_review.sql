@@ -164,7 +164,7 @@ BEGIN
   v_res_b := pg_temp.checkout(v_c, v_t, test.player_of(v_c));
   PERFORM settle_checkout_attempt((v_res_b->>'checkout_attempt_id')::uuid, false, NULL, NULL);
   INSERT INTO fide_players (id, name, title) VALUES (9200001, 'Grandmaster, Gail', 'GM');
-  UPDATE players SET fide_id = 9200001 WHERE id = test.player_of(v_d);
+  UPDATE players SET fide_id = 9200001, fide_rating_verified = true WHERE id = test.player_of(v_d);
   PERFORM settle_checkout_attempt(((start_checkout(v_d, v_t,
     jsonb_build_array(jsonb_build_object('player_id', test.player_of(v_d), 'entry_fee_id', 2))))->>'checkout_attempt_id')::uuid,
     true, 0, 'free');

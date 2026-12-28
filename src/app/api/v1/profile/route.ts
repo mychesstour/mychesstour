@@ -11,7 +11,7 @@ import {
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   playerIdConflictResponse,
-  resolveNewFideId,
+  resolveFideId,
   validateProfileFields,
   type ExistingProfileFields,
 } from "@/services/profile/profile-fields";
@@ -63,7 +63,7 @@ async function handleGet(): Promise<NextResponse> {
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), fide_id, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -93,6 +93,7 @@ async function handleGet(): Promise<NextResponse> {
       oku_status: okuStatusOf(profileData.oku),
       oku_review_note: okuReviewNoteOf(profileData.oku),
       fide_id: profileData?.fide_id ?? null,
+      fide_rating_verified: profileData.fide_rating_verified,
       fide_rating: fideRatingOf(ratings),
       fide_rating_updated_at: profileData.fide?.updated_at ?? null,
       fide_name_verified: fideNameVerified(profileData),
@@ -253,20 +254,19 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   );
   if (!nationalId.ok) return nationalId.response;
 
-  if (update.fide_id != null && update.fide_id !== existing?.fide_id) {
-    const fide = await resolveNewFideId(
-      request,
-      claims.id,
-      update.fide_id,
-      async () => existing,
-    );
-    if (!fide.ok) return fide.response;
-  }
-
-  const { players: playerUpdate, details } = splitProfileUpdate(
+  const fideId = await resolveFideId(
+    request,
+    claims.id,
+    body,
     update,
-    nationalId.verified,
+    existing,
   );
+  if (!fideId.ok) return fideId.response;
+
+  const { players: playerUpdate, details } = splitProfileUpdate(update, {
+    fideId: fideId.verified,
+    nationalId: nationalId.verified,
+  });
   const detailsUpdate = { ...details, ...identity };
   if (Object.keys(detailsUpdate).length > 0) {
     const { error } = await supabaseAdmin

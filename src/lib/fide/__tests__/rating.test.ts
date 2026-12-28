@@ -31,6 +31,7 @@ describe("fideNameVerified", () => {
       fideNameVerified({
         first_name: "Magnus",
         last_name: "Carlsen",
+        fide_rating_verified: true,
         fide_player,
       }),
     ).toBe(true);
@@ -38,6 +39,7 @@ describe("fideNameVerified", () => {
       fideNameVerified({
         first_name: "Alice",
         last_name: "Smith",
+        fide_rating_verified: true,
         fide_player,
       }),
     ).toBe(false);
@@ -45,7 +47,11 @@ describe("fideNameVerified", () => {
 
   it("is null without a FIDE record", () => {
     expect(
-      fideNameVerified({ first_name: "Magnus", last_name: "Carlsen" }),
+      fideNameVerified({
+        first_name: "Magnus",
+        last_name: "Carlsen",
+        fide_rating_verified: true,
+      }),
     ).toBeNull();
     expect(fideNameVerified(null)).toBeNull();
   });
@@ -60,6 +66,7 @@ describe("ratingColumnsOf", () => {
       ratingColumnsOf({
         first_name: "Wei Ming",
         last_name: "Tan",
+        fide_rating_verified: true,
         fide,
         fide_player,
         mcf: { rating: 1900 },
@@ -79,6 +86,7 @@ describe("ratingColumnsOf", () => {
         ratingColumnsOf({
           first_name: "Ali",
           last_name: "Bakar",
+          fide_rating_verified: true,
           fide,
           fide_player: record,
           mcf: { rating: 1900 },
@@ -93,6 +101,18 @@ describe("ratingColumnsOf", () => {
     }
   });
 
+  it("hides FIDE ratings and title while the ID isn't verified", () => {
+    expect(
+      ratingColumnsOf({
+        first_name: "Wei Ming",
+        last_name: "Tan",
+        fide_rating_verified: false,
+        fide,
+        fide_player,
+      }),
+    ).toMatchObject({ title: null, fide_standard_rating: null });
+  });
+
   it("is all null for an unrated player or no profile", () => {
     const empty = {
       title: null,
@@ -105,6 +125,7 @@ describe("ratingColumnsOf", () => {
       ratingColumnsOf({
         first_name: "Wei Ming",
         last_name: "Tan",
+        fide_rating_verified: true,
         fide: null,
         fide_player: null,
         mcf: null,

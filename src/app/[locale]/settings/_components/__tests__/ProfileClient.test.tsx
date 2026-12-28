@@ -30,6 +30,7 @@ const PROFILE = {
   oku_status: "none",
   oku_review_note: null,
   fide_id: 36095765,
+  fide_rating_verified: true,
   fide_rating: null,
   fide_rating_updated_at: null,
   fide_name_verified: null,
@@ -43,21 +44,23 @@ const PROFILE = {
 const KEEP = "The number is right, save it";
 const click = (name: string | RegExp) =>
   fireEvent.click(screen.getByRole("button", { name }));
-const typeMcfId = (value: string) =>
-  fireEvent.change(screen.getByLabelText("MCF ID"), { target: { value } });
+const typeId = (label: string) => (value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const typeMcfId = typeId("MCF ID");
+const typeFideId = typeId("FIDE ID");
 const reply = (ok: boolean, body: unknown) =>
   mockFetch.mockResolvedValueOnce({ ok, json: () => Promise.resolve(body) });
 const sentBodies = () =>
   mockFetch.mock.calls.map(([, init]) => JSON.parse(init.body));
 
-describe("ProfileClient MCF ID", () => {
-  beforeEach(() => vi.stubGlobal("fetch", mockFetch));
-  afterEach(() => {
-    cleanup();
-    mockFetch.mockReset();
-    vi.unstubAllGlobals();
-  });
+beforeEach(() => vi.stubGlobal("fetch", mockFetch));
+afterEach(() => {
+  cleanup();
+  mockFetch.mockReset();
+  vi.unstubAllGlobals();
+});
 
+describe("ProfileClient MCF ID", () => {
   it("saves an unlisted ID once the player says the number is right", async () => {
     render(<ProfileClient profile={PROFILE} />);
     click(/edit/i);
@@ -111,13 +114,6 @@ describe("ProfileClient MCF ID", () => {
 });
 
 describe("ProfileClient identity document", () => {
-  beforeEach(() => vi.stubGlobal("fetch", mockFetch));
-  afterEach(() => {
-    cleanup();
-    mockFetch.mockReset();
-    vi.unstubAllGlobals();
-  });
-
   it("checks the number, saves it after the lock warning, then shows only its end", async () => {
     render(<ProfileClient profile={PROFILE} />);
     click(/edit/i);
@@ -166,5 +162,71 @@ describe("ProfileClient identity document", () => {
       />,
     );
     expect(screen.getByText("Passport ending 567E")).toBeDefined();
+  });
+});
+
+describe("ProfileClient FIDE ID", () => {
+  const NO_ID = {
+    ...PROFILE,
+    fide_id: null,
+    fide_rating_verified: false,
+    national_rating_id: 4242,
+    national_rating_verified: true,
+  };
+  const UNCONFIRMED = { ...NO_ID, fide_id: 35700001 };
+
+  it("saves an unlisted ID once the player says the number is right", async () => {
+    render(<ProfileClient profile={NO_ID} />);
+    click(/edit/i);
+    typeFideId("35700001");
+    click("Save Changes");
+    reply(false, {
+      error: { code: "FIDE_ID_UNLISTED", message: "Please check the number." },
+    });
+    click("Confirm & Save");
+    expect(await screen.findByText("Please check the number.")).toBeDefined();
+
+    typeFideId("35700002");
+    expect(screen.queryByRole("button", { name: KEEP })).toBeNull();
+    typeFideId("35700001");
+    reply(true, { success: true });
+    click(KEEP);
+    expect(
+      await screen.findByText("35700001 (not confirmed yet)"),
+    ).toBeDefined();
+    expect(sentBodies()).toEqual([
+      { fide_id: 35700001 },
+      { fide_id: 35700001, accept_unlisted_fide_id: true },
+    ]);
+  });
+
+  it("leaves an unchanged unconfirmed ID out, and clears a removed one", async () => {
+    render(<ProfileClient profile={UNCONFIRMED} />);
+    click(/edit/i);
+    expect(screen.getByText(/FIDE hasn't listed this ID/)).toBeDefined();
+    reply(true, { success: true });
+    click("Save Changes");
+    expect(
+      await screen.findByText("35700001 (not confirmed yet)"),
+    ).toBeDefined();
+
+    click(/edit/i);
+    typeFideId("");
+    reply(true, { success: true });
+    click("Save Changes");
+    await screen.findByRole("button", { name: /edit/i });
+    expect(screen.queryByText(/not confirmed yet/)).toBeNull();
+    expect(sentBodies()).toEqual([{}, { fide_id: null }]);
+  });
+
+  it("replaces an unconfirmed ID with one FIDE lists", async () => {
+    render(<ProfileClient profile={UNCONFIRMED} />);
+    click(/edit/i);
+    typeFideId("35700002");
+    click("Save Changes");
+    reply(true, { success: true });
+    click("Confirm & Save");
+    expect(await screen.findByText("35700002")).toBeDefined();
+    expect(sentBodies()).toEqual([{ fide_id: 35700002 }]);
   });
 });

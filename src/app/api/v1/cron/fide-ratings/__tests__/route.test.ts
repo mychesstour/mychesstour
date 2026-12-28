@@ -3,8 +3,8 @@ import { NextRequest } from "next/server";
 
 const { mockRange, mockSelect, mockFrom, mockSyncFidePlayer } = vi.hoisted(() => {
   const mockRange = vi.fn();
-  const order = vi.fn(() => ({ range: mockRange }));
-  const not = vi.fn(() => ({ order }));
+  const query = { order: () => query, range: mockRange };
+  const not = vi.fn(() => query);
   const mockSelect = vi.fn(() => ({ not }));
   const mockFrom = vi.fn(() => ({ select: mockSelect }));
   return { mockRange, mockSelect, mockFrom, mockSyncFidePlayer: vi.fn() };
@@ -58,38 +58,28 @@ describe("POST /api/v1/cron/fide-ratings", () => {
   });
 
   it("syncs every player with a FIDE ID and returns a summary", async () => {
-    mockRange.mockResolvedValue({
-      data: [
-        {
-          id: "u1",
-          fide_id: 1503014,
-        },
-        {
-          id: "u2",
-          fide_id: 2016192,
-        },
-      ],
-      error: null,
-    });
+    const rows = [
+      { id: "u1", fide_id: 1503014, fide_rating_verified: true },
+      { id: "u2", fide_id: 35700001, fide_rating_verified: false },
+    ];
+    mockRange.mockResolvedValue({ data: rows, error: null });
+    mockSyncFidePlayer
+      .mockResolvedValueOnce("updated")
+      .mockResolvedValueOnce("verified");
 
     const res = await POST(makeReq(`Bearer ${SECRET}`));
     expect(res.status).toBe(200);
-    expect(mockSelect).toHaveBeenCalledWith("id, fide_id");
+    expect(mockSelect).toHaveBeenCalledWith(
+      "id, first_name, last_name, fide_id, fide_rating_verified",
+    );
     expect(mockSyncFidePlayer).toHaveBeenCalledTimes(2);
-    expect(mockSyncFidePlayer).toHaveBeenCalledWith(
-      "u1",
-      1503014,
-      expect.any(String),
-    );
-    expect(mockSyncFidePlayer).toHaveBeenCalledWith(
-      "u2",
-      2016192,
-      expect.any(String),
-    );
+    for (const row of rows)
+      expect(mockSyncFidePlayer).toHaveBeenCalledWith(row, expect.any(String));
     const body = await res.json();
     expect(body.data).toEqual({
       processed: 2,
       updated: 2,
+      verified: 1,
       not_found: 0,
       failed: 0,
     });
@@ -115,6 +105,7 @@ describe("POST /api/v1/cron/fide-ratings", () => {
     expect(body.data).toEqual({
       processed: 3,
       updated: 1,
+      verified: 0,
       not_found: 1,
       failed: 1,
     });
