@@ -572,7 +572,7 @@
       "fideDigits": "ID FIDE mesti mengandungi digit sahaja.",
       "mcfDigits": "ID MCF mesti mengandungi digit sahaja.",
       "example": "cth. {example}",
-      "idsOnce": "ID ini hanya boleh ditetapkan sekali — hubungi sokongan jika anda perlu menukarnya kemudian.",
+      "idsNote": "Semak nombor ini sebelum menyimpan. Selepas FIDE atau MCF mengesahkan sesuatu ID, hanya sokongan boleh menukarnya.",
       "saveFailed": "Gagal menyimpan. Sila cuba lagi.",
       "saving": "Menyimpan…",
       "save": "Simpan & Teruskan"

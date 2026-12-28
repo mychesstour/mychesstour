@@ -15,6 +15,7 @@ import {
   render,
   screen,
   act,
+  within,
 } from "@testing-library/react";
 import type { TournamentDetail } from "@/app/[locale]/tournaments/[slug]/types";
 import type { PlayerProfile } from "../../types";
@@ -1900,5 +1901,114 @@ describe("RegisterForm for several players", () => {
     expect(
       screen.getByRole("button", { name: "Leave Kai out and continue" }),
     ).toBeDefined();
+  });
+
+  it("shows one fee form, where each fee changes only that player's", () => {
+    renderCart(["u1", "kai", "lia"]);
+    const fees = within(
+      screen.getByRole("group", { name: "Select Entry Fee" }),
+    );
+    expect(fees.getAllByRole("combobox")).toHaveLength(3);
+    fireEvent.change(fees.getByLabelText("Kai Kid"), {
+      target: { value: "1" },
+    });
+    expect(screen.getByText("Kai Kid — Standard")).toBeDefined();
+    expect(screen.getByText("Lia Kid — Age Based")).toBeDefined();
+    expect(screen.getByText("RM70.00")).toBeDefined();
+  });
+
+  describe("with details missing", () => {
+    function renderMissing(restrictions: { max_age: number } | null = null) {
+      const [me, kai, lia] = players();
+      return render(
+        <RegisterForm
+          tournament={{ ...makeTournament(JUNIOR), is_fide_rated: true }}
+          userId="u1"
+          players={[
+            { ...me, profile: { ...MALE_PROFILE, fide_id: null } },
+            { ...kai, profile: { ...YOUNG_PROFILE, fide_id: null } },
+            { ...lia, profile: { ...YOUNG_PROFILE, fide_id: 5834569 } },
+          ]}
+          initialSelected={["u1", "kai", "lia"]}
+          restrictions={restrictions}
+        />,
+      );
+    }
+    const typeId = (name: string, value: string) =>
+      fireEvent.change(
+        within(screen.getByRole("group", { name })).getByLabelText("FIDE ID"),
+        { target: { value } },
+      );
+    const save = () =>
+      act(async () => {
+        fireEvent.click(
+          screen.getByRole("button", { name: "Save & Continue" }),
+        );
+      });
+    const saved = {
+      ok: true,
+      json: vi.fn().mockResolvedValue({ success: true }),
+    };
+
+    it("asks only the players who need it, with one save button", () => {
+      renderMissing();
+      expect(screen.getByRole("group", { name: "Myself" })).toBeDefined();
+      expect(screen.getByRole("group", { name: "Kai Kid" })).toBeDefined();
+      expect(screen.queryByRole("group", { name: "Lia Kid" })).toBeNull();
+      expect(
+        screen.getAllByRole("button", { name: "Save & Continue" }),
+      ).toHaveLength(1);
+      expect(
+        screen.queryByRole("button", { name: "Confirm & Pay" }),
+      ).toBeNull();
+    });
+
+    it("asks nothing of a player who can't enter", () => {
+      renderMissing({ max_age: 12 });
+      expect(screen.queryByRole("group", { name: "Myself" })).toBeNull();
+      expect(
+        screen.getByRole("button", { name: "Leave yourself out and continue" }),
+      ).toBeDefined();
+    });
+
+    it("keeps what was typed when another player, or the same one, is unticked", () => {
+      renderMissing();
+      typeId("Kai Kid", "5834568");
+      fireEvent.click(screen.getByRole("checkbox", { name: /Myself/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: /Kai Kid/ }));
+      fireEvent.click(screen.getByRole("checkbox", { name: /Kai Kid/ }));
+      expect(
+        within(screen.getByRole("group", { name: "Kai Kid" })).getByLabelText(
+          "FIDE ID",
+        ),
+      ).toHaveProperty("value", "5834568");
+    });
+
+    it("keeps only the refused player, then moves on once they're saved too", async () => {
+      renderMissing();
+      typeId("Myself", "5834567");
+      typeId("Kai Kid", "5834568");
+      mockFetch.mockResolvedValueOnce(saved);
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        json: vi
+          .fn()
+          .mockResolvedValue({ error: { message: "That ID is taken" } }),
+      });
+      await save();
+      expect(screen.queryByRole("group", { name: "Myself" })).toBeNull();
+      const refusal = screen.getByText("That ID is taken");
+      expect(document.activeElement).toBe(refusal);
+
+      mockFetch.mockClear();
+      typeId("Kai Kid", "5834570");
+      mockFetch.mockResolvedValueOnce(saved);
+      await save();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toBe("/api/v1/me/dependents/kai");
+      expect(document.activeElement).toBe(
+        screen.getByRole("button", { name: "Confirm & Pay" }),
+      );
+    });
   });
 });
