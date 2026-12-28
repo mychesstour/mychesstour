@@ -7,8 +7,8 @@
 ## Context
 
 The tournament list and detail pages are read far more than they change.
-Their data changes on a handful of write paths: publish, update, and payment
-settlement (which moves the seats-left count).
+Their data changes on a handful of write paths: publish, update, and settling a
+checkout, paid or free (which moves the seats-left count).
 
 ## Decision
 
@@ -25,6 +25,9 @@ tag silently never invalidates.
   next visitor gets the cached page once while fresh data loads, and an edit
   shows on the visit after that. We accept that one-request lag over forcing a
   blocking cache miss on every write.
+- The page a payer returns to can settle the payment while it renders, where
+  Next refuses `revalidateTag`. It purges in `afterResponse`
+  ([ADR 0008](0008-side-effects-run-after-the-response.md)) instead (#1216).
 - Pages fall back to a one-day revalidation window. Freshness comes from the
   tag purges, not this timer. `export const revalidate` must be a literal,
   because Next analyses it statically, so pages write `86400` and

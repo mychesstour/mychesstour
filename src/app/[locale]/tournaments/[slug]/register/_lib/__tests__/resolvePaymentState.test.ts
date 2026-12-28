@@ -43,6 +43,11 @@ vi.mock("@/services/registrations/notify", () => ({
   notifyRegistrationConfirmed: mockNotifyConfirmed,
 }));
 
+const { mockPurge } = vi.hoisted(() => ({ mockPurge: vi.fn() }));
+vi.mock("@/services/tournaments/purge-pages", () => ({
+  purgeTournamentPages: mockPurge,
+}));
+
 import { resolveCheckoutState, resolvePaymentState } from "../resolvePaymentState";
 import { withAuditHeaders } from "@/services/supabase/audit-context";
 
@@ -186,6 +191,32 @@ describe("resolvePaymentState", () => {
     await runAfterCallbacks();
 
     expect(mockNotifyConfirmed.mock.calls).toEqual([["reg-uuid"], ["reg-kai"]]);
+  });
+
+  it("refreshes the tournament's cached pages after the render when it settles the payment (#1216)", async () => {
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
+    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    settledWith({});
+
+    await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
+    expect(mockPurge).not.toHaveBeenCalled();
+
+    await runAfterCallbacks();
+    expect(mockPurge.mock.calls).toEqual([[TOURNAMENT_ID]]);
+  });
+
+  it.each([
+    ["the webhook settled it first", { already_processed: true }],
+    ["the amount doesn't match", { amount_mismatch: true }],
+  ])("leaves the cached pages alone when %s", async (_why, result) => {
+    given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
+    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    settledWith(result);
+
+    await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
+    await runAfterCallbacks();
+
+    expect(mockPurge).not.toHaveBeenCalled();
   });
 
   it("rescues a payment_failed registration when the same purchase later cleared", async () => {

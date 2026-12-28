@@ -2126,6 +2126,7 @@
     "registerSelfOrDependent": "Anda hanya boleh mendaftarkan diri sendiri atau pemain yang anda wakili",
     "playerTurned18": "Pemain ini telah berumur 18 tahun, jadi anda tidak lagi boleh mendaftarkan mereka. Serahkan rekod mereka kepada mereka dalam Tetapan, di bawah Tanggungan.",
     "tournamentFull": "Kejohanan sudah penuh",
+    "notEnoughSpots": "Hanya {count} tempat lagi, tetapi anda mendaftarkan {players} pemain",
     "registrationPaused": "Pendaftaran dijeda",
     "registrationChanged": "Pendaftaran ini berubah semasa anda membuat pembayaran. Sila cuba lagi.",
     "feeNotEligible": "Pemain ini tidak layak untuk yuran penyertaan yang dipilih. Pilih yuran lain.",

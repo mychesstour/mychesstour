@@ -3,6 +3,8 @@ import { chipOutcome, getChipPurchase } from "@/services/chip/chip";
 import type { RegistrationRow } from "../types";
 import { followUpCheckoutSettlement } from "@/services/checkout/follow-up";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
+import { afterResponse } from "@/lib/http/after-response";
+import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 import {
   getCheckoutAttempt,
   settleCheckoutAttempt,
@@ -60,6 +62,9 @@ async function reconcileAttempt(
     });
     if ("error" in settled || settled.result.amount_mismatch) {
       return "unsettled";
+    }
+    if (!settled.result.already_processed) {
+      afterResponse(() => purgeTournamentPages(attempt.tournament_id));
     }
     followUpCheckoutSettlement(
       attempt.tournament_id,
