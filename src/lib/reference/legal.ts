@@ -9,7 +9,7 @@ export interface LegalVersion {
 
 export const TERMS_HISTORY: readonly LegalVersion[] = [
   {
-    version: "2026-12-28",
+    version: "2026-12-29",
     changes: {
       en: [
         "Accounts you hold yourself are for people aged 18 and over. Someone under 18 takes part only as a dependent of a parent or legal guardian, who accepts these terms for them and is responsible for their use of the platform, including payments. An adult player may authorise a helper to act as their agent, and stays the party to these terms. A legally appointed guardian may act for an adult who lacks capacity. Your name must match your MyKad or passport — it is used for official tournament records and FIDE/MCF registration.",
@@ -24,7 +24,7 @@ export const TERMS_HISTORY: readonly LegalVersion[] = [
         "Platform content is ours or licensed to us, liability is limited as far as Malaysian law permits, and disputes are governed by Malaysian law and heard in the courts of Malaysia.",
         "These Terms and the Privacy Policy are available in English and Bahasa Malaysia. Both versions have equal legal effect.",
         "Privacy Policy: what we collect (account, player profile, business verification and tournament data), how long we keep it, and your rights under the PDPA. Your date of birth is asked for when you sign up, to confirm you are 18 or over. Change history is deleted after 1 year. If you delete your account, your change history is deleted with it, except where it concerns money, which stays for the rest of its year without your personal data. Your public player profile is deleted with your account, even if you have a FIDE ID or a national rating ID.",
-        "Privacy Policy: your OKU card (health data) is collected only with its own explicit consent, a separate checkbox shown when you give us that data and never part of accepting these terms. You can withdraw it at any time in Settings, which deletes the card and removes your OKU verification.",
+        "Privacy Policy: your OKU card (health data) is collected only with its own explicit consent, a separate checkbox shown when you give us that data and never part of accepting these terms. You can withdraw it at any time in Settings, which deletes the card and removes your OKU verification. Your OKU status isn't shown to the public, except that if you win an OKU prize, your name is shown with that prize while you consent.",
         "Privacy Policy: we ask for the MyKad, MyKid or passport number of every player, so that each person has one player record. We ask for the number only, never a copy of the document. We keep a scrambled form of it and its last 4 digits, never the full number, and organisers never receive it.",
         "Privacy Policy: a guardian or helper who gives us someone else's data, such as their date of birth, disability status or OKU card, confirms they have the authority to. A child's data is provided and managed by their parent or legal guardian, who gives any separate consent and exercises the child's PDPA rights for them.",
         "Privacy Policy: how your data is protected. All of it, organisers' bank details and your documents included, is encrypted in transit (HTTPS) and at rest, with access controlled row by row. Once saved, an organiser's full bank account number is never shown again — only its last 4 digits — and it is masked in our change logs.",
@@ -44,7 +44,7 @@ export const TERMS_HISTORY: readonly LegalVersion[] = [
         "Kandungan platform adalah milik kami atau dilesenkan kepada kami, liabiliti dihadkan setakat yang dibenarkan oleh undang-undang Malaysia, dan pertikaian ditadbir oleh undang-undang Malaysia dan dibicarakan di mahkamah Malaysia.",
         "Terma ini dan Dasar Privasi disediakan dalam bahasa Inggeris dan Bahasa Malaysia. Kedua-dua versi mempunyai kesan undang-undang yang sama.",
         "Dasar Privasi: apa yang kami kumpul (data akaun, profil pemain, pengesahan perniagaan dan kejohanan), berapa lama kami menyimpannya, dan hak anda di bawah PDPA. Tarikh lahir anda diminta semasa anda mendaftar, untuk mengesahkan anda berumur 18 tahun ke atas. Sejarah perubahan dipadamkan selepas 1 tahun. Jika anda memadamkan akaun anda, sejarah perubahan anda dipadamkan bersamanya, kecuali yang berkaitan dengan wang, yang kekal sehingga genap 1 tahun tanpa data peribadi anda. Profil pemain awam anda dipadamkan bersama akaun anda, walaupun anda mempunyai ID FIDE atau ID penarafan kebangsaan.",
-        "Dasar Privasi: kad OKU anda (data kesihatan) hanya dikumpul dengan persetujuan nyata tersendiri, iaitu kotak semak berasingan yang dipaparkan apabila anda memberikan data itu dan tidak sekali-kali sebahagian daripada penerimaan terma ini. Anda boleh menariknya balik pada bila-bila masa di Tetapan, yang akan memadamkan kad itu dan membatalkan pengesahan OKU anda.",
+        "Dasar Privasi: kad OKU anda (data kesihatan) hanya dikumpul dengan persetujuan nyata tersendiri, iaitu kotak semak berasingan yang dipaparkan apabila anda memberikan data itu dan tidak sekali-kali sebahagian daripada penerimaan terma ini. Anda boleh menariknya balik pada bila-bila masa di Tetapan, yang akan memadamkan kad itu dan membatalkan pengesahan OKU anda. Status OKU anda tidak dipaparkan kepada orang awam, kecuali jika anda memenangi hadiah OKU, nama anda dipaparkan bersama hadiah itu selagi anda bersetuju.",
         "Dasar Privasi: kami meminta nombor MyKad, MyKid atau pasport setiap pemain, supaya setiap orang mempunyai satu rekod pemain sahaja. Kami hanya meminta nombornya, tidak sekali-kali salinan dokumen itu. Kami menyimpan nombor itu dalam bentuk yang diacak dan 4 digit terakhirnya, tidak sekali-kali nombor penuh, dan penganjur tidak sekali-kali menerimanya.",
         "Dasar Privasi: penjaga atau pembantu yang memberikan data orang lain kepada kami, seperti tarikh lahir, status kurang upaya atau kad OKU orang itu, mengesahkan bahawa mereka mempunyai kuasa untuk berbuat demikian. Data kanak-kanak diberikan dan diuruskan oleh ibu bapa atau penjaga yang sah, yang memberikan sebarang persetujuan berasingan dan menjalankan hak PDPA kanak-kanak itu bagi pihaknya.",
         "Dasar Privasi: cara data anda dilindungi. Kesemuanya, termasuk butiran bank penganjur dan dokumen anda, disulitkan semasa penghantaran (HTTPS) dan semasa disimpan, dengan akses dikawal baris demi baris. Setelah disimpan, nombor akaun bank penuh penganjur tidak akan dipaparkan lagi — hanya 4 digit terakhirnya — dan ia disembunyikan dalam log perubahan kami.",
@@ -197,6 +197,13 @@ export const SENSITIVE_DATA_CONSENT_HISTORY: Readonly<
 > = {
   health: [
     {
+      version: "2026-12-29",
+      statement: {
+        en: "I consent to MY Chess Tour processing my OKU card and disability status to verify me for OKU fee tiers, categories and special prizes. Only platform reviewers see my card. Organisers of tournaments I enter see only that I am verified OKU. If I win an OKU prize, my name is shown publicly with that prize. I can withdraw this consent at any time, which deletes my card, removes my OKU verification and hides my name on OKU prizes.",
+        ms: "Saya bersetuju MY Chess Tour memproses kad OKU dan status kurang upaya saya untuk mengesahkan saya bagi kadar yuran, kategori dan hadiah khas OKU. Hanya penyemak platform yang melihat kad saya. Penganjur kejohanan yang saya sertai hanya melihat bahawa saya OKU yang disahkan. Jika saya memenangi hadiah OKU, nama saya dipaparkan kepada umum bersama hadiah itu. Saya boleh menarik balik persetujuan ini pada bila-bila masa, yang akan memadamkan kad saya, membatalkan pengesahan OKU saya dan menyembunyikan nama saya pada hadiah OKU.",
+      },
+    },
+    {
       version: "2026-11-19",
       statement: {
         en: "I consent to MY Chess Tour processing my OKU card and disability status to verify me for OKU fee tiers, categories and special prizes. Only platform reviewers see my card. Organisers of tournaments I enter see only that I am verified OKU. I can withdraw this consent at any time, which deletes my card and removes my OKU verification.",
@@ -205,6 +212,23 @@ export const SENSITIVE_DATA_CONSENT_HISTORY: Readonly<
     },
   ],
 };
+
+export const OKU_PRIZE_CONSENT_SINCE = "2026-12-29";
+
+export interface ConsentGrant {
+  version: string;
+  withdrawn_at: string | null;
+}
+
+export function coversOkuPrizes(
+  grant: ConsentGrant | null | undefined,
+): boolean {
+  return (
+    !!grant &&
+    grant.withdrawn_at === null &&
+    grant.version >= OKU_PRIZE_CONSENT_SINCE
+  );
+}
 
 export function currentConsent(
   category: SensitiveDataCategory,
@@ -223,6 +247,13 @@ export const ON_BEHALF_CONSENT_HISTORY: Readonly<
   health: {
     minor: [
       {
+        version: "2026-12-29",
+        statement: {
+          en: "As this player's parent or legal guardian, I consent on their behalf to MY Chess Tour processing their OKU card and disability status to verify them for OKU fee tiers, categories and special prizes. Only platform reviewers see the card. Organisers of tournaments they enter see only that they are verified OKU. If they win an OKU prize, their name is shown publicly with that prize. I can withdraw this consent at any time, which deletes the card, removes their OKU verification and hides their name on OKU prizes.",
+          ms: "Sebagai ibu bapa atau penjaga yang sah bagi pemain ini, saya bersetuju bagi pihaknya MY Chess Tour memproses kad OKU dan status kurang upayanya untuk mengesahkannya bagi kadar yuran, kategori dan hadiah khas OKU. Hanya penyemak platform yang melihat kad itu. Penganjur kejohanan yang disertainya hanya melihat bahawa dia OKU yang disahkan. Jika dia memenangi hadiah OKU, namanya dipaparkan kepada umum bersama hadiah itu. Saya boleh menarik balik persetujuan ini pada bila-bila masa, yang akan memadamkan kad itu, membatalkan pengesahan OKUnya dan menyembunyikan namanya pada hadiah OKU.",
+        },
+      },
+      {
         version: "2026-11-24",
         statement: {
           en: "As this player's parent or legal guardian, I consent on their behalf to MY Chess Tour processing their OKU card and disability status to verify them for OKU fee tiers, categories and special prizes. Only platform reviewers see the card. Organisers of tournaments they enter see only that they are verified OKU. I can withdraw this consent at any time, which deletes the card and removes their OKU verification.",
@@ -231,6 +262,13 @@ export const ON_BEHALF_CONSENT_HISTORY: Readonly<
       },
     ],
     authorised: [
+      {
+        version: "2026-12-29",
+        statement: {
+          en: "This player has agreed to MY Chess Tour processing their OKU card and disability status to verify them for OKU fee tiers, categories and special prizes, and has asked me to record that for them. Only platform reviewers see the card. Organisers of tournaments they enter see only that they are verified OKU. If they win an OKU prize, their name is shown publicly with that prize. They can withdraw this consent at any time, themselves or through me, which deletes the card, removes their OKU verification and hides their name on OKU prizes.",
+          ms: "Pemain ini telah bersetuju MY Chess Tour memproses kad OKU dan status kurang upayanya untuk mengesahkannya bagi kadar yuran, kategori dan hadiah khas OKU, dan telah meminta saya merekodkannya bagi pihaknya. Hanya penyemak platform yang melihat kad itu. Penganjur kejohanan yang disertainya hanya melihat bahawa dia OKU yang disahkan. Jika dia memenangi hadiah OKU, namanya dipaparkan kepada umum bersama hadiah itu. Dia boleh menarik balik persetujuan ini pada bila-bila masa, sendiri atau melalui saya, yang akan memadamkan kad itu, membatalkan pengesahan OKUnya dan menyembunyikan namanya pada hadiah OKU.",
+        },
+      },
       {
         version: "2026-11-24",
         statement: {

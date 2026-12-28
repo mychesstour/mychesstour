@@ -16,6 +16,7 @@ interface Props {
   playerId: string;
   status: OkuStatus;
   rejectionReason: string | null;
+  prizeConsent: boolean;
   dependent?: OkuDependent;
   onStatusChange?: (status: OkuStatus) => void;
 }
@@ -35,6 +36,7 @@ type CopyKey =
   | "withdrawWarning"
   | "keep"
   | "withdrawLink"
+  | "renewIntro"
   | "fileLabel";
 
 function useCopy(dependent: OkuDependent | undefined) {
@@ -58,6 +60,7 @@ export default function OkuVerificationCard({
   playerId,
   status: initialStatus,
   rejectionReason,
+  prizeConsent,
   dependent,
   onStatusChange,
 }: Props) {
@@ -74,6 +77,25 @@ export default function OkuVerificationCard({
   const [consented, setConsented] = useState(false);
   const [confirmingWithdraw, setConfirmingWithdraw] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
+  const [consentIsCurrent, setConsentIsCurrent] = useState(prizeConsent);
+  const [renewed, setRenewed] = useState(false);
+
+  async function handleRenew() {
+    setSubmitting(true);
+    setError(null);
+    const consentError = await recordSensitiveDataConsent(
+      "health",
+      `${apiBase}/consents`,
+    );
+    setSubmitting(false);
+    if (consentError) {
+      setError(consentError);
+      return;
+    }
+    setConsented(false);
+    setConsentIsCurrent(true);
+    setRenewed(true);
+  }
 
   async function handleSubmit() {
     if (!file) {
@@ -123,6 +145,7 @@ export default function OkuVerificationCard({
       }
       setFile(null);
       setConsented(false);
+      setConsentIsCurrent(true);
       setStatus("pending");
       onStatusChange?.("pending");
     } catch {
@@ -143,6 +166,7 @@ export default function OkuVerificationCard({
         return;
       }
       setConfirmingWithdraw(false);
+      setRenewed(false);
       setStatus("none");
       onStatusChange?.("none");
     } catch {
@@ -155,6 +179,8 @@ export default function OkuVerificationCard({
   const showUploader = status === "none" || status === "rejected";
   // A card is on file in every state but "none".
   const canWithdraw = status !== "none";
+  const askAgain =
+    !consentIsCurrent && (status === "verified" || status === "pending");
 
   const Wrapper = dependent ? "section" : "div";
 
@@ -235,6 +261,43 @@ export default function OkuVerificationCard({
             {submitting ? t("submitting") : t("submit")}
           </button>
         </div>
+      )}
+
+      {askAgain && (
+        <div className="border-border mt-4 flex flex-col gap-3 border-t pt-4">
+          <p className="font-lato text-text-secondary text-sm">
+            {copy("renewIntro")}
+          </p>
+          <SensitiveDataConsent
+            category="health"
+            id={dependent ? `oku-consent-${playerId}` : undefined}
+            basis={dependent?.basis}
+            checked={consented}
+            disabled={submitting}
+            onChange={(checked) => {
+              setConsented(checked);
+              setError(null);
+            }}
+          />
+          {error && !confirmingWithdraw && (
+            <p className="font-lato text-sm text-red-400" role="alert">
+              {error}
+            </p>
+          )}
+          <button
+            type="button"
+            onClick={handleRenew}
+            disabled={submitting || !consented}
+            className="btn-primary w-fit rounded-md"
+          >
+            {submitting ? t("submitting") : t("renew")}
+          </button>
+        </div>
+      )}
+      {renewed && (
+        <p className="font-lato text-success mt-4 text-sm" role="status">
+          {t("renewed")}
+        </p>
       )}
 
       {canWithdraw && (

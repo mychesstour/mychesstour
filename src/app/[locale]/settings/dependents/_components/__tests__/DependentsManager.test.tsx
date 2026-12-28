@@ -42,6 +42,7 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     national_rating: null,
     oku_status: "none",
     oku_review_note: null,
+    oku_prize_consent: false,
     ...overrides,
   };
 }

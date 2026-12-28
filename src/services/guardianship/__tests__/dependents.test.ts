@@ -43,6 +43,10 @@ const ROW = {
     title: null,
     national_rating: null,
     oku: { status: "approved", review_note: null },
+    consents: [
+      { id: 2, version: "2026-12-29", withdrawn_at: null },
+      { id: 1, version: "2026-11-24", withdrawn_at: "2026-12-01T00:00:00Z" },
+    ],
   },
 };
 
@@ -84,6 +88,7 @@ describe("listDependents", () => {
           national_rating: null,
           oku_status: "verified",
           oku_review_note: null,
+          oku_prize_consent: true,
         },
       ],
     });

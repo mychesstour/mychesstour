@@ -112,7 +112,9 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                   registration, and OKU categories and special prizes. Your card
                   is seen only by our reviewers. Whether you are verified OKU is
                   shared with the organisers of tournaments you enter, but never
-                  your card or the outcome of a pending or rejected application
+                  your card or the outcome of a pending or rejected application.
+                  It isn&apos;t shown to the public, except that if you win an
+                  OKU prize, your name is shown with that prize
                 </td>
               </tr>
               <tr>
@@ -121,7 +123,8 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                 <td>
                   Confirming you are 18 or over at signup; age-category
                   eligibility; identity verification; shared with the organisers
-                  of tournaments you enter
+                  of tournaments you enter. Your public profile shows your age,
+                  never your date of birth
                 </td>
               </tr>
               <tr>
@@ -146,9 +149,10 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
         </div>
         <p>
           You can withdraw this separate consent at any time in Settings.
-          Withdrawing it deletes your OKU card and removes your OKU
-          verification. Your date of birth is used as described above from when
-          you sign up, and your gender once you add it to your profile.
+          Withdrawing it deletes your OKU card, removes your OKU verification
+          and hides your name on any OKU prize you have won. Your date of birth
+          is used as described above from when you sign up, and your gender once
+          you add it to your profile.
         </p>
 
         <p className="legal-label">Data You Give Us About Someone Else</p>

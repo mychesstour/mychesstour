@@ -857,6 +857,7 @@ export default function ProfileClient({ profile }: Props) {
             playerId={current.player_id}
             status={current.oku_status}
             rejectionReason={current.oku_review_note}
+            prizeConsent={current.oku_prize_consent}
           />
 
           <HelpersCard />

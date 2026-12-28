@@ -3,6 +3,7 @@ import path from "node:path";
 import { describe, it, expect } from "vitest";
 import { LOCALES } from "@/i18n/locales";
 import {
+  OKU_PRIZE_CONSENT_SINCE,
   ON_BEHALF_CONSENT_HISTORY,
   ORGANIZER_AGREEMENT_HISTORY,
   ORGANIZER_AGREEMENT_VERSION,
@@ -11,6 +12,7 @@ import {
   TERMS_VERSION,
   acceptedLegalVersionPath,
   changesSince,
+  coversOkuPrizes,
   currentConsent,
   currentLegalVersion,
   legalPath,
@@ -74,6 +76,62 @@ describe("current_organizer_agreement_version()", () => {
         ].map((match) => match[1]),
       );
     expect(versions.at(-1)).toBe(ORGANIZER_AGREEMENT_VERSION);
+  });
+});
+
+describe("naming the winner of an OKU prize", () => {
+  const NAMES = {
+    en: /OKU prize, .+ name is shown publicly/,
+    ms: /hadiah OKU, nama.+ dipaparkan kepada umum/,
+  };
+  const histories = {
+    own: SENSITIVE_DATA_CONSENT_HISTORY.health,
+    ...ON_BEHALF_CONSENT_HISTORY.health,
+  };
+
+  it("is in every health statement someone agrees to now", () => {
+    for (const history of Object.values(histories)) {
+      expect(history[0].version >= OKU_PRIZE_CONSENT_SINCE).toBe(true);
+      for (const locale of LOCALES) {
+        expect(history[0].statement[locale]).toMatch(NAMES[locale]);
+      }
+    }
+  });
+
+  it("is covered by exactly the versions that say so", () => {
+    for (const entry of Object.values(histories).flat()) {
+      expect(NAMES.en.test(entry.statement.en)).toBe(
+        entry.version >= OKU_PRIZE_CONSENT_SINCE,
+      );
+    }
+  });
+
+  it("needs a grant that isn't withdrawn", () => {
+    const grant = { version: OKU_PRIZE_CONSENT_SINCE, withdrawn_at: null };
+    expect(coversOkuPrizes(grant)).toBe(true);
+    expect(coversOkuPrizes({ ...grant, version: "2026-11-19" })).toBe(false);
+    expect(
+      coversOkuPrizes({ ...grant, withdrawn_at: "2026-12-30T00:00:00Z" }),
+    ).toBe(false);
+    expect(coversOkuPrizes(null)).toBe(false);
+  });
+
+  it("starts at the same version in public_tournament_winners()", () => {
+    const dir = path.join(process.cwd(), "supabase/migrations");
+    const versions = fs
+      .readdirSync(dir)
+      .filter((file) => file.endsWith(".sql"))
+      .sort()
+      .flatMap((file) =>
+        [
+          ...fs
+            .readFileSync(path.join(dir, file), "utf-8")
+            .matchAll(
+              /FUNCTION public_tournament_winners\(p_[\s\S]*?s\.version >= '([^']+)'/g,
+            ),
+        ].map((match) => match[1]),
+      );
+    expect(versions.at(-1)).toBe(OKU_PRIZE_CONSENT_SINCE);
   });
 });
 

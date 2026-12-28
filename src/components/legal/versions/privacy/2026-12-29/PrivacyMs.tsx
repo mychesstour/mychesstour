@@ -116,7 +116,9 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                   khas. Kad anda hanya dilihat oleh penyemak kami. Sama ada anda
                   OKU yang disahkan dikongsi dengan penganjur kejohanan yang
                   anda sertai, tetapi tidak sekali-kali kad anda atau keputusan
-                  permohonan yang belum selesai atau ditolak
+                  permohonan yang belum selesai atau ditolak. Ia tidak
+                  dipaparkan kepada orang awam, kecuali jika anda memenangi
+                  hadiah OKU, nama anda dipaparkan bersama hadiah itu
                 </td>
               </tr>
               <tr>
@@ -125,7 +127,8 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>
                   Mengesahkan anda berumur 18 tahun ke atas semasa pendaftaran;
                   kelayakan kategori umur; pengesahan identiti; dikongsi dengan
-                  penganjur kejohanan yang anda sertai
+                  penganjur kejohanan yang anda sertai. Profil awam anda
+                  memaparkan umur anda, tidak sekali-kali tarikh lahir anda
                 </td>
               </tr>
               <tr>
@@ -150,10 +153,11 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
         </div>
         <p>
           Anda boleh menarik balik persetujuan berasingan ini pada bila-bila
-          masa di Tetapan. Menarik baliknya akan memadamkan kad OKU anda dan
-          membatalkan pengesahan OKU anda. Tarikh lahir anda digunakan seperti
-          yang diterangkan di atas sejak anda mendaftar, dan jantina anda sebaik
-          sahaja anda menambahkannya ke profil anda.
+          masa di Tetapan. Menarik baliknya akan memadamkan kad OKU anda,
+          membatalkan pengesahan OKU anda dan menyembunyikan nama anda pada
+          sebarang hadiah OKU yang telah anda menangi. Tarikh lahir anda
+          digunakan seperti yang diterangkan di atas sejak anda mendaftar, dan
+          jantina anda sebaik sahaja anda menambahkannya ke profil anda.
         </p>
 
         <p className="legal-label">Data Yang Anda Berikan Tentang Orang Lain</p>

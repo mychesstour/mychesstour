@@ -24,7 +24,11 @@ import {
   type IdentityColumns,
 } from "@/services/profile/identity-document";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import { okuReviewNoteOf, okuStatusOf } from "@/lib/oku/status";
+import {
+  okuPrizeConsentOf,
+  okuReviewNoteOf,
+  okuStatusOf,
+} from "@/lib/oku/status";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
 
@@ -63,7 +67,7 @@ async function handleGet(): Promise<NextResponse> {
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), consents:sensitive_data_consents(id, version, withdrawn_at), fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -92,6 +96,7 @@ async function handleGet(): Promise<NextResponse> {
       nationality: profileData?.nationality ?? null,
       oku_status: okuStatusOf(profileData.oku),
       oku_review_note: okuReviewNoteOf(profileData.oku),
+      oku_prize_consent: okuPrizeConsentOf(profileData.consents),
       fide_id: profileData?.fide_id ?? null,
       fide_rating_verified: profileData.fide_rating_verified,
       fide_rating: fideRatingOf(ratings),

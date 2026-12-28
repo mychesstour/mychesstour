@@ -617,6 +617,7 @@ export default function DependentCard({
           playerId={dependent.id}
           status={dependent.oku_status}
           rejectionReason={dependent.oku_review_note}
+          prizeConsent={dependent.oku_prize_consent}
           dependent={{
             firstName: dependent.first_name,
             basis: dependent.basis,
