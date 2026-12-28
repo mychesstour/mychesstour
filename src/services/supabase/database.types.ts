@@ -1180,14 +1180,14 @@ isOneToOne: false
                   ]
                 },"tournament_prize_categories": {
                   Row: {
-                    "created_at": string,"id": string,"name": string,"sort_order": number,"tournament_id": string
+                    "created_at": string,"id": string,"is_oku": boolean,"name": string,"sort_order": number,"tournament_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: string,"name": string,"sort_order": number,"tournament_id": string
+                    "created_at"?: string,"id"?: string,"is_oku"?: boolean,"name": string,"sort_order": number,"tournament_id": string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: string,"name"?: string,"sort_order"?: number,"tournament_id"?: string
+                    "created_at"?: string,"id"?: string,"is_oku"?: boolean,"name"?: string,"sort_order"?: number,"tournament_id"?: string
                   }
                   Relationships: [
                     {
@@ -1922,6 +1922,11 @@ isOneToOne: false
 "public_player_facts":
 { Args: { "p_player_id": string }; Returns: {
               "age": number,"tournaments_joined": number
+            }[]
+                           },
+"public_tournament_winners":
+{ Args: { "p_tournament_id": string }; Returns: {
+              "first_name": string,"last_name": string,"player_id": string,"prize_id": string
             }[]
                            },
 "purge_account_audit_logs":

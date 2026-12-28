@@ -18,8 +18,9 @@
 --   X1  remove_tournament_winner: another tournament's prize, twice, re-entry,
 --       refused once the results are final
 --   A1  entries and removals are audited under the organization
---   S1  RLS: prizes and winners show wherever the tournament shows; clients
---       write nothing and can't call the functions
+--   S1  RLS: prizes show wherever the tournament shows, and winners through
+--       public_tournament_winners; clients write nothing and can't call the
+--       other functions
 --   D1  deleting a winner's account keeps the prize and when the winner was
 --       entered, and clears the winner and who entered it
 --
@@ -400,7 +401,7 @@ BEGIN
 
   PERFORM set_config('request.jwt.claims',
     json_build_object('sub', v_outsider_auth, 'role', 'authenticated')::text, true);
-  SELECT count(*) INTO v_count FROM tournament_prizes WHERE tournament_id = v_t AND winner IS NOT NULL;
+  SELECT count(*) INTO v_count FROM public_tournament_winners(v_t);
   IF v_count <> 2 OR EXISTS (SELECT 1 FROM tournament_prizes WHERE tournament_id = v_draft) THEN
     RESET ROLE;
     RAISE EXCEPTION 'S1 FAIL: an outsider should see a published tournament''s winners (saw %) and no draft''s prizes', v_count;
