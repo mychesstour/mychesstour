@@ -13,8 +13,8 @@ import {
   hoursBeforeDeadline,
   lateFrom,
   lateStartOf,
-  offsetsOf,
-  toCents,
+  pricesOf,
+  type PeriodPrice,
 } from "../entryFees";
 import { CHESS_TITLES } from "@/lib/tournaments/entry-fees";
 import {
@@ -52,17 +52,16 @@ function fmtRM(val: number): string {
 }
 
 function NetBreakdown({
-  amount,
+  feeCents,
   rate,
   minCents,
 }: {
-  amount: number | "";
+  feeCents: number;
   rate: number | null;
   minCents: number;
 }) {
   const t = useTranslations("Wizard.fees");
   if (rate === null) return null;
-  const feeCents = toCents(amount);
   const isFree = feeCents === 0;
 
   return (
@@ -104,42 +103,100 @@ function NetBreakdown({
   );
 }
 
-function PeriodPrices({
+function PriceTable({
+  prices,
+  rate,
+  minCents,
+}: {
+  prices: PeriodPrice[];
+  rate: number | null;
+  minCents: number;
+}) {
+  const t = useTranslations("Wizard.fees");
+  const heading =
+    "font-cinzel text-text-muted pb-1.5 pl-3 text-right align-bottom text-[10px] font-normal tracking-widest uppercase";
+  const cell = "font-lato py-1 pl-3 text-right text-sm tabular-nums";
+
+  return (
+    <div className="bg-bg-base border-border mt-3 rounded-md border px-3.5 py-2.5 sm:w-fit">
+      <table data-testid="price-table" className="w-full border-collapse">
+        <thead>
+          <tr>
+            <th scope="col">
+              <span className="sr-only">{t("price")}</span>
+            </th>
+            <th scope="col" className={heading}>
+              {t("playerPays")}
+            </th>
+            {rate !== null && (
+              <>
+                <th scope="col" className={heading}>
+                  {t("commission", { rate: formatRate(rate) })}
+                </th>
+                <th scope="col" className={heading}>
+                  {t("youReceive")}
+                </th>
+              </>
+            )}
+          </tr>
+        </thead>
+        <tbody>
+          {prices.map(({ period, cents }) => (
+            <tr key={period}>
+              <th
+                scope="row"
+                className="font-lato text-text-muted py-1 text-left text-sm font-normal"
+              >
+                {t(`period.${period}`)}
+              </th>
+              <td className={`${cell} text-text-body`}>{fmtRM(cents / 100)}</td>
+              {rate !== null && (
+                <>
+                  <td className={`${cell} text-text-body`}>
+                    {fmtRM(commissionCents(cents, rate, minCents) / 100)}
+                  </td>
+                  <td className={`${cell} text-gold-bright font-semibold`}>
+                    {fmtRM(organizerReceivesCents(cents, rate, minCents) / 100)}
+                  </td>
+                </>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function PriceBreakdown({
   data,
   tier,
+  rate,
+  minCents,
 }: {
   data: FeesData;
   tier: FeeTier | null;
+  rate: number | null;
+  minCents: number;
 }) {
   const t = useTranslations("Wizard.fees");
-  if (!data.earlyBird && !data.late) return null;
-  const normal = toCents(tier ? tier.amount : data.standardFee);
-  if (normal === 0) {
-    return (
-      <p className="font-lato text-text-disabled mt-2 text-xs">
-        {t("freeNoOffsets")}
-      </p>
-    );
+  const prices = pricesOf(data, tier);
+  if (prices.length > 1) {
+    return <PriceTable prices={prices} rate={rate} minCents={minCents} />;
   }
-  const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(data, tier);
-  const prices: { key: "early" | "normal" | "late"; cents: number }[] = [];
-  if (data.earlyBird) {
-    prices.push({ key: "early", cents: normal - earlyBirdDiscountCents });
-  }
-  prices.push({ key: "normal", cents: normal });
-  if (data.late) prices.push({ key: "late", cents: normal + lateFeeCents });
   return (
-    <dl
-      data-testid="period-prices"
-      className="font-lato mt-3 flex flex-wrap gap-x-6 gap-y-1 text-sm"
-    >
-      {prices.map(({ key, cents }) => (
-        <div key={key} className="flex gap-1.5">
-          <dt className="text-text-muted">{t(`period.${key}`)}</dt>
-          <dd className="text-text-body tabular-nums">{fmtRM(cents / 100)}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {(data.earlyBird || data.late) && (
+        <p className="font-lato text-text-disabled mt-2 text-xs">
+          {t("freeNoOffsets")}
+        </p>
+      )}
+      <NetBreakdown
+        feeCents={prices[0].cents}
+        rate={rate}
+        minCents={minCents}
+      />
+    </>
   );
 }
 
@@ -680,9 +737,9 @@ export default function FeesStep() {
           )}
         </div>
 
-        <PeriodPrices data={form} tier={null} />
-        <NetBreakdown
-          amount={form.standardFee}
+        <PriceBreakdown
+          data={form}
+          tier={null}
           rate={rate}
           minCents={minCents}
         />
@@ -765,9 +822,9 @@ export default function FeesStep() {
                     )}
                   </div>
                 )}
-                <PeriodPrices data={form} tier={tier} />
-                <NetBreakdown
-                  amount={tier.amount}
+                <PriceBreakdown
+                  data={form}
+                  tier={tier}
                   rate={rate}
                   minCents={minCents}
                 />

@@ -93,6 +93,23 @@ export function offsetsOf(data: FeesData, tier: FeeTier | null): FeeOffsets {
   };
 }
 
+export interface PeriodPrice {
+  period: "early" | "normal" | "late";
+  cents: number;
+}
+
+export function pricesOf(data: FeesData, tier: FeeTier | null): PeriodPrice[] {
+  const normal = toCents(tier ? tier.amount : data.standardFee);
+  const { earlyBirdDiscountCents, lateFeeCents } = offsetsOf(data, tier);
+  const prices: PeriodPrice[] = [{ period: "normal", cents: normal }];
+  if (normal === 0) return prices;
+  if (data.earlyBird) {
+    prices.unshift({ period: "early", cents: normal - earlyBirdDiscountCents });
+  }
+  if (data.late) prices.push({ period: "late", cents: normal + lateFeeCents });
+  return prices;
+}
+
 export interface FeeSchedule {
   timeZone?: string;
   registrationDeadline?: string | null;

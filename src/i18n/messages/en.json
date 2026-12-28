@@ -1626,6 +1626,7 @@
       "intro": "Set the standard fee, with an early-bird discount and a late fee if you want them. Then add other fees, each for one kind of player.",
       "commissionBanner": "MY Chess Tour deducts its platform commission from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
       "commissionBannerRate": "MY Chess Tour deducts its platform commission of <strong>{rate}</strong> from each entry fee. Players pay the fee you set, and you receive the rest. To keep your margin, raise your fee to cover it.",
+      "price": "Price",
       "playerPays": "Player pays",
       "free": "Free",
       "commission": "Commission ({rate})",
