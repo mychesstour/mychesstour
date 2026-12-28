@@ -218,10 +218,12 @@ export function prizesOnlyImproved(
   const byName = new Map(after.map((c) => [key(c.name), c]));
   return before.every((category) => {
     const next = byName.get(key(category.name));
-    return category.prizes.every(
-      (prize) =>
-        next?.is_oku === category.is_oku &&
+    if (!next) return category.prizes.length === 0;
+    return (
+      next.is_oku === category.is_oku &&
+      category.prizes.every((prize) =>
         next.prizes.some((other) => keepsPrize(prize, other)),
+      )
     );
   });
 }

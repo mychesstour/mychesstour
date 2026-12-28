@@ -202,7 +202,7 @@ describe("prizes", () => {
     items: ["trophy" as const],
     description: "Rotating trophy",
   };
-  const before = [{ name: "Open", prizes: [prize] }];
+  const before = [{ name: "Open", is_oku: false, prizes: [prize] }];
   const allowed = (after: unknown, stage: EditStage = "paid") =>
     isChangeAllowed("prizes", stage, before, after);
 
@@ -219,11 +219,11 @@ describe("prizes", () => {
     ],
     ["another placement", [prize, { ...prize, placement: 2, cash_cents: 1 }]],
   ])("allow %s after a payment", (_what, prizes) => {
-    expect(allowed([{ name: "open", prizes }])).toBe(true);
+    expect(allowed([{ ...before[0], name: "open", prizes }])).toBe(true);
   });
 
   it("allow a new category after a payment", () => {
-    expect(allowed([{ name: "U12", prizes: [prize] }, ...before])).toBe(true);
+    expect(allowed([{ ...before[0], name: "U12" }, ...before])).toBe(true);
   });
 
   it.each([
@@ -234,11 +234,16 @@ describe("prizes", () => {
     ["another placement instead", [{ ...prize, placement: 2 }]],
     ["no prizes", []],
   ])("refuse %s after a payment", (_what, prizes) => {
-    expect(allowed([{ name: "Open", prizes }])).toBe(false);
+    expect(allowed([{ ...before[0], prizes }])).toBe(false);
   });
 
   it("refuse a renamed category after a payment", () => {
-    expect(allowed([{ name: "Main", prizes: [prize] }])).toBe(false);
+    expect(allowed([{ ...before[0], name: "Main" }])).toBe(false);
+  });
+
+  it("refuse marking a category as an OKU prize after a payment", () => {
+    expect(allowed([{ ...before[0], is_oku: true }])).toBe(false);
+    expect(allowed([{ ...before[0], is_oku: true }], "published")).toBe(true);
   });
 });
 

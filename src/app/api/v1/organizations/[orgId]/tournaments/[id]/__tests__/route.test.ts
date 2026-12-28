@@ -1655,7 +1655,11 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       setUser();
       const prizes = [
         { name: "Open", prizes: [{ placement: 1, cash_cents: 100000 }] },
-        { name: "Best Game", prizes: [{ items: ["trophy"] }] },
+        {
+          name: "Best Game",
+          is_oku: true,
+          prizes: [{ items: ["trophy"] }],
+        },
       ];
       const res = await PATCH(makeRequest(ORG_ID, TOUR_ID, { prizes }), {
         params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
@@ -1668,12 +1672,14 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
         p_prizes: [
           {
             name: "Open",
+            is_oku: false,
             prizes: [
               { placement: 1, cash_cents: 100000, items: [], description: null },
             ],
           },
           {
             name: "Best Game",
+            is_oku: true,
             prizes: [
               { placement: null, cash_cents: null, items: ["trophy"], description: null },
             ],
