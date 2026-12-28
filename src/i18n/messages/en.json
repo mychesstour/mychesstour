@@ -493,8 +493,8 @@
     "agesCountedOn": "Ages for fees are counted on {date}."
   },
   "StartingRank": {
-    "registerToView": "Register for this tournament to view the starting rank before the tournament begins.",
-    "signInToView": "Sign in and register for this tournament to view the starting rank before it begins.",
+    "registerToView": "Register yourself or a dependent for this tournament to view the starting rank before the tournament begins.",
+    "signInToView": "Sign in and register yourself or a dependent for this tournament to view the starting rank before it begins.",
     "empty": "No confirmed registrations yet.",
     "nationality": "Nat.",
     "name": "Name",
