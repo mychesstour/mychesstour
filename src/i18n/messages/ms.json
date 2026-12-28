@@ -1628,6 +1628,7 @@
       "intro": "Tetapkan yuran standard, dengan diskaun awal dan yuran lewat jika mahu. Kemudian tambah yuran lain, setiap satu untuk satu jenis pemain.",
       "commissionBanner": "MY Chess Tour menolak komisen platformnya daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
       "commissionBannerRate": "MY Chess Tour menolak komisen platformnya sebanyak <strong>{rate}</strong> daripada setiap yuran penyertaan. Pemain membayar yuran yang anda tetapkan, dan anda menerima bakinya. Untuk mengekalkan margin anda, naikkan yuran anda untuk menampungnya.",
+      "price": "Harga",
       "playerPays": "Pemain membayar",
       "free": "Percuma",
       "commission": "Komisen ({rate})",
@@ -1740,9 +1741,7 @@
       "nominatedPending": "{name} (mesti menerima sebelum apa-apa berubah)",
       "yourOrg": "Organisasi anda",
       "schedule": "Jadual",
-      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}",
-      "earlyBirdPrice": "Awal {amount}",
-      "latePrice": "Lewat {amount}"
+      "scheduleItems": "{count, plural, =0 {Tiada jadual} other {# item}}"
     },
     "payout": {
       "heading": "Penerima Pembayaran",

@@ -15,6 +15,7 @@ import {
 } from "../TournamentWizardContext";
 import { NO_FEES } from "../entryFees";
 import type { FeesData } from "../../types";
+import type { CommissionTerms } from "@/lib/commission/terms";
 
 const DATES = {
   startDate: "2099-09-10",
@@ -39,9 +40,12 @@ function Ready({
   return isHydrated && formatData.startDate ? children : null;
 }
 
-function renderFees(fees?: FeesData) {
+function renderFees(
+  fees?: FeesData,
+  commission: CommissionTerms | null = null,
+) {
   render(
-    <TournamentWizardProvider orgId="org-1" commission={null}>
+    <TournamentWizardProvider orgId="org-1" commission={commission}>
       <Ready fees={fees}>
         <FeesStep />
       </Ready>
@@ -57,16 +61,26 @@ const add = (name: string) => {
   fireEvent.click(screen.getByRole("button", { name: "+ Add Fee" }));
   fireEvent.click(screen.getByRole("button", { name }));
 };
+const table = (index = 0) =>
+  within(screen.getAllByTestId("price-table")[index])
+    .getAllByRole("row")
+    .map((row) => Array.from(row.children, (cell) => cell.textContent));
 const prices = () =>
-  screen.getAllByTestId("period-prices").map((list) =>
-    within(list)
-      .getAllByRole("definition")
-      .map((dd) => dd.textContent),
+  screen.getAllByTestId("price-table").map((_, index) =>
+    table(index)
+      .slice(1)
+      .map((row) => row[1]),
   );
+const EIGHT_MIN_TWO: CommissionTerms = {
+  rate: 8,
+  minCents: 200,
+  fixed: false,
+  next: null,
+};
 const SAME = "Use the same early-bird discount and late fee for every fee";
 
-function setUp() {
-  renderFees();
+function setUp(commission: CommissionTerms | null = null) {
+  renderFees(undefined, commission);
   type("Standard Fee", "100");
   toggle("Early-bird discount");
   type("Discount", "20");
@@ -109,6 +123,41 @@ describe("FeesStep", () => {
 
     toggle(SAME);
     expect(prices()[1]).toEqual(["RM 30.00", "RM 50.00", "RM 60.00"]);
+  });
+
+  it("shows the commission and the net amount of every price (#1218)", () => {
+    setUp(EIGHT_MIN_TWO);
+    expect(table(0)).toEqual([
+      ["Price", "Player pays", "Commission (8%)", "You receive"],
+      ["Early bird", "RM 80.00", "RM 6.40", "RM 73.60"],
+      ["Normal", "RM 100.00", "RM 8.00", "RM 92.00"],
+      ["Late", "RM 110.00", "RM 8.80", "RM 101.20"],
+    ]);
+    expect(table(1).slice(1)).toEqual([
+      ["Early bird", "RM 30.00", "RM 2.40", "RM 27.60"],
+      ["Normal", "RM 50.00", "RM 4.00", "RM 46.00"],
+      ["Late", "RM 60.00", "RM 4.80", "RM 55.20"],
+    ]);
+    expect(screen.queryByTestId("net-breakdown")).toBeNull();
+
+    toggle(SAME);
+    type("OKU early-bird discount", "35");
+    expect(table(1)[1]).toEqual([
+      "Early bird",
+      "RM 15.00",
+      "RM 2.00",
+      "RM 13.00",
+    ]);
+  });
+
+  it("leaves out the commission when the rate couldn't be loaded", () => {
+    setUp();
+    expect(table(0)).toEqual([
+      ["Price", "Player pays"],
+      ["Early bird", "RM 80.00"],
+      ["Normal", "RM 100.00"],
+      ["Late", "RM 110.00"],
+    ]);
   });
 
   it("keeps a free fee free", () => {
