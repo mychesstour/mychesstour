@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import { QuietWhatsNew } from "@/components/whats-new-quiet";
 import { Link } from "@/i18n/navigation";
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -15,6 +16,7 @@ export default async function NotFound() {
       data-no-footer
       className="bg-bg-base flex flex-1 flex-col items-center justify-center gap-8 px-6 text-center"
     >
+      <QuietWhatsNew />
       <span className="text-gold-bright text-6xl select-none" aria-hidden>
         ♞
       </span>

@@ -7,6 +7,10 @@
   outside `[locale]` with a root layout of its own (`src/app/admin/layout.tsx`),
   which renders `AppShell` (`src/app/components/AppShell.tsx`) with
   `withFooter={false}`. The `data-no-footer` rule stands.
+- Update (2026-12-29): the 404 page also keeps the "What's new" dialog away
+  (#1230), by rendering `QuietWhatsNew` (`src/components/whats-new-quiet.tsx`).
+  The dialog traps focus and records the release as seen, so hiding it with CSS
+  isn't enough. It shows on the next page instead.
 
 ## Context
 

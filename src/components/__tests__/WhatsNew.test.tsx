@@ -21,6 +21,7 @@ import {
   fetchMissedReleases,
   isQuietPath,
 } from "../WhatsNew";
+import { QuietWhatsNew } from "../whats-new-quiet";
 
 const ENTRIES: ChangelogEntry[] = [
   {
@@ -244,6 +245,44 @@ describe("WhatsNew", () => {
     mockPathname.current = "/my";
     rerender(<WhatsNew version="v0.11.0-alpha" loadEntries={load} />);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  describe("on a page that keeps it quiet, such as the 404 page", () => {
+    function app(notFound: boolean) {
+      return (
+        <>
+          {notFound && <QuietWhatsNew />}
+          <WhatsNew version="v0.11.0-alpha" loadEntries={load} />
+        </>
+      );
+    }
+
+    it("shows nothing there, and shows on the next page", async () => {
+      window.localStorage.setItem(LAST_SEEN_KEY, "v0.10.0-alpha");
+      mockPathname.current = "/profile/unknown";
+      const { rerender } = render(app(true));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      expect(dialog()).toBeNull();
+      expect(window.localStorage.getItem(LAST_SEEN_KEY)).toBe("v0.10.0-alpha");
+
+      mockPathname.current = "/";
+      rerender(app(false));
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+    });
+
+    it("hides if the page turns out to be missing after it opened", async () => {
+      window.localStorage.setItem(LAST_SEEN_KEY, "v0.10.0-alpha");
+      mockPathname.current = "/profile/unknown";
+      const { rerender } = render(app(false));
+      await screen.findByRole("dialog");
+
+      rerender(app(true));
+      await waitFor(() => expect(dialog()).toBeNull());
+
+      mockPathname.current = "/";
+      rerender(app(false));
+      expect(await screen.findByRole("dialog")).toBeTruthy();
+    });
   });
 
   describe("with storage blocked", () => {
