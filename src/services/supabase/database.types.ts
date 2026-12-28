@@ -1583,6 +1583,9 @@ isOneToOne: false
 "app_player_id":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
+"approve_profile_claim":
+{ Args: { "p_admin_id": string,"p_avatar_path"?: string,"p_oku_document_path"?: string,"p_request_id": string }; Returns: string
+                           },
 "assert_email_shaped":
 { Args: { "p_email": string }; Returns: undefined
                            },
@@ -1984,6 +1987,9 @@ isOneToOne: false
 "registration_was_paid":
 { Args: { "p_registration_id": string }; Returns: boolean
                            },
+"reject_profile_claim":
+{ Args: { "p_admin_id": string,"p_request_id": string,"p_review_note": string }; Returns: undefined
+                           },
 "remove_tournament_winner":
 { Args: { "p_prize_id": string,"p_removed_by": string,"p_tournament_id": string }; Returns: undefined
                            },
@@ -2019,6 +2025,9 @@ isOneToOne: false
                            },
 "request_early_payout":
 { Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: number
+                           },
+"request_profile_claim":
+{ Args: { "p_first_name": string,"p_id_hash": string,"p_id_type": Database["public"]['Enums']["id_type"],"p_last_name": string,"p_user_id": string }; Returns: undefined
                            },
 "resubmit_organization_application":
 { Args: { "p_agreement_version": string,"p_description"?: string,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_keep_document_ids": (string)[],"p_links"?: Json,"p_name": string,"p_new_documents": Json,"p_org_id": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name": string,"p_registration_number"?: string,"p_user_id": string }; Returns: Json
