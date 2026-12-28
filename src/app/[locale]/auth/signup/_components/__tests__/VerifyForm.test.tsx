@@ -13,14 +13,7 @@ import {
 // Mocks
 // ---------------------------------------------------------------------------
 
-const { mockPush, mockRefresh } = vi.hoisted(() => ({
-  mockPush: vi.fn(),
-  mockRefresh: vi.fn(),
-}));
-
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
-}));
+const { mockAssign } = vi.hoisted(() => ({ mockAssign: vi.fn() }));
 
 vi.mock("../StepTracker", () => ({ default: () => null }));
 
@@ -37,6 +30,7 @@ vi.mock("../SignUpContext", () => ({
   }),
 }));
 
+import { useLocale } from "next-intl";
 import VerifyForm from "../VerifyForm";
 
 afterEach(cleanup);
@@ -59,6 +53,9 @@ describe("VerifyForm", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.unstubAllGlobals();
+    sessionStorage.clear();
+    vi.mocked(useLocale).mockReturnValue("en");
+    vi.stubGlobal("location", { ...window.location, assign: mockAssign });
   });
 
   // --- Rendering ------------------------------------------------------------
@@ -144,44 +141,42 @@ describe("VerifyForm", () => {
     );
   });
 
-  it("navigates to /tournaments after successful verification", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ message: "Email verified successfully" }),
-      }),
-    );
+  it.each([
+    ["en", null, "/en"],
+    ["ms", null, "/ms"],
+    ["en", "/invitations/abc", "/en/invitations/abc"],
+    ["ms", "/invitations/abc", "/ms/invitations/abc"],
+    ["ms", "/admin", "/admin"],
+  ])(
+    "loads the next page in full, so the navbar shows the new session (%s, %s) (#1214)",
+    async (locale, returnTo, expected) => {
+      vi.mocked(useLocale).mockReturnValue(locale);
+      if (returnTo) sessionStorage.setItem("signup_return_to", returnTo);
+      vi.stubGlobal(
+        "fetch",
+        vi.fn().mockResolvedValue({
+          ok: true,
+          json: async () => ({ message: "Email verified successfully" }),
+        }),
+      );
 
-    render(<VerifyForm />);
-    await act(async () => {
-      fireEvent.change(getCodeInput(), { target: { value: VALID_CODE } });
-    });
+      render(<VerifyForm />);
+      await act(async () => {
+        fireEvent.change(getCodeInput(), { target: { value: VALID_CODE } });
+      });
 
-    expect(mockPush).toHaveBeenCalledWith("/");
-  });
+      expect(mockAssign.mock.calls).toEqual([[expected]]);
+      expect(
+        (
+          screen.getByRole("button", {
+            name: "Verifying…",
+          }) as HTMLButtonElement
+        ).disabled,
+      ).toBe(true);
+    },
+  );
 
-  it("refreshes the server tree after verifying so the navbar shows the new session", async () => {
-    vi.stubGlobal(
-      "fetch",
-      vi.fn().mockResolvedValue({
-        ok: true,
-        json: async () => ({ message: "Email verified successfully" }),
-      }),
-    );
-
-    render(<VerifyForm />);
-    await act(async () => {
-      fireEvent.change(getCodeInput(), { target: { value: VALID_CODE } });
-    });
-
-    expect(mockRefresh).toHaveBeenCalledTimes(1);
-    expect(mockPush.mock.invocationCallOrder[0]).toBeLessThan(
-      mockRefresh.mock.invocationCallOrder[0],
-    );
-  });
-
-  it("doesn't refresh when verification fails", async () => {
+  it("stays on the page when verification fails", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn().mockResolvedValue({
@@ -197,7 +192,7 @@ describe("VerifyForm", () => {
       fireEvent.change(getCodeInput(), { target: { value: VALID_CODE } });
     });
 
-    expect(mockRefresh).not.toHaveBeenCalled();
+    expect(mockAssign).not.toHaveBeenCalled();
   });
 
   it("shows an inline error when verification fails", async () => {

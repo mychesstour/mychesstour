@@ -1,12 +1,12 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { Link, useRouter } from "@/i18n/navigation";
+import { useLocale, useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import StepTracker from "./StepTracker";
 import { useSignUpForm } from "./SignUpContext";
 import { takeSignupReturnTo } from "@/lib/auth/signup-storage";
-import { isUnlocalizedPath } from "@/i18n/paths";
+import { localizePath } from "@/i18n/paths";
 
 const CODE_LENGTH = 6;
 const CODE_EXPIRY_SECONDS = 15 * 60; // 15 minutes
@@ -25,7 +25,7 @@ function formatTime(seconds: number): string {
 
 export default function VerifyForm() {
   const { form, clearForm } = useSignUpForm();
-  const router = useRouter();
+  const locale = useLocale();
   const t = useTranslations("Auth.verify");
   const tSignup = useTranslations("Auth.signup");
   const tCommon = useTranslations("Common");
@@ -80,6 +80,7 @@ export default function VerifyForm() {
   async function submitCode(value: string) {
     setVerifyError(null);
     setIsVerifying(true);
+    let signedIn = false;
     try {
       const res = await fetch("/api/v1/auth/signup/verify-code", {
         method: "POST",
@@ -98,17 +99,12 @@ export default function VerifyForm() {
       // user into the app (or back where they started, e.g. an invitation).
       // Profile details are completed later in /settings.
       clearForm();
-      const returnTo = takeSignupReturnTo() ?? "/";
-      if (isUnlocalizedPath(returnTo)) {
-        window.location.assign(returnTo);
-        return;
-      }
-      router.push(returnTo);
-      router.refresh();
+      signedIn = true;
+      window.location.assign(localizePath(takeSignupReturnTo() ?? "/", locale));
     } catch {
       setVerifyError(tCommon("networkError"));
     } finally {
-      setIsVerifying(false);
+      if (!signedIn) setIsVerifying(false);
     }
   }
 
