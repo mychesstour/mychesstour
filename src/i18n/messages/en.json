@@ -1100,6 +1100,32 @@
       "passportLength": "Enter the passport number as printed, 5 to 20 letters and digits."
     }
   },
+  "ClaimProfile": {
+    "metaTitle": "Claim an Old Profile",
+    "metaDescription": "Get back the profile you played under before you had an account.",
+    "cardTitle": "Played before as a dependent?",
+    "cardBody": "If someone else used to register you for tournaments, claim your old profile to keep its entries and results.",
+    "cardLink": "Claim your old profile",
+    "heading": "Claim an Old Profile",
+    "intro": "If a parent, guardian or helper used to register you, your tournament history is on a profile they managed. Tell us the name and identity document on it, and we will check whether you can take it over.",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "nameHint": "Enter the name as it was on the old profile.",
+    "identityHint": "We compare it with the document on the old profile. We don't keep the number.",
+    "nationalityHint": "The country that issued your passport.",
+    "fixFields": "Check the fields marked below.",
+    "nationality": "Nationality",
+    "submit": "Send request",
+    "sending": "Sending…",
+    "failed": "We couldn't send your request. Please try again.",
+    "network": "We couldn't reach the server. Check your connection and try again.",
+    "nationalityRequired": "Choose the nationality.",
+    "firstNameRequired": "Enter your first name.",
+    "lastNameRequired": "Enter your last name.",
+    "receivedTitle": "Request received",
+    "receivedBody": "If the details match an old profile, our team will review your request and email you. If you hear nothing within 7 days, contact {email}.",
+    "back": "Back to settings"
+  },
   "RequiredDetails": {
     "date_of_birth": "date of birth",
     "gender": "gender",
@@ -2049,7 +2075,7 @@
     "identitySetOnce": "The identity document can only be set once. To correct it, contact {email}.",
     "identityInUseAccount": "This identity document already belongs to another player. If it's yours, or your dependent's, contact {email}.",
     "identityInUseManaged": "This player is already managed by another account. If that's wrong, contact {email}.",
-    "identityInUseUnmanaged": "This identity document belongs to a player record that nobody manages now. To claim the record, contact {email}.",
+    "identityInUseUnmanaged": "This identity document belongs to a player record that nobody manages now. If it's yours, go to Settings and choose \"Claim your old profile\". Otherwise, contact {email}.",
     "dependentPaymentPending": "This dependent has a registration waiting for payment. Finish or cancel that checkout before removing them.",
     "dependentsMax": "You can act for at most {max} players at a time. Remove one before adding another.",
     "dependentsHelperBlocks": "You have a helper on your account, so you can't add dependents. End that helper relationship in Settings first.",
@@ -2471,6 +2497,10 @@
     },
     "rescheduleReview": {
       "subject": "{approved, select, yes {Your request to reschedule {tournament} was approved} other {Your request to reschedule {tournament} was declined}}"
+    },
+    "profileClaim": {
+      "approved": "Your old profile is now linked to your account",
+      "rejected": "We couldn't approve your profile claim"
     }
   },
   "ArchivedTournaments": {

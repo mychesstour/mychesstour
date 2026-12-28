@@ -81,6 +81,12 @@ export const RATE_LIMITS = {
     perUser: 5,
     message: "You've submitted several OKU documents today.",
   },
+  profileClaim: {
+    windowSeconds: DAY,
+    perUser: 5,
+    perIp: 20,
+    message: "You've sent several profile claims today.",
+  },
   organizerApplication: {
     windowSeconds: DAY,
     perUser: 5,
