@@ -74,6 +74,8 @@ type FieldErrors = Partial<
     | "firstName"
     | "lastName"
     | "dateOfBirth"
+    | "gender"
+    | "nationality"
     | "contactEmail"
     | "acceptTerms"
     | "authorisedByPlayer",
@@ -105,6 +107,8 @@ function validate(form: FormState): FieldErrors {
   } else if (form.basis === "authorised" && isUnderAdultAge(form.dateOfBirth)) {
     errors.dateOfBirth = "dobMinor";
   }
+  if (!form.gender) errors.gender = "genderRequired";
+  if (!form.nationality) errors.nationality = "nationalityRequired";
   if (
     form.basis === "authorised" &&
     form.contactEmail.trim() &&
@@ -124,7 +128,7 @@ function identityProblemOf(form: FormState): IdentityProblem | null {
     date_of_birth: form.dateOfBirth || null,
     nationality: form.nationality || null,
   });
-  if (check.ok) return null;
+  if (check.ok || check.problem === "nationality") return null;
   return check.problem === "myKadBirthDate" && !form.dateOfBirth
     ? null
     : check.problem;
@@ -139,8 +143,8 @@ function buildBody(form: FormState): Record<string, unknown> {
     last_name: form.lastName.trim(),
     date_of_birth: form.dateOfBirth,
     ...form.identity,
-    gender: form.gender || null,
-    nationality: form.nationality || null,
+    gender: form.gender,
+    nationality: form.nationality,
     contact_email: adult ? form.contactEmail.trim() || null : null,
     accept_terms: form.acceptTerms,
     ...(adult ? { authorised_by_player: form.authorisedByPlayer } : {}),
@@ -400,33 +404,37 @@ export default function AddDependentForm({
                 <label className="input-label" htmlFor="dep-gender">
                   {t("gender")}
                 </label>
-                <span className="label-optional">{t("add.optional")}</span>
               </div>
               <select
                 id="dep-gender"
-                className="input"
+                className={`input ${errors.gender ? "input-error" : ""}`}
                 value={form.gender}
                 onChange={(e) =>
                   set("gender", e.target.value as FormState["gender"])
                 }
+                aria-invalid={Boolean(errors.gender)}
+                aria-describedby={describedBy("gender")}
               >
                 <option value="">{t("select")}</option>
                 <option value="male">{tGender("male")}</option>
                 <option value="female">{tGender("female")}</option>
               </select>
+              <FieldError id="gender-error" message={errors.gender} />
             </div>
             <div className="form-group">
               <div className="label-row">
                 <label className="input-label" htmlFor="dep-nationality">
                   {t("nationality")}
                 </label>
-                <span className="label-optional">{t("add.optional")}</span>
               </div>
               <CountryDropdown
                 id="dep-nationality"
                 placeholder={t("selectCountry")}
                 onChange={(c) => set("nationality", c.alpha2)}
+                aria-invalid={Boolean(errors.nationality)}
+                aria-describedby={describedBy("nationality")}
               />
+              <FieldError id="nationality-error" message={errors.nationality} />
             </div>
           </div>
 

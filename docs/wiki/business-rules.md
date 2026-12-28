@@ -39,7 +39,7 @@ See [authentication-flow.md](./authentication-flow.md).
 ## Identity
 
 - One person has one player record, checked by MyKad, MyKid or passport number. A number already in use is refused, without saying whose it is.
-- The document is required when adding a dependent. An account holder can add theirs in Settings, or when they first register.
+- The document, a gender and a nationality are required when adding a dependent. An account holder can add theirs in Settings, or when they first register.
 - It can be set once. Support corrects a mistake.
 - The full number is never stored: we keep a scrambled form and the last 4 characters. No copy of the document is asked for.
 - The first 6 digits of a MyKad or MyKid must match the date of birth.

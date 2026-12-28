@@ -1056,6 +1056,8 @@
         "dobFuture": "Tarikh lahir tidak boleh pada masa hadapan.",
         "dobAdult": "Tarikh lahir ini menjadikannya berumur 18 tahun atau lebih. Tambahnya sebagai orang dewasa yang anda bantu.",
         "dobMinor": "Tarikh lahir ini menjadikannya di bawah 18 tahun. Hanya ibu bapa atau penjaga sahnya boleh menambahnya, sebagai kanak-kanak di bawah 18 tahun.",
+        "genderRequired": "Pilih jantinanya.",
+        "nationalityRequired": "Pilih kewarganegaraannya.",
         "contactEmail": "Masukkan alamat e-mel yang sah, atau biarkan kosong.",
         "acceptTerms": "Terima Terma untuk meneruskan.",
         "authorisedByPlayer": "Sahkan bahawa pemain itu telah memberi kuasa kepada anda untuk bertindak bagi pihaknya."

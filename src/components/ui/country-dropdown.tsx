@@ -35,6 +35,8 @@ interface CountryDropdownProps {
   placeholder?: string;
   slim?: boolean;
   className?: string;
+  "aria-invalid"?: boolean;
+  "aria-describedby"?: string;
 }
 
 const DEFAULT_OPTIONS: Country[] = (countries.all as Country[])
@@ -50,6 +52,8 @@ export function CountryDropdown({
   placeholder = "Select a country",
   slim = false,
   className,
+  "aria-invalid": ariaInvalid,
+  "aria-describedby": ariaDescribedBy,
 }: CountryDropdownProps) {
   const [open, setOpen] = React.useState(false);
   const [selectedCode, setSelectedCode] = React.useState(defaultValue);
@@ -79,6 +83,8 @@ export function CountryDropdown({
           variant="outline"
           role="combobox"
           aria-expanded={open}
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedBy}
           disabled={disabled}
           className={cn(
             "h-auto justify-between px-4 py-2 font-normal",

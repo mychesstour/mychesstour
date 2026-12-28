@@ -1056,6 +1056,8 @@
         "dobFuture": "The date of birth can't be in the future.",
         "dobAdult": "This date of birth makes them 18 or over. Add them as an adult you help instead.",
         "dobMinor": "This date of birth makes them under 18. Only their parent or legal guardian can add them, as a child under 18.",
+        "genderRequired": "Choose their gender.",
+        "nationalityRequired": "Choose their nationality.",
         "contactEmail": "Enter a valid email address, or leave it empty.",
         "acceptTerms": "Accept the Terms to continue.",
         "authorisedByPlayer": "Confirm that the player has authorised you to act for them."
