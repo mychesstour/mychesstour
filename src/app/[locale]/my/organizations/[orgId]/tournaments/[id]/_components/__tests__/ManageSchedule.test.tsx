@@ -18,7 +18,7 @@ describe("ManageSchedule", () => {
     expect(screen.getByText(/No schedule yet/)).toBeTruthy();
   });
 
-  it("lists the schedule by day at the venue's clock", () => {
+  it("lists the schedule by day, each title before its time at the venue", () => {
     render(
       <ManageSchedule
         items={[
@@ -43,9 +43,9 @@ describe("ManageSchedule", () => {
     );
     const items = screen.getAllByRole("listitem").map((li) => li.textContent);
     expect(items).toEqual([
-      "9:00 am – 1:00 pm" + "Round 1",
-      "2:00 pm – 6:00 pm" + "Round 2",
-      "6:00 pm" + "Prize giving",
+      "Round 1" + "9:00 am – 1:00 pm",
+      "Round 2" + "2:00 pm – 6:00 pm",
+      "Prize giving" + "6:00 pm",
     ]);
     expect(screen.getByText(/Friday, 6 Mar 2099/)).toBeTruthy();
     expect(screen.getByText("Times are at the venue (MYT).")).toBeTruthy();
