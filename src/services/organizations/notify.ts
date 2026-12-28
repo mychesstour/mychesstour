@@ -4,6 +4,7 @@ import {
   sendInvitationResponseEmail,
   sendMemberInvitationEmail,
   sendOrganizerApplicationReviewEmail,
+  sendPricingPlanChangedEmail,
 } from "@/services/email/email";
 import {
   addRecipient,
@@ -16,6 +17,8 @@ import { latestApplication } from "./application";
 import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
+import type { PricingPlan } from "@/lib/reference/pricing-plan";
+import { loadCommissionTerms } from "@/services/commission/schedule";
 
 export async function notifyApplicationReviewed(orgId: string): Promise<void> {
   try {
@@ -207,6 +210,57 @@ export async function notifyInvitationResponded(
   } catch (err) {
     console.error(
       `Invitation ${invitationId}: response email failed`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
+export async function notifyPricingPlanChanged(
+  orgId: string,
+  plan: PricingPlan,
+): Promise<void> {
+  try {
+    const [staff, terms] = await Promise.all([
+      supabaseAdmin
+        .from("organization_staff")
+        .select(
+          "user:users!inner(email, locale, ...players!user_id(first_name)), roles!inner(name), organization:organizations!inner(name)",
+        )
+        .eq("organization_id", orgId)
+        .in("roles.name", ["owner", "admin"])
+        .is("user.deleted_at", null),
+      loadCommissionTerms(plan),
+    ]);
+    if (staff.error) throw new Error(staff.error.message);
+
+    const recipients = new Map<string, EmailRecipient>();
+    for (const m of staff.data) {
+      addRecipient(
+        recipients,
+        m.user.email,
+        m.user.first_name?.trim(),
+        m.user.locale,
+      );
+    }
+    await sendToAll(
+      recipients,
+      (r) =>
+        sendPricingPlanChangedEmail(
+          r.email,
+          {
+            recipientName: r.name,
+            organizationName: staff.data[0].organization.name,
+            orgId,
+            plan,
+            terms,
+          },
+          r.locale,
+        ),
+      `pricing plan change email(s) for organization ${orgId}`,
+    );
+  } catch (err) {
+    console.error(
+      `Organization ${orgId}: pricing plan change email failed`,
       err instanceof Error ? err.message : err,
     );
   }

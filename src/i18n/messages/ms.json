@@ -2410,6 +2410,13 @@
       "subjectScheduled": "Komisen MY Chess Tour akan berubah kepada {rate} mulai {date}",
       "rateWithMinimum": "{rate}, minimum {min} bagi setiap penyertaan berbayar"
     },
+    "pricingPlan": {
+      "standard": "Standard",
+      "sports_body": "Badan sukan",
+      "subject": "{organization} kini menggunakan pelan harga {plan}",
+      "commissionLine": "Komisen kami bagi setiap penyertaan berbayar kini {terms}.",
+      "commissionUnknown": "Anda boleh melihat komisen kami semasa menyediakan kejohanan."
+    },
     "playerFallback": "Seorang pemain MY Chess Tour",
     "teammateFallback": "Seorang rakan sepasukan",
     "dependentFallback": "Tanggungan anda",

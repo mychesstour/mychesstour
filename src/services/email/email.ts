@@ -3,6 +3,7 @@ import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { loadTemplate } from "./template-source";
 import { deliverEmail } from "./transport";
 import { formatRate } from "@/lib/commission/rate";
+import type { PricingPlan } from "@/lib/reference/pricing-plan";
 import {
   formatCalendarDate,
   formatCalendarDateRange,
@@ -1413,6 +1414,18 @@ function formatMalaysiaDateTime(iso: string, locale: Locale): string {
   });
 }
 
+function formatCommissionTerms(
+  terms: { rate: number; minCents: number },
+  locale: Locale,
+): string {
+  return terms.minCents > 0
+    ? emailCopy(locale)("commission.rateWithMinimum", {
+        rate: formatRate(terms.rate),
+        min: formatRinggit(terms.minCents, locale),
+      })
+    : formatRate(terms.rate);
+}
+
 export async function sendCommissionChangeEmail(
   email: string,
   params: {
@@ -1431,12 +1444,7 @@ export async function sendCommissionChangeEmail(
   const currentMinCents = params.currentMinCents ?? 0;
   const newMinCents = params.newMinCents ?? 0;
   const terms = (rate: number, minCents: number) =>
-    minCents > 0
-      ? t("commission.rateWithMinimum", {
-          rate: formatRate(rate),
-          min: formatRinggit(minCents, locale),
-        })
-      : formatRate(rate);
+    formatCommissionTerms({ rate, minCents }, locale);
   const currentRate = terms(params.currentRate, currentMinCents);
   const newRate = terms(params.newRate, newMinCents);
   const effectiveDate = formatInstantDate(params.effectiveAt, "Asia/Kuala_Lumpur", {
@@ -1478,5 +1486,55 @@ export async function sendCommissionChangeEmail(
   if (error) {
     console.error("Failed to send commission change email:", error);
     throw new Error(`Failed to send commission change email: ${error.message}`);
+  }
+}
+
+export async function sendPricingPlanChangedEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    organizationName: string;
+    orgId: string;
+    plan: PricingPlan;
+    terms: { rate: number; minCents: number } | null;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const planName = t(`pricingPlan.${params.plan}`);
+  const html = loadTemplate("pricing-plan-changed.html", locale)
+    .replace(/\{\{recipientName\}\}/g, () =>
+      escapeHtml(greeting(params.recipientName, t)),
+    )
+    .replace(/\{\{organizationName\}\}/g, () =>
+      escapeHtml(params.organizationName),
+    )
+    .replace(/\{\{planName\}\}/g, planName)
+    .replace(
+      /\{\{commissionLine\}\}/g,
+      params.terms
+        ? t("pricingPlan.commissionLine", {
+            terms: formatCommissionTerms(params.terms, locale),
+          })
+        : t("pricingPlan.commissionUnknown"),
+    )
+    .replace(
+      /\{\{ctaUrl\}\}/g,
+      pageUrl(`/my/organizations/${params.orgId}`, locale),
+    )
+    .replace(/\{\{siteUrl\}\}/g, pageUrl("/", locale));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("pricingPlan.subject", {
+      organization: params.organizationName,
+      plan: planName,
+    }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send pricing plan email:", error);
+    throw new Error(`Failed to send pricing plan email: ${error.message}`);
   }
 }
