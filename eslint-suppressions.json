@@ -411,7 +411,7 @@
   },
   "src/app/[locale]/organizations/apply/_components/ApplyForm.tsx": {
     "local/no-comments": {
-      "count": 26
+      "count": 24
     }
   },
   "src/app/[locale]/organizations/apply/_components/__tests__/ApplyForm.test.tsx": {

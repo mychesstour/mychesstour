@@ -23,6 +23,7 @@ import {
   toLocalDateTimeInput,
 } from "@/lib/tournaments/datetime";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
+import { errorAttributes } from "@/lib/forms/first-error";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import {
   hasFeesErrors,
@@ -46,6 +47,13 @@ const HINTS = {
   nationality: "nationalityHint",
   oku: "okuHint",
 } as const satisfies Record<TierType, string>;
+
+const TO_ERRORS: readonly (ErrorKey | undefined)[] = [
+  "ratingToRequired",
+  "ratingOrder",
+  "ageToRequired",
+  "ageOrder",
+];
 
 function fmtRM(val: number): string {
   return `RM ${val.toFixed(2)}`;
@@ -200,10 +208,12 @@ function PriceBreakdown({
   );
 }
 
-function ErrorHint({ error }: { error?: ErrorKey }) {
+function ErrorHint({ id, error }: { id: string; error?: ErrorKey }) {
   const t = useTranslations("Wizard.fees");
   return error ? (
-    <p className="input-hint error mt-1">{t(`errors.${error}`)}</p>
+    <p id={id} className="input-hint error mt-1">
+      {t(`errors.${error}`)}
+    </p>
   ) : null;
 }
 
@@ -233,6 +243,7 @@ function AmountField({
           aria-label={label}
           type="number"
           className={`input text-right tabular-nums ${error ? "input-error" : ""}`}
+          {...errorAttributes(`${id}-error`, error)}
           style={{ width: "100px" }}
           value={value === "" ? "" : String(value)}
           placeholder="0.00"
@@ -244,7 +255,7 @@ function AmountField({
           }}
         />
       </div>
-      <ErrorHint error={error} />
+      <ErrorHint id={`${id}-error`} error={error} />
     </div>
   );
 }
@@ -276,7 +287,8 @@ function RangeFields({
   to,
   fromLabel,
   suffix,
-  invalid,
+  error,
+  errorId,
   onFrom,
   onTo,
 }: {
@@ -284,20 +296,24 @@ function RangeFields({
   to: number | "";
   fromLabel: string;
   suffix?: string;
-  invalid: boolean;
+  error?: ErrorKey;
+  errorId: string;
   onFrom: (value: number | "") => void;
   onTo: (value: number | "") => void;
 }) {
   const t = useTranslations("Wizard.fees");
+  const toInvalid = TO_ERRORS.includes(error);
   const field = (
     label: string,
     value: number | "",
     change: (value: number | "") => void,
+    invalid: boolean,
   ) => (
     <input
       type="number"
       aria-label={label}
       className={`input text-center tabular-nums ${invalid ? "input-error" : ""}`}
+      {...errorAttributes(errorId, invalid)}
       style={{ width: "80px" }}
       value={value === "" ? "" : String(value)}
       min={0}
@@ -309,9 +325,9 @@ function RangeFields({
   return (
     <div className="flex items-center gap-2">
       <span className="font-lato text-text-muted text-sm">{fromLabel}</span>
-      {field(fromLabel, from, onFrom)}
+      {field(fromLabel, from, onFrom, Boolean(error) && !toInvalid)}
       <span className="font-lato text-text-muted text-sm">{t("to")}</span>
-      {field(`${fromLabel} … ${t("to")}`, to, onTo)}
+      {field(`${fromLabel} … ${t("to")}`, to, onTo, toInvalid)}
       {suffix && (
         <span className="font-lato text-text-disabled text-xs">{suffix}</span>
       )}
@@ -322,11 +338,13 @@ function RangeFields({
 function ConditionFields({
   tier,
   onChange,
-  invalid,
+  error,
+  errorId,
 }: {
   tier: FeeTier;
   onChange: (changes: Partial<FeeTier>) => void;
-  invalid: boolean;
+  error?: ErrorKey;
+  errorId: string;
 }) {
   const t = useTranslations("Wizard.fees");
   switch (tier.type) {
@@ -345,6 +363,7 @@ function ConditionFields({
                 <input
                   type="checkbox"
                   className="accent-gold-bright h-3.5 w-3.5 cursor-pointer"
+                  {...errorAttributes(errorId, error)}
                   checked={tier.titles.includes(title)}
                   onChange={(e) =>
                     onChange({
@@ -368,7 +387,8 @@ function ConditionFields({
           from={tier.ratingFrom}
           to={tier.ratingTo}
           fromLabel={t("ratingFrom")}
-          invalid={invalid}
+          error={error}
+          errorId={errorId}
           onFrom={(ratingFrom) => onChange({ ratingFrom })}
           onTo={(ratingTo) => onChange({ ratingTo })}
         />
@@ -380,7 +400,8 @@ function ConditionFields({
           to={tier.ageTo}
           fromLabel={t("ageFrom")}
           suffix={t("yearsOld")}
-          invalid={invalid}
+          error={error}
+          errorId={errorId}
           onFrom={(ageFrom) => onChange({ ageFrom })}
           onTo={(ageTo) => onChange({ ageTo })}
         />
@@ -392,6 +413,7 @@ function ConditionFields({
             placeholder={t("selectCountry")}
             defaultValue={tier.nationality || undefined}
             onChange={(country) => onChange({ nationality: country.alpha2 })}
+            {...errorAttributes(errorId, error)}
           />
         </div>
       );
@@ -648,6 +670,10 @@ export default function FeesStep() {
                   <input
                     type="datetime-local"
                     className={`input ${errors.earlyBirdEnd ? "input-error" : ""}`}
+                    {...errorAttributes(
+                      "early-bird-end-error",
+                      !!errors.earlyBirdEnd,
+                    )}
                     value={earlyBird.until}
                     max={registrationDeadline || undefined}
                     onChange={(e) =>
@@ -657,7 +683,10 @@ export default function FeesStep() {
                     }
                   />
                 </label>
-                <ErrorHint error={errors.earlyBirdEnd} />
+                <ErrorHint
+                  id="early-bird-end-error"
+                  error={errors.earlyBirdEnd}
+                />
               </div>
             </div>
           )}
@@ -690,6 +719,7 @@ export default function FeesStep() {
                   <input
                     type="datetime-local"
                     className={`input ${errors.lateStart ? "input-error" : ""}`}
+                    {...errorAttributes("late-start-error", !!errors.lateStart)}
                     value={
                       lateStartInput ??
                       toLocalDateTimeInput(
@@ -730,6 +760,7 @@ export default function FeesStep() {
                   </p>
                 )}
                 <ErrorHint
+                  id="late-start-error"
                   error={deadline === null ? "deadlineFirst" : errors.lateStart}
                 />
               </div>
@@ -788,9 +819,13 @@ export default function FeesStep() {
                     <ConditionFields
                       tier={tier}
                       onChange={(changes) => updateTier(tier.id, changes)}
-                      invalid={!!conditionError}
+                      error={conditionError}
+                      errorId={`${tier.id}-condition-error`}
                     />
-                    <ErrorHint error={conditionError} />
+                    <ErrorHint
+                      id={`${tier.id}-condition-error`}
+                      error={conditionError}
+                    />
                   </div>
                 </div>
                 <p className="font-lato text-text-disabled text-xs">

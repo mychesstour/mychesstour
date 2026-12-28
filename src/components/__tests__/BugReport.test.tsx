@@ -62,6 +62,9 @@ describe("BugReport", () => {
     openForm();
     submit();
     expect(screen.getByRole("alert").textContent).toMatch(/what happened/i);
+    expect(document.activeElement).toBe(
+      screen.getByLabelText(/what happened/i),
+    );
     expect(mockFetch).not.toHaveBeenCalled();
   });
 

@@ -15,6 +15,11 @@ import {
   type IdentityDocument,
   type IdentityProblem,
 } from "@/lib/identity/document";
+import {
+  errorAttributes,
+  FORM_ERROR,
+  useShowFirstError,
+} from "@/lib/forms/first-error";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
 import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
@@ -123,6 +128,7 @@ export default function ProfileClient({ profile }: Props) {
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
+  const [formRef, showFirstError] = useShowFirstError<HTMLFormElement>();
   const [current, setCurrent] = useState<PlayerProfile>(profile);
   const [confirmFields, setConfirmFields] = useState<string[] | null>(null);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
@@ -257,7 +263,8 @@ export default function ProfileClient({ profile }: Props) {
       const check = readIdentity();
       if (!check.ok) {
         setIdentityProblem(check.problem);
-        setSaveError(tIdentity(`problems.${check.problem}`));
+        setSaveError(null);
+        showFirstError();
         return;
       }
     }
@@ -313,6 +320,7 @@ export default function ProfileClient({ profile }: Props) {
 
         if (!user) {
           setSaveError(t("sessionExpired"));
+          showFirstError();
           return;
         }
 
@@ -333,6 +341,7 @@ export default function ProfileClient({ profile }: Props) {
 
         if (uploadError) {
           setSaveError(t("uploadFailed"));
+          showFirstError();
           return;
         }
 
@@ -356,6 +365,7 @@ export default function ProfileClient({ profile }: Props) {
         if (data.error?.code === MCF_ID_UNLISTED)
           setUnlistedMcfId(form.national_rating_id);
         setSaveError(data.error?.message ?? tCommon("somethingWentWrong"));
+        showFirstError();
         return;
       }
 
@@ -399,6 +409,7 @@ export default function ProfileClient({ profile }: Props) {
       setEditing(false);
     } catch {
       setSaveError(tCommon("networkError"));
+      showFirstError();
     } finally {
       setSaving(false);
     }
@@ -466,9 +477,9 @@ export default function ProfileClient({ profile }: Props) {
       )}
 
       {editing ? (
-        <form onSubmit={handleSave} noValidate>
+        <form ref={formRef} onSubmit={handleSave} noValidate>
           {saveError && (
-            <div className="error-banner mb-5" role="alert">
+            <div {...FORM_ERROR} className="error-banner mb-5" role="alert">
               <span className="mt-px shrink-0 text-sm">&#9888;</span>
               <p className="error-text">{saveError}</p>
             </div>
@@ -625,11 +636,16 @@ export default function ProfileClient({ profile }: Props) {
                   <span className="label-optional">{t("optional")}</span>
                 </div>
                 <CountryDropdown
+                  id="nationality"
                   placeholder={t("selectCountry")}
                   defaultValue={form.nationality || undefined}
                   onChange={(c) =>
                     setForm((f) => ({ ...f, nationality: c.alpha2 }))
                   }
+                  {...errorAttributes(
+                    "profile-id-error",
+                    identityProblem === "nationality",
+                  )}
                 />
               </div>
             ) : (

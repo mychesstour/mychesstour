@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import type { PlayerProfile } from "@/app/[locale]/profile/types";
 
 vi.mock("@/services/supabase/client", () => ({ createClient: vi.fn() }));
@@ -62,6 +68,9 @@ describe("ProfileClient MCF ID", () => {
     });
     click("Confirm & Save");
     expect(await screen.findByText("Please check the number.")).toBeDefined();
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("alert")),
+    );
 
     reply(true, { success: true });
     click(KEEP);
@@ -121,9 +130,12 @@ describe("ProfileClient identity document", () => {
       });
     type("900102-14-5678");
     click("Save Changes");
-    expect(
-      screen.getAllByText(/don't match the date of birth/).length,
-    ).toBeGreaterThan(0);
+    expect(screen.getAllByText(/don't match the date of birth/)).toHaveLength(
+      1,
+    );
+    expect(document.activeElement).toBe(
+      screen.getByLabelText("MyKad or MyKid number"),
+    );
     expect(mockFetch).not.toHaveBeenCalled();
 
     type("900101-14-5678");

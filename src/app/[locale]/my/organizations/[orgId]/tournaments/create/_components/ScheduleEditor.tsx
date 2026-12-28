@@ -9,6 +9,7 @@ import {
 } from "@/lib/tournaments/datetime";
 import { MAX_SCHEDULE_ITEMS } from "@/lib/tournaments/schedule";
 import type { ScheduleRow } from "../types";
+import { errorAttributes, FORM_ERROR } from "@/lib/forms/first-error";
 import LockedFieldset from "./LockedFieldset";
 import { newRowId } from "./rowId";
 import { scheduleRowErrors, tournamentDays } from "./schedule";
@@ -78,6 +79,13 @@ export default function ScheduleEditor({
               {rows.map((row, index) => {
                 const error = errors[row.id];
                 const prefix = `${uid}-${index}`;
+                const titleError = error === "scheduleTitleRequired";
+                const dayError = error === "scheduleDayRequired";
+                const timeError = error === "scheduleTimeRequired";
+                const startError = timeError && !row.startTime;
+                const endError =
+                  (timeError && !row.endTime) ||
+                  error === "scheduleEndBeforeStart";
                 return (
                   <div key={row.id}>
                     <div className="flex flex-wrap items-end gap-2">
@@ -85,7 +93,8 @@ export default function ScheduleEditor({
                         {t("scheduleItem")}
                         <input
                           id={`${prefix}-title`}
-                          className={`input mt-1 ${error === "scheduleTitleRequired" ? "input-error" : ""}`}
+                          className={`input mt-1 ${titleError ? "input-error" : ""}`}
+                          {...errorAttributes(`${prefix}-error`, titleError)}
                           value={row.title}
                           maxLength={120}
                           placeholder={t("scheduleItemPlaceholder")}
@@ -97,7 +106,8 @@ export default function ScheduleEditor({
                       <label className="font-lato text-text-muted text-xs">
                         {t("scheduleDay")}
                         <select
-                          className={`input mt-1 ${error === "scheduleDayRequired" ? "input-error" : ""}`}
+                          className={`input mt-1 ${dayError ? "input-error" : ""}`}
+                          {...errorAttributes(`${prefix}-error`, dayError)}
                           value={days.includes(row.date) ? row.date : ""}
                           onChange={(e) =>
                             update(row.id, { date: e.target.value })
@@ -115,7 +125,8 @@ export default function ScheduleEditor({
                         {t("scheduleStart")}
                         <input
                           type="time"
-                          className={`input mt-1 ${error === "scheduleTimeRequired" ? "input-error" : ""}`}
+                          className={`input mt-1 ${startError ? "input-error" : ""}`}
+                          {...errorAttributes(`${prefix}-error`, startError)}
                           value={row.startTime}
                           onChange={(e) =>
                             update(row.id, { startTime: e.target.value })
@@ -126,7 +137,8 @@ export default function ScheduleEditor({
                         {t("scheduleEnd")}
                         <input
                           type="time"
-                          className={`input mt-1 ${error === "scheduleTimeRequired" || error === "scheduleEndBeforeStart" ? "input-error" : ""}`}
+                          className={`input mt-1 ${endError ? "input-error" : ""}`}
+                          {...errorAttributes(`${prefix}-error`, endError)}
                           value={row.endTime}
                           onChange={(e) =>
                             update(row.id, { endTime: e.target.value })
@@ -146,7 +158,9 @@ export default function ScheduleEditor({
                       </button>
                     </div>
                     {error && (
-                      <p className="input-hint error">{t(`errors.${error}`)}</p>
+                      <p id={`${prefix}-error`} className="input-hint error">
+                        {t(`errors.${error}`)}
+                      </p>
                     )}
                   </div>
                 );
@@ -155,7 +169,7 @@ export default function ScheduleEditor({
           )}
 
           {showErrors && !locked && rows.length === 0 && (
-            <p className="input-hint error mb-2">
+            <p {...FORM_ERROR} className="input-hint error mb-2">
               {t("errors.scheduleRequired")}
             </p>
           )}

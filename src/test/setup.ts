@@ -11,6 +11,10 @@ beforeEach(() => {
   resetAfterCallbacks();
 });
 
+if (typeof Element !== "undefined") {
+  Element.prototype.scrollIntoView = () => undefined;
+}
+
 vi.mock("@/services/supabase/identity", () => ({
   lookupAppUserId: vi.fn(async (authUserId: string) => appIdFor(authUserId)),
   lookupAppPlayerId: vi.fn(async (appUserId: string) => playerIdFor(appUserId)),

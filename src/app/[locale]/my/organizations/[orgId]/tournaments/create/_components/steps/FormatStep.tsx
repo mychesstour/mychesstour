@@ -21,6 +21,7 @@ import {
   ageCountingOf,
   earliestBirthDate,
 } from "@/lib/tournaments/age-cutoff";
+import { errorAttributes } from "@/lib/forms/first-error";
 import { timeControlFitsCategory } from "@/lib/tournaments/format";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
@@ -303,6 +304,10 @@ export default function FormatStep() {
             <select
               id={`${uid}-format-type`}
               className={`input ${showErrors && errors.formatType ? "input-error" : ""}`}
+              {...errorAttributes(
+                `${uid}-format-type-error`,
+                errors.formatType,
+              )}
               value={form.formatType}
               onChange={(e) => field("formatType", e.target.value)}
             >
@@ -314,7 +319,9 @@ export default function FormatStep() {
               ))}
             </select>
             {showErrors && errors.formatType && (
-              <p className="input-hint error">{errorText(errors.formatType)}</p>
+              <p id={`${uid}-format-type-error`} className="input-hint error">
+                {errorText(errors.formatType)}
+              </p>
             )}
           </div>
 
@@ -330,6 +337,7 @@ export default function FormatStep() {
             <select
               id={`${uid}-system`}
               className={`input ${showErrors && errors.system ? "input-error" : ""}`}
+              {...errorAttributes(`${uid}-system-error`, errors.system)}
               value={form.system}
               onChange={(e) => field("system", e.target.value)}
             >
@@ -341,7 +349,9 @@ export default function FormatStep() {
               ))}
             </select>
             {showErrors && errors.system && (
-              <p className="input-hint error">{errorText(errors.system)}</p>
+              <p id={`${uid}-system-error`} className="input-hint error">
+                {errorText(errors.system)}
+              </p>
             )}
           </div>
         </div>
@@ -362,6 +372,7 @@ export default function FormatStep() {
           type="number"
           disabled={isLocked("rounds")}
           className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
+          {...errorAttributes(`${uid}-rounds-error`, errors.rounds)}
           value={form.rounds === "" ? "" : String(form.rounds)}
           min={1}
           max={20}
@@ -371,7 +382,9 @@ export default function FormatStep() {
           }}
         />
         {showErrors && errors.rounds && (
-          <p className="input-hint error">{errorText(errors.rounds)}</p>
+          <p id={`${uid}-rounds-error`} className="input-hint error">
+            {errorText(errors.rounds)}
+          </p>
         )}
       </div>
 
@@ -392,6 +405,7 @@ export default function FormatStep() {
               id={`${uid}-base-time`}
               type="number"
               className={`input w-32 ${showErrors && errors.baseTime ? "input-error" : ""}`}
+              {...errorAttributes(`${uid}-base-time-error`, errors.baseTime)}
               value={form.baseTime === "" ? "" : String(form.baseTime)}
               min={1}
               onChange={(e) => {
@@ -400,7 +414,9 @@ export default function FormatStep() {
               }}
             />
             {showErrors && errors.baseTime && (
-              <p className="input-hint error">{errorText(errors.baseTime)}</p>
+              <p id={`${uid}-base-time-error`} className="input-hint error">
+                {errorText(errors.baseTime)}
+              </p>
             )}
           </div>
 
@@ -463,12 +479,15 @@ export default function FormatStep() {
             id={`${uid}-start-date`}
             type="date"
             className={`input ${showErrors && errors.startDate ? "input-error" : ""}`}
+            {...errorAttributes(`${uid}-start-date-error`, errors.startDate)}
             value={form.startDate}
             onChange={(e) => field("startDate", e.target.value)}
             disabled={startDateLocked}
           />
           {showErrors && errors.startDate && (
-            <p className="input-hint error">{errorText(errors.startDate)}</p>
+            <p id={`${uid}-start-date-error`} className="input-hint error">
+              {errorText(errors.startDate)}
+            </p>
           )}
         </div>
 
@@ -485,12 +504,15 @@ export default function FormatStep() {
             id={`${uid}-end-date`}
             type="date"
             className={`input ${showErrors && errors.endDate ? "input-error" : ""}`}
+            {...errorAttributes(`${uid}-end-date-error`, errors.endDate)}
             value={form.endDate}
             onChange={(e) => field("endDate", e.target.value)}
             disabled={isLocked("end_date")}
           />
           {showErrors && errors.endDate && (
-            <p className="input-hint error">{errorText(errors.endDate)}</p>
+            <p id={`${uid}-end-date-error`} className="input-hint error">
+              {errorText(errors.endDate)}
+            </p>
           )}
         </div>
       </div>
@@ -509,13 +531,17 @@ export default function FormatStep() {
             id={`${uid}-reg-deadline`}
             type="datetime-local"
             className={`input ${showErrors && errors.registrationDeadline ? "input-error" : ""}`}
+            {...errorAttributes(
+              `${uid}-reg-deadline-error`,
+              errors.registrationDeadline,
+            )}
             value={form.registrationDeadline}
             min={deadlineFloor ?? undefined}
             onChange={(e) => field("registrationDeadline", e.target.value)}
             disabled={isLocked("registration_deadline")}
           />
           {showErrors && errors.registrationDeadline ? (
-            <p className="input-hint error">
+            <p id={`${uid}-reg-deadline-error`} className="input-hint error">
               {errorText(errors.registrationDeadline)}
             </p>
           ) : (
@@ -534,6 +560,7 @@ export default function FormatStep() {
           <input
             id={`${uid}-max-participants`}
             type="number"
+            aria-invalid={Boolean(errors.maxParticipants)}
             aria-describedby={`${uid}-max-participants-hint`}
             className={`input w-32 ${showErrors && errors.maxParticipants ? "input-error" : ""}`}
             value={
@@ -619,6 +646,10 @@ export default function FormatStep() {
                       placeholder={t("selectCountry")}
                       defaultValue={r.value || undefined}
                       onChange={(c) => updateRestrictionValue(r.id, c.alpha2)}
+                      {...errorAttributes(
+                        `${r.id}-error`,
+                        errors.restrictions?.[r.id],
+                      )}
                     />
                   ) : r.kind === "gender" ? (
                     <select
@@ -629,6 +660,10 @@ export default function FormatStep() {
                       }`}
                       value={r.value}
                       aria-label={t("restrictionValue")}
+                      {...errorAttributes(
+                        `${r.id}-error`,
+                        errors.restrictions?.[r.id],
+                      )}
                       onChange={(e) =>
                         updateRestrictionValue(r.id, e.target.value)
                       }
@@ -648,13 +683,17 @@ export default function FormatStep() {
                       placeholder={t("value")}
                       value={r.value}
                       aria-label={t("restrictionValue")}
+                      {...errorAttributes(
+                        `${r.id}-error`,
+                        errors.restrictions?.[r.id],
+                      )}
                       onChange={(e) =>
                         updateRestrictionValue(r.id, e.target.value)
                       }
                     />
                   )}
                   {showErrors && errors.restrictions?.[r.id] && (
-                    <p className="input-hint error">
+                    <p id={`${r.id}-error`} className="input-hint error">
                       {errorText(errors.restrictions[r.id])}
                     </p>
                   )}

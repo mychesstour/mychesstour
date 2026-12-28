@@ -3,6 +3,7 @@
 import { useId } from "react";
 import { useTranslations } from "next-intl";
 import type messages from "@/i18n/messages/en.json";
+import { errorAttributes } from "@/lib/forms/first-error";
 import { PRIZE_ITEMS, type PrizeItem } from "@/lib/tournaments/prizes";
 
 type ErrorKey = keyof (typeof messages)["Wizard"]["prizes"]["errors"];
@@ -56,6 +57,7 @@ export default function PrizeItemsFields({
             id={`${uid}-description`}
             type="text"
             className={`input w-full ${error ? "input-error" : ""}`}
+            {...errorAttributes(`${uid}-description-error`, error)}
             placeholder={t("description")}
             maxLength={255}
             value={description ?? ""}
@@ -64,7 +66,9 @@ export default function PrizeItemsFields({
         </div>
       )}
       {error && (
-        <p className="input-hint error mt-0.5">{t(`errors.${error}`)}</p>
+        <p id={`${uid}-description-error`} className="input-hint error mt-0.5">
+          {t(`errors.${error}`)}
+        </p>
       )}
     </div>
   );

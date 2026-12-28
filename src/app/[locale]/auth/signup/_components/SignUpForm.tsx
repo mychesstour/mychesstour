@@ -18,16 +18,7 @@ import StepTracker from "./StepTracker";
 import { useSignUpForm } from "./SignUpContext";
 import TermsModal from "./TermsModal";
 import PrivacyModal from "./PrivacyModal";
-
-const FIELD_ORDER: (keyof RegistrationErrors)[] = [
-  "firstName",
-  "lastName",
-  "dateOfBirth",
-  "email",
-  "password",
-  "confirmPassword",
-  "terms",
-];
+import { FORM_ERROR, useShowFirstError } from "@/lib/forms/first-error";
 
 
 export default function SignUpForm() {
@@ -43,6 +34,7 @@ export default function SignUpForm() {
   const [submitted, setSubmitted] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [cardRef, showFirstError] = useShowFirstError<HTMLDivElement>();
   const [showTermsModal, setShowTermsModal] = useState(false);
   const [showPrivacyModal, setShowPrivacyModal] = useState(false);
 
@@ -62,8 +54,7 @@ export default function SignUpForm() {
       validateRegistrationForm(form);
     setErrors(validationErrors);
     if (!isValid) {
-      const firstInvalid = FIELD_ORDER.find((field) => validationErrors[field]);
-      if (firstInvalid) document.getElementById(firstInvalid)?.focus();
+      showFirstError();
       return;
     }
 
@@ -86,11 +77,13 @@ export default function SignUpForm() {
       const data = await res.json();
       if (!res.ok) {
         setSubmitError(data.error?.message ?? tCommon("somethingWentWrong"));
+        showFirstError();
         return;
       }
       router.push("/auth/signup/verify");
     } catch {
       setSubmitError(tCommon("networkError"));
+      showFirstError();
     } finally {
       setIsSubmitting(false);
     }
@@ -101,7 +94,7 @@ export default function SignUpForm() {
   return (
     <div className="auth-page">
       <div className="centered-col">
-        <div className="auth-card card card--featured">
+        <div ref={cardRef} className="auth-card card card--featured">
           <StepTracker
             steps={[
               { label: t("stepAccount"), state: "current" },
@@ -123,7 +116,7 @@ export default function SignUpForm() {
           )}
 
           {submitError && (
-            <div className="error-banner" role="alert">
+            <div {...FORM_ERROR} className="error-banner" role="alert">
               <span className="mt-px shrink-0 text-sm">&#9888;</span>
               <p className="error-text">{submitError}</p>
             </div>
