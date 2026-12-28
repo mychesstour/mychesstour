@@ -313,6 +313,12 @@ export default function AdminDashboardClient({ data }: Props) {
           OKU verifications →
         </Link>
         <Link
+          href="/admin/profile-claims"
+          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
+        >
+          Profile claims →
+        </Link>
+        <Link
           href="/admin/cancellations"
           className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
         >

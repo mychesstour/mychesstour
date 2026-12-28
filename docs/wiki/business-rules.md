@@ -80,7 +80,8 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 - From the birthday, the guardian can't register them for new tournaments.
 - The guardianship ends 30 days after the birthday. A handover that is still open is allowed to finish first.
 - A handover gives the dependent their own account and keeps their history.
-- **Planned (#1038):** an adult with no guardian can claim their old profile from a new account, with an admin's approval.
+- An adult whose old profile has no guardian and no account can claim it from a new account, with the name and identity document on it (#1038). The answer is the same whether or not a profile matches, and an admin decides.
+- An approved claim keeps the old profile and its id. Everything the newer profile holds moves onto it, and the newer one is deleted. It isn't possible when both have an entry in the same tournament.
 
 ## OKU and health consent
 
