@@ -63,8 +63,8 @@ interface CreateDependentInput {
   date_of_birth: string;
   relationship: GuardianshipRelationship;
   basis: GuardianshipBasis;
-  gender: "male" | "female" | null;
-  nationality: string | null;
+  gender: "male" | "female";
+  nationality: string;
   contact_email: string | null;
 }
 
@@ -122,21 +122,14 @@ function parseCreateBody(
     errors.push(`basis must be one of: ${GUARDIANSHIP_BASES.join(", ")}`);
   }
 
-  let gender: "male" | "female" | null = null;
-  if (body.gender !== undefined && body.gender !== null) {
-    if (body.gender === "male" || body.gender === "female") {
-      gender = body.gender;
-    } else {
-      errors.push("gender must be 'male', 'female', or null");
-    }
+  const gender = body.gender;
+  if (gender !== "male" && gender !== "female") {
+    errors.push("gender must be 'male' or 'female'");
   }
 
-  let nationality: string | null = null;
-  if (body.nationality !== undefined && body.nationality !== null) {
-    nationality = normalizeCountryCode(body.nationality);
-    if (!nationality) {
-      errors.push("nationality must be an ISO 3166-1 alpha-2 code or null");
-    }
+  const nationality = normalizeCountryCode(body.nationality);
+  if (!nationality) {
+    errors.push("nationality must be an ISO 3166-1 alpha-2 code");
   }
 
   let contact_email: string | null = null;
@@ -168,8 +161,8 @@ function parseCreateBody(
     date_of_birth: date_of_birth as string,
     relationship: relationship as GuardianshipRelationship,
     basis: basis as GuardianshipBasis,
-    gender,
-    nationality,
+    gender: gender as CreateDependentInput["gender"],
+    nationality: nationality as string,
     contact_email,
   };
 

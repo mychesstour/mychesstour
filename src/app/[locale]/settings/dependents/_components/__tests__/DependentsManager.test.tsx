@@ -63,6 +63,15 @@ function lastCall(method: string) {
 
 beforeEach(() => {
   vi.stubGlobal("fetch", mockFetch);
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  Element.prototype.scrollIntoView = () => {};
 });
 
 afterEach(() => {
@@ -90,6 +99,14 @@ function fillMyKad(number: string) {
   });
 }
 
+function fillGenderAndNationality() {
+  fireEvent.change(screen.getByLabelText("Gender"), {
+    target: { value: "female" },
+  });
+  fireEvent.click(screen.getByLabelText("Nationality"));
+  fireEvent.click(screen.getByRole("option", { name: /Malaysia/ }));
+}
+
 function fillMinor() {
   fireEvent.click(screen.getByLabelText(/My child under 18/));
   fireEvent.change(screen.getByLabelText("You are their"), {
@@ -104,6 +121,7 @@ function fillMinor() {
   fireEvent.change(screen.getByLabelText("Date of birth"), {
     target: { value: MINOR_DOB },
   });
+  fillGenderAndNationality();
   fillMyKad("150501-14-0001");
 }
 
@@ -121,6 +139,7 @@ function fillAdult() {
   fireEvent.change(screen.getByLabelText("Date of birth"), {
     target: { value: ADULT_DOB },
   });
+  fillGenderAndNationality();
   fillMyKad("900101-14-0001");
 }
 
@@ -229,8 +248,8 @@ describe("DependentsManager", () => {
         date_of_birth: MINOR_DOB,
         id_type: "nric",
         id_number: "150501-14-0001",
-        gender: null,
-        nationality: null,
+        gender: "female",
+        nationality: "MY",
         contact_email: null,
         accept_terms: true,
       });
@@ -338,13 +357,28 @@ describe("DependentsManager", () => {
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 
-    it("asks for the nationality when the document is a passport", async () => {
+    it("needs a gender and a nationality (#1215)", async () => {
       await renderWith([]);
       openAddForm();
-      fillMinor();
-      fireEvent.click(
-        screen.getByLabelText(/parent or legal guardian, I accept/),
-      );
+      fireEvent.click(screen.getByLabelText(/My child under 18/));
+      submitAdd();
+
+      for (const [label, message, id] of [
+        ["Gender", "Choose their gender.", "gender-error"],
+        ["Nationality", "Choose their nationality.", "nationality-error"],
+      ]) {
+        const field = screen.getByLabelText(label);
+        expect(screen.getByText(message).id).toBe(id);
+        expect(field.getAttribute("aria-invalid")).toBe("true");
+        expect(field.getAttribute("aria-describedby")).toBe(id);
+      }
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks for a passport holder's nationality once", async () => {
+      await renderWith([]);
+      openAddForm();
+      fireEvent.click(screen.getByLabelText(/My child under 18/));
       fireEvent.change(screen.getByLabelText("Identity document"), {
         target: { value: "passport" },
       });
@@ -352,7 +386,8 @@ describe("DependentsManager", () => {
         target: { value: "K1234567E" },
       });
       submitAdd();
-      expect(screen.getByText(/Choose the nationality too/)).toBeDefined();
+      expect(screen.getByText("Choose their nationality.")).toBeDefined();
+      expect(screen.queryByText(/Choose the nationality too/)).toBeNull();
       expect(mockFetch).toHaveBeenCalledTimes(1);
     });
 

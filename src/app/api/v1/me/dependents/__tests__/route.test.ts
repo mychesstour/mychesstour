@@ -165,6 +165,8 @@ const MINOR_BODY = {
   relationship: "parent",
   basis: "minor",
   accept_terms: true,
+  gender: "male",
+  nationality: "MY",
   id_type: "nric",
   id_number: "160501-14-0001",
 };
@@ -178,6 +180,7 @@ const ADULT_BODY = {
   accept_terms: true,
   authorised_by_player: true,
   contact_email: " Ada@Example.com ",
+  gender: "female",
   nationality: "sg",
   id_type: "passport",
   id_number: "k 1234 567e",
@@ -277,8 +280,8 @@ describe("POST /api/v1/me/dependents", () => {
       p_id_type: "nric",
       p_id_hash: hashOf("MY:160501140001"),
       p_id_last4: "0001",
-      p_gender: null,
-      p_nationality: null,
+      p_gender: "male",
+      p_nationality: "MY",
       p_contact_email: null,
     });
     expect(mockGetDependent).toHaveBeenCalledWith(GUARDIAN, CHILD_ID);
@@ -329,6 +332,8 @@ describe("POST /api/v1/me/dependents", () => {
     ["a future date", { ...MINOR_BODY, date_of_birth: "2026-11-25" }],
     ["an unknown relationship", { ...MINOR_BODY, relationship: "aunt" }],
     ["an unknown basis", { ...MINOR_BODY, basis: "friend" }],
+    ["no gender", { ...MINOR_BODY, gender: null }],
+    ["no nationality", { ...MINOR_BODY, nationality: undefined }],
     ["an invalid gender", { ...MINOR_BODY, gender: "x" }],
     ["a blank nationality", { ...MINOR_BODY, nationality: " " }],
     ["an invalid contact email", { ...ADULT_BODY, contact_email: "nope" }],
