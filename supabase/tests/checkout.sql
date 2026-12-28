@@ -6,7 +6,7 @@
 --       price above the total the payer was shown is PRICE_CHANGED, with
 --       nothing written; the same or a lower one goes through
 --   P2  each tier's conditions, refused as FEE_NOT_ELIGIBLE:
---       titled_players  a title in titles
+--       titled_players  a title in titles, on a verified FIDE id
 --       rating_based    the rating the tournament is rated on within
 --                       min_rating..max_rating; unrated only with no
 --                       min_rating
@@ -144,9 +144,9 @@ BEGIN
   v_unrated := test.dependent('Una', 'CK', DATE '1990-01-01');
   v_teen := test.dependent('Tia', 'CK', DATE '2010-06-01');
   v_eighteen := test.dependent('Eli', 'CK', DATE '2008-12-31');
-  UPDATE players SET fide_id = 9100001 WHERE id = v_gm;
-  UPDATE players SET fide_id = 9100002 WHERE id = v_rated;
-  UPDATE players SET fide_id = 9100003 WHERE id = v_strong;
+  UPDATE players SET fide_id = 9100001, fide_rating_verified = true WHERE id = v_gm;
+  UPDATE players SET fide_id = 9100002, fide_rating_verified = true WHERE id = v_rated;
+  UPDATE players SET fide_id = 9100003, fide_rating_verified = true WHERE id = v_strong;
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
   SELECT v_payer, p, 'carer', 'authorised', 'player_invite'
   FROM unnest(ARRAY[v_gm, v_rated, v_strong, v_unrated]) p;
@@ -202,6 +202,12 @@ BEGIN
   IF (v_res -> 'items' -> 0 ->> 'gross_amount_cents')::integer <> 0 THEN
     RAISE EXCEPTION 'P2 FAIL: a GM should get the free titled fee';
   END IF;
+  UPDATE players SET fide_rating_verified = false WHERE id IN (v_gm, v_strong);
+  PERFORM pg_temp.expect_error('P2 titled, FIDE id not verified',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_gm, 2))), 'P0001 FEE_NOT_ELIGIBLE%');
+  PERFORM pg_temp.expect_error('P2 rating range, FIDE id not verified',
+    pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_strong, 6))), 'P0001 FEE_NOT_ELIGIBLE%');
+  UPDATE players SET fide_rating_verified = true WHERE id IN (v_gm, v_strong);
   PERFORM pg_temp.expect_error('P2 titled without a title',
     pg_temp.error_of(pg_temp.checkout_sql(v_payer, v_t, pg_temp.cart(v_unrated, 2))), 'P0001%FEE_NOT_ELIGIBLE%');
 

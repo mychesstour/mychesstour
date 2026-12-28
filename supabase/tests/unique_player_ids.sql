@@ -4,8 +4,8 @@
 --
 -- Covers:
 --   U1  any number of players can leave fide_id and the national rating id NULL
---   U2  giving a second profile a FIDE ID another profile holds fails with
---       unique_violation (23505)
+--   U2  giving a second profile a FIDE ID another profile has verified fails
+--       with unique_violation (23505)
 --   U3  the same for a verified MCF ID (national_rating_id within country MY)
 --   U4  a profile can be saved again with its own IDs unchanged
 --   U5  once the holder clears the ID, another profile can take it
@@ -57,13 +57,13 @@ BEGIN
   END IF;
   RAISE NOTICE 'U1 PASS — several profiles can leave both IDs empty';
 
-  UPDATE players SET fide_id = v_fide, national_rating_id = v_mcf, national_rating_country = 'MY', national_rating_verified = true
+  UPDATE players SET fide_id = v_fide, fide_rating_verified = true, national_rating_id = v_mcf, national_rating_country = 'MY', national_rating_verified = true
   WHERE user_id = v_user_a;
 
   -- ---- U2: a taken FIDE ID is refused ---------------------------------------
   v_refused := false;
   BEGIN
-    UPDATE players SET fide_id = v_fide WHERE user_id = v_user_b;
+    UPDATE players SET fide_id = v_fide, fide_rating_verified = true WHERE user_id = v_user_b;
   EXCEPTION WHEN unique_violation THEN
     v_refused := true;
   END;
@@ -91,9 +91,9 @@ BEGIN
   RAISE NOTICE 'U4 PASS — a profile can be saved with its own IDs unchanged';
 
   -- ---- U5: a released ID can be taken ---------------------------------------
-  UPDATE players SET fide_id = NULL, national_rating_id = NULL, national_rating_country = NULL, national_rating_verified = false
+  UPDATE players SET fide_id = NULL, fide_rating_verified = false, national_rating_id = NULL, national_rating_country = NULL, national_rating_verified = false
   WHERE user_id = v_user_a;
-  UPDATE players SET fide_id = v_fide, national_rating_id = v_mcf, national_rating_country = 'MY', national_rating_verified = true
+  UPDATE players SET fide_id = v_fide, fide_rating_verified = true, national_rating_id = v_mcf, national_rating_country = 'MY', national_rating_verified = true
   WHERE user_id = v_user_c;
   SELECT user_id INTO v_holder FROM players
   WHERE fide_id = v_fide AND national_rating_id = v_mcf AND national_rating_country = 'MY';

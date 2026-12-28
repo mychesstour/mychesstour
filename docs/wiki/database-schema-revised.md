@@ -229,6 +229,7 @@ A person who plays (#1000): an account holder's player record, or a dependent wi
 | `gender`                  | `gender`       | optional                              | Gender, for gender-restricted categories.                                                                 | public |
 | `nationality`             | `char(2)`      | optional                              | ISO 3166-1 alpha-2 country code, upper case. Player's nationality.                                        | public |
 | `fide_id`                 | `integer`      | optional                              | The player's FIDE id (record in `fide_players`, ratings in `fide_ratings`).                               | public |
+| `fide_rating_verified`    | `boolean`      | required, default `false`             | Whether FIDE lists the id under the player's name (#1193). Set by the profile routes and by the monthly sync (`cron/fide-ratings`). An unverified id has no rating or title, can still be changed, and is left out of public pages. | public |
 | `national_rating_id`      | `integer`      | optional                              | The player's MCF (national federation) id. Its record is in `national_players` and its ratings in `national_ratings` once it's verified. | public |
 | `national_rating_country` | `char(2)`      | optional                              | The country that manages the rating system.                                                               | public |
 | `national_rating_verified` | `boolean`     | required, default `false`             | Whether the federation lists the id under the player's name (#1192). Set by the profile routes and by the monthly import (`verify_national_ids`). An unverified id has no rating, can still be changed, and is left out of public pages. | public |
@@ -243,7 +244,8 @@ Constraints on `players`:
 - Foreign key `fide_id` → `fide_players(id)`, on delete restrict
 - No foreign key from `(national_rating_id, national_rating_country)` to `national_players`: an unverified id may not be listed yet
 - Unique `(user_id)` (`uq_players_user_id`)
-- Unique `(fide_id)` (`uq_players_fide_id`)
+- Unique `(fide_id)` where `fide_rating_verified` (index `uq_players_fide_id`). An unverified id isn't unique, so a mistyped number can't block its real owner
+- `chk_players_fide_rating_verified_has_id`: `(fide_id IS NOT NULL) OR (NOT fide_rating_verified)`
 - Unique `(national_rating_country, national_rating_id)` where `national_rating_verified` (`uq_players_national_rating`): a verified national id is unique within its federation. An unverified one isn't, so a mistyped number can't block its real owner
 - `chk_players_national_rating_shape`: `(national_rating_id IS NULL) = (national_rating_country IS NULL)`
 - `chk_players_national_rating_id_positive`: `national_rating_id > 0`
@@ -312,12 +314,12 @@ Constraints on `oku_verifications`:
 
 ### fide_players
 
-FIDE's record for each FIDE id, one row per id, filled by the Lichess lookup (#767). Public data, written only by the service role, and not audited. It is the parent of `players.fide_id` and `fide_ratings.id`, and rows are never deleted. A player can only claim an id that has a row here, and the rating history always belongs to a known id.
+FIDE's record for each FIDE id, one row per id, filled by the Lichess lookup (#767). Public data, written only by the service role, and not audited. It is the parent of `players.fide_id` and `fide_ratings.id`, and rows are never deleted. A player can only claim an id that has a row here. An id FIDE hasn't listed yet gets one with no name (#1193), which the monthly sync fills in.
 
 | column       | data_type      | required / optional       | usage / purpose                                                               | visibility |
 | ------------ | -------------- | ------------------------- | ----------------------------------------------------------------------------- | --- |
 | `id`         | `integer`      | required                  | FIDE player id.                                                               | public |
-| `name`       | `varchar(255)` | required                  | Name as FIDE lists it; `players.fide_profile_verified` is matched against it. | public |
+| `name`       | `varchar(255)` | optional                  | Name as FIDE lists it, which the player's name is matched against; NULL until FIDE lists the id (#1193). | public |
 | `title`      | `chess_title`  | optional                  | FIDE title (GM, IM, …); NULL when none.                                       | public |
 | `status`     | `player_status` | required, default `'active'` | `inactive` when FIDE flags the player inactive (Lichess's `inactive` field), else `active`. | public |
 | `created_at` | `timestamptz`  | required, default `now()` | When the id was first looked up.                                              | public |
