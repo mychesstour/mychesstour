@@ -422,7 +422,7 @@ describe("DependentsManager", () => {
       expect(refusal.textContent).toBe(
         "This dependent is already on your account.",
       );
-      expect(document.activeElement).toBe(refusal);
+      await waitFor(() => expect(document.activeElement).toBe(refusal));
     });
 
     it("says when an earlier record was brought back", async () => {
