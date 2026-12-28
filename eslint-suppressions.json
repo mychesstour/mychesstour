@@ -1014,16 +1014,6 @@
       "count": 10
     }
   },
-  "src/app/api/v1/organizations/[orgId]/tournaments/[id]/participants/export/__tests__/route.test.ts": {
-    "local/no-comments": {
-      "count": 3
-    }
-  },
-  "src/app/api/v1/organizations/[orgId]/tournaments/[id]/participants/export/route.ts": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/app/api/v1/organizations/[orgId]/tournaments/[id]/publish/__tests__/route.test.ts": {
     "local/no-comments": {
       "count": 16

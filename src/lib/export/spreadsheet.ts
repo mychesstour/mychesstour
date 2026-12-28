@@ -1,22 +1,6 @@
 type Cell = string | number | null | undefined;
 export type Row = Cell[];
 
-const FORMULA_TRIGGER = /^[=+\-@\t\r]/;
-
-function csvCell(cell: Cell): string {
-  if (cell == null) return "";
-  if (typeof cell === "number") {
-    return Number.isFinite(cell) ? String(cell) : "";
-  }
-  const text = FORMULA_TRIGGER.test(cell) ? `'${cell}` : cell;
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-export function toCsv(rows: Row[]): string {
-  const body = rows.map((row) => row.map(csvCell).join(",")).join("\r\n");
-  return `﻿${body}\r\n`;
-}
-
 const INVALID_XML_CHARS = /[\u0000-\u0008\u000B\u000C\u000E-\u001F￾￿]/g;
 
 function xmlEscape(text: string): string {
