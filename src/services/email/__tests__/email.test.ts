@@ -989,13 +989,15 @@ describe("sendRegistrationConfirmationEmail", () => {
     tournamentSlug: "kl-open-2026",
     tournamentDates: "10 Aug – 12 Aug 2026 (MYT)",
     venue: "Dewan Besar, Selangor",
-    feePaidCents: 5500,
+    entries: [
+      { playerName: "Farid Hamzah", isRecipient: true, feePaidCents: 5500 },
+    ],
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
     mockLoadTemplate.mockReturnValue(
-      "{{recipientName}}|{{tournamentName}}|{{tournamentDates}}|{{venue}}|{{feePaid}}|{{tournamentUrl}}|{{siteUrl}}|{{lead}}|{{footerReason}}",
+      "{{recipientName}}|{{tournamentName}}|{{tournamentDates}}|{{venue}}|{{feesPaid}}|{{tournamentUrl}}|{{siteUrl}}|{{lead}}|{{footerReason}}",
     );
     mockSend.mockResolvedValue({ error: null });
   });
@@ -1007,13 +1009,13 @@ describe("sendRegistrationConfirmationEmail", () => {
     expect(mockLoadTemplate).toHaveBeenCalledWith("registration-confirmed.html", "en");
     expect(sent().to).toBe("p@example.com");
     expect(sent().subject).toBe("You're registered for KL Open");
-    expect(sent().html).toContain("Farid|KL Open|10 Aug – 12 Aug 2026 (MYT)|Dewan Besar, Selangor|RM 55.00|");
+    expect(sent().html).toContain("Farid|KL Open|10 Aug – 12 Aug 2026 (MYT)|Dewan Besar, Selangor|<p><strong>Entry fee paid:</strong> RM 55.00</p>|");
     expect(sent().html).toContain("/tournaments/kl-open-2026|");
   });
 
   it("shows a free entry as Free", async () => {
-    await sendRegistrationConfirmationEmail("p@example.com", { ...base, feePaidCents: 0 }, "en");
-    expect(sent().html).toContain("|Free|");
+    await sendRegistrationConfirmationEmail("p@example.com", { ...base, entries: [{ ...base.entries[0], feePaidCents: 0 }] }, "en");
+    expect(sent().html).toContain("<strong>Entry fee paid:</strong> Free</p>|");
   });
 
   it("falls back to the tournament list at /en without a slug", async () => {
@@ -1049,12 +1051,61 @@ describe("sendRegistrationConfirmationEmail", () => {
     await sendRegistrationConfirmationEmail("g@example.com", {
       ...base,
       recipientName: "Siti",
-      aboutPlayer: "Aina <Rahman>",
+      entries: [{ playerName: "Aina <Rahman>", isRecipient: false, feePaidCents: 5500 }],
     }, "en");
     expect(sent().subject).toBe("Aina <Rahman> is registered for KL Open");
     expect(sent().html).toMatch(/^Siti\|/);
     expect(sent().html).toContain("|Aina &lt;Rahman&gt; is registered for|");
     expect(sent().html).toContain("you look after Aina &lt;Rahman&gt;&#39;s entries");
+  });
+
+  describe("for several players (#1228)", () => {
+    const several = {
+      ...base,
+      entries: [
+        { playerName: "Farid Hamzah", isRecipient: true, feePaidCents: 5000 },
+        { playerName: "Aina <Rahman> $&", isRecipient: false, feePaidCents: 4000 },
+        { playerName: "Kai", isRecipient: false, feePaidCents: 0 },
+      ],
+    };
+    const rows = () =>
+      [...sent().html.matchAll(/<tr>(.*?)<\/tr>/g)].map(([, row]) =>
+        [...row.matchAll(/<t[dh][^>]*>(.*?)<\/t[dh]>/g)].map(([, cell]) => cell),
+      );
+
+    it("lists each player's fee and the total", async () => {
+      await sendRegistrationConfirmationEmail("p@example.com", several, "en");
+      expect(rows()).toEqual([
+        ["Player", "Fee paid"],
+        ["Farid Hamzah", "RM 50.00"],
+        ["Aina &lt;Rahman&gt; $&amp;", "RM 40.00"],
+        ["Kai", "Free"],
+        ["Total paid", "RM 90.00"],
+      ]);
+    });
+
+    it("counts the players in the subject and the opening line", async () => {
+      await sendRegistrationConfirmationEmail("p@example.com", several, "en");
+      expect(sent().subject).toBe("3 players are registered for KL Open");
+      expect(sent().html).toContain(
+        "|3 players are registered for|You received this email because you registered these players, or look after their entries,",
+      );
+    });
+
+    it("shows a free checkout's fees and total as free", async () => {
+      await sendRegistrationConfirmationEmail("p@example.com", {
+        ...several,
+        entries: several.entries.map((entry) => ({ ...entry, feePaidCents: 0 })),
+      }, "en");
+      expect(rows().slice(1).map(([, fee]) => fee)).toEqual(["Free", "Free", "Free", "Free"]);
+    });
+
+    it("is written in Malay for a Malay reader", async () => {
+      await sendRegistrationConfirmationEmail("p@example.com", several, "ms");
+      expect(sent().subject).toBe("3 pemain telah berdaftar untuk KL Open");
+      expect(rows()[0]).toEqual(["Pemain", "Yuran dibayar"]);
+      expect(rows().at(-1)).toEqual(["Jumlah dibayar", "RM 90.00"]);
+    });
   });
 });
 
@@ -1751,7 +1802,7 @@ describe("emails in Bahasa Malaysia", () => {
 
   it("loads the Malay template and writes the subject, lead and links in Malay", async () => {
     mockLoadTemplate.mockReturnValue(
-      "{{recipientName}}|{{lead}}|{{feePaid}}|{{tournamentUrl}}|{{siteUrl}}|{{tournamentDates}}",
+      "{{recipientName}}|{{lead}}|{{feesPaid}}|{{tournamentUrl}}|{{siteUrl}}|{{tournamentDates}}",
     );
     await sendRegistrationConfirmationEmail(
       "p@example.com",
@@ -1761,14 +1812,14 @@ describe("emails in Bahasa Malaysia", () => {
         tournamentSlug: "kl-open-2026",
         tournamentDates: "10 Ogo 2026",
         venue: "Dewan Besar",
-        feePaidCents: 0,
+        entries: [{ playerName: "Farid", isRecipient: true, feePaidCents: 0 }],
       },
       "ms",
     );
     expect(mockLoadTemplate).toHaveBeenCalledWith("registration-confirmed.html", "ms");
     expect(sent().subject).toBe("Anda telah berdaftar untuk KL Open");
     expect(sent().html).toBe(
-      "Farid|Anda telah berdaftar untuk|Percuma|https://mychesstour.com/ms/tournaments/kl-open-2026|https://mychesstour.com/ms|10 Ogo 2026",
+      "Farid|Anda telah berdaftar untuk|<p><strong>Yuran penyertaan dibayar:</strong> Percuma</p>|https://mychesstour.com/ms/tournaments/kl-open-2026|https://mychesstour.com/ms|10 Ogo 2026",
     );
   });
 

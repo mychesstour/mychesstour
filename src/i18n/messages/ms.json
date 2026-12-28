@@ -2387,9 +2387,13 @@
       "subject": "{verified, select, yes {{subject, select, self {Status OKU anda telah disahkan} other {Status OKU {player} telah disahkan}}} other {{subject, select, self {Kami tidak dapat mengesahkan kad OKU anda} other {Kami tidak dapat mengesahkan kad OKU {player}}}}}"
     },
     "registration": {
-      "lead": "{subject, select, self {Anda telah berdaftar untuk} other {{player} telah berdaftar untuk}}",
-      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk sebuah kejohanan} other {Anda menerima e-mel ini kerana anda menguruskan penyertaan {player}}}",
-      "subject": "{subject, select, self {Anda telah berdaftar untuk {tournament}} other {{player} telah berdaftar untuk {tournament}}}"
+      "lead": "{subject, select, self {Anda telah berdaftar untuk} several {{count} pemain telah berdaftar untuk} other {{player} telah berdaftar untuk}}",
+      "feePaid": "Yuran penyertaan dibayar:",
+      "player": "Pemain",
+      "fee": "Yuran dibayar",
+      "totalPaid": "Jumlah dibayar",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk sebuah kejohanan} several {Anda menerima e-mel ini kerana anda mendaftarkan pemain-pemain ini, atau menguruskan penyertaan mereka,} other {Anda menerima e-mel ini kerana anda menguruskan penyertaan {player}}}",
+      "subject": "{subject, select, self {Anda telah berdaftar untuk {tournament}} several {{count} pemain telah berdaftar untuk {tournament}} other {{player} telah berdaftar untuk {tournament}}}"
     },
     "refund": {
       "duplicate": "{subject, select, self {Penyertaan anda telah dibayar dua kali, jadi bayaran lebihan itu dikembalikan. Penyertaan anda tidak berubah.} other {Penyertaan {player} telah dibayar dua kali, jadi bayaran lebihan itu dikembalikan. Penyertaan itu tidak berubah.}}",

@@ -40,7 +40,7 @@ vi.mock("@/services/chip/chip", async (importOriginal) => {
 
 const { mockNotifyConfirmed } = vi.hoisted(() => ({ mockNotifyConfirmed: vi.fn() }));
 vi.mock("@/services/registrations/notify", () => ({
-  notifyRegistrationConfirmed: mockNotifyConfirmed,
+  notifyRegistrationsConfirmed: mockNotifyConfirmed,
 }));
 
 const { mockPurge } = vi.hoisted(() => ({ mockPurge: vi.fn() }));
@@ -190,7 +190,7 @@ describe("resolvePaymentState", () => {
     await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
     await runAfterCallbacks();
 
-    expect(mockNotifyConfirmed.mock.calls).toEqual([["reg-uuid"], ["reg-kai"]]);
+    expect(mockNotifyConfirmed.mock.calls).toEqual([[["reg-uuid", "reg-kai"]]]);
   });
 
   it("refreshes the tournament's cached pages after the render when it settles the payment (#1216)", async () => {
@@ -379,7 +379,7 @@ describe("resolveCheckoutState", () => {
     await runAfterCallbacks();
 
     expect(result.state).toBe("confirmed");
-    expect(mockNotifyConfirmed).toHaveBeenCalledTimes(2);
+    expect(mockNotifyConfirmed).toHaveBeenCalledTimes(1);
   });
 
   it("reports a declined cart as failed", async () => {

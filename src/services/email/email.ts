@@ -1240,6 +1240,36 @@ export async function sendOkuReviewEmail(
   }
 }
 
+export interface ConfirmedEntry {
+  playerName: string;
+  isRecipient: boolean;
+  feePaidCents: number;
+}
+
+function feesPaidHtml(
+  entries: ConfirmedEntry[],
+  t: ReturnType<typeof emailCopy>,
+  locale: Locale,
+): string {
+  const fee = (cents: number) =>
+    cents > 0 ? formatRinggit(cents, locale) : t("free");
+  if (entries.length === 1) {
+    return `<p><strong>${escapeHtml(t("registration.feePaid"))}</strong> ${fee(entries[0].feePaidCents)}</p>`;
+  }
+  const rows = entries.map(
+    (entry) =>
+      `<tr><td>${escapeHtml(entry.playerName)}</td><td class="fee">${fee(entry.feePaidCents)}</td></tr>`,
+  );
+  const total = entries.reduce((sum, entry) => sum + entry.feePaidCents, 0);
+  return [
+    '<table class="fees" width="100%" cellpadding="0" cellspacing="0">',
+    `<thead><tr><th scope="col">${escapeHtml(t("registration.player"))}</th><th scope="col" class="fee">${escapeHtml(t("registration.fee"))}</th></tr></thead>`,
+    `<tbody>${rows.join("")}</tbody>`,
+    `<tfoot><tr><th scope="row">${escapeHtml(t("registration.totalPaid"))}</th><td class="fee">${fee(total)}</td></tr></tfoot>`,
+    "</table>",
+  ].join("");
+}
+
 export async function sendRegistrationConfirmationEmail(
   email: string,
   params: {
@@ -1248,13 +1278,18 @@ export async function sendRegistrationConfirmationEmail(
     tournamentSlug: string | null;
     tournamentDates: string;
     venue: string;
-    feePaidCents: number;
-    aboutPlayer?: string | null;
+    entries: ConfirmedEntry[];
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
-  const about = params.aboutPlayer ?? null;
+  const [first] = params.entries;
+  const who = {
+    ...(params.entries.length > 1
+      ? { subject: "several", player: "" }
+      : whom(first.isRecipient ? null : first.playerName)),
+    count: params.entries.length,
+  };
   const siteUrl = pageUrl("/", locale);
   const tournamentUrl = params.tournamentSlug
     ? pageUrl(`/tournaments/${encodeURIComponent(params.tournamentSlug)}`, locale)
@@ -1263,29 +1298,26 @@ export async function sendRegistrationConfirmationEmail(
   const html = loadTemplate("registration-confirmed.html", locale)
     .replace(
       /\{\{lead\}\}/g,
-      escapeHtml(t("registration.lead", whom(about))),
+      escapeHtml(t("registration.lead", who)),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(t("registration.footerReason", whom(about))),
+      escapeHtml(t("registration.footerReason", who)),
     )
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
     .replace(/\{\{tournamentDates\}\}/g, escapeHtml(params.tournamentDates))
     .replace(/\{\{venue\}\}/g, escapeHtml(params.venue))
-    .replace(
-      /\{\{feePaid\}\}/g,
-      params.feePaidCents > 0
-        ? formatRinggit(params.feePaidCents, locale)
-        : t("free"),
-    )
     .replace(/\{\{tournamentUrl\}\}/g, tournamentUrl)
-    .replace(/\{\{siteUrl\}\}/g, siteUrl);
+    .replace(/\{\{siteUrl\}\}/g, siteUrl)
+    .replace(/\{\{feesPaid\}\}/g, () =>
+      feesPaidHtml(params.entries, t, locale),
+    );
 
   const { error } = await deliverEmail({
     to: email,
     subject: t("registration.subject", {
-      ...whom(about),
+      ...who,
       tournament: params.tournamentName,
     }),
     html,

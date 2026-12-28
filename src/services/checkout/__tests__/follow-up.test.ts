@@ -33,7 +33,7 @@ vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
 }));
 vi.mock("@/services/registrations/notify", () => ({
-  notifyRegistrationConfirmed: mockNotifyConfirmed,
+  notifyRegistrationsConfirmed: mockNotifyConfirmed,
 }));
 vi.mock("@/services/reschedules/notify", () => ({
   notifyLateRescheduleChoices: mockNotifyLateChoices,
@@ -92,10 +92,7 @@ describe("followUpCheckoutSettlement", () => {
     );
     await runAfterCallbacks();
 
-    expect(mockNotifyConfirmed.mock.calls.map(([id]) => id)).toEqual([
-      "reg-1",
-      "reg-2",
-    ]);
+    expect(mockNotifyConfirmed.mock.calls).toEqual([[["reg-1", "reg-2"]]]);
     expect(mockNotifyLateChoices).not.toHaveBeenCalled();
     expect(mockSendAlert).not.toHaveBeenCalled();
   });
@@ -111,7 +108,7 @@ describe("followUpCheckoutSettlement", () => {
     );
     await runAfterCallbacks();
 
-    expect(mockNotifyConfirmed.mock.calls.map(([id]) => id)).toEqual(["reg-2"]);
+    expect(mockNotifyConfirmed.mock.calls).toEqual([[["reg-2"]]]);
   });
 
   it("emails the reschedule choice to registrations it opened one for", async () => {

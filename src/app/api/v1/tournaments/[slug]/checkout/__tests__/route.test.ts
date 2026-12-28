@@ -73,7 +73,7 @@ vi.mock("next/headers", () => ({
 }));
 
 vi.mock("@/services/registrations/notify", () => ({
-  notifyRegistrationConfirmed: mockNotifyConfirmed,
+  notifyRegistrationsConfirmed: mockNotifyConfirmed,
 }));
 
 vi.mock("@/services/tournaments/purge-pages", () => ({
@@ -458,7 +458,7 @@ describe("checkout — one player", () => {
       { p_checkout_attempt_id: ATTEMPT_ID, p_paid: true, p_amount_cents: 0, p_payment_method: "free" },
     ]);
     expect(json.data.redirect_url).toBe(`/en/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`);
-    expect(mockNotifyConfirmed).toHaveBeenCalledWith(`reg-${ME}`);
+    expect(mockNotifyConfirmed.mock.calls).toEqual([[[`reg-${ME}`]]]);
   });
 
   it("refreshes the tournament's cached pages once a free entry is confirmed (#1216)", async () => {
