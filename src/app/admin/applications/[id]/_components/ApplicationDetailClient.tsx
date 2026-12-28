@@ -614,7 +614,11 @@ export default function ApplicationDetailClient({ application }: Props) {
                       <span className="font-semibold">{profile.title} · </span>
                     )}
                     {profile.fide_id ? (
-                      <>FIDE ID: {profile.fide_id}</>
+                      <>
+                        FIDE ID: {profile.fide_id}
+                        {!profile.fide_rating_verified &&
+                          " (not confirmed yet)"}
+                      </>
                     ) : (
                       "No FIDE ID"
                     )}

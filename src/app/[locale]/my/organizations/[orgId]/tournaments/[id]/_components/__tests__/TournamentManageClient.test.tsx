@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { prizeCategory } from "@/test/prizes";
 import TournamentManageClient from "../TournamentManageClient";
 import {
@@ -43,6 +43,7 @@ const PARTICIPANTS = [
     player_id: "user-1",
     name: "Ahmad Ali",
     fide_id: 123456,
+    fide_rating_verified: true,
     rating: 1800,
     national_rating_id: null,
     national_rating_verified: false,
@@ -95,6 +96,17 @@ describe("TournamentManageClient", () => {
     expect(
       screen.getByText("MCF ID 261200098, not confirmed by MCF yet"),
     ).toBeTruthy();
+  });
+
+  it("marks a participant's unconfirmed FIDE ID, and finds them by it", () => {
+    renderClient(undefined, TOURNAMENT, [
+      { ...PARTICIPANTS[0], fide_id: 35700001, fide_rating_verified: false },
+    ]);
+    fireEvent.change(screen.getByPlaceholderText(/search/i), {
+      target: { value: "35700001" },
+    });
+    expect(screen.getByText("35700001")).toBeTruthy();
+    expect(screen.getByText("not confirmed yet")).toBeTruthy();
   });
 
   it("shows the admin the roster read-only, without organizer actions", () => {

@@ -77,6 +77,7 @@ interface Participant {
   player_id: string | null;
   name: string;
   fide_id: number | null;
+  fide_rating_verified: boolean;
   rating: number | null;
   national_rating_id: number | null;
   national_rating_verified: boolean;
@@ -692,6 +693,11 @@ export default function TournamentManageClient({
                           <span className="font-lato text-text-secondary text-sm">
                             {p.fide_id ?? "—"}
                           </span>
+                          {p.fide_id != null && !p.fide_rating_verified && (
+                            <span className="font-lato text-text-muted block text-xs">
+                              {tChess("fideIdUnconfirmedNote")}
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-3">
                           <span className="font-lato text-text-secondary text-sm">

@@ -395,6 +395,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: 1234567,
+            fide_rating_verified: true,
             fide: {
               standard: null,
               rapid: 1800,
@@ -414,6 +415,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Bob",
             last_name: "Lee",
             fide_id: null,
+            fide_rating_verified: true,
             fide: {
               standard: null,
               rapid: null,
@@ -457,6 +459,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
+            fide_rating_verified: true,
             fide: {
               standard: 1750,
               rapid: 1700,
@@ -494,6 +497,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
+            fide_rating_verified: true,
             fide: {
               standard: null,
               rapid: 1700,
@@ -531,6 +535,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: 9876543,
+            fide_rating_verified: true,
             fide: {
               standard: 2000,
               rapid: null,
@@ -562,6 +567,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
+            fide_rating_verified: true,
             fide: {
               standard: 1900,
               rapid: null,
@@ -593,6 +599,7 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
             first_name: "Alice",
             last_name: "Wong",
             fide_id: null,
+            fide_rating_verified: true,
             fide: {
               standard: null,
               rapid: null,

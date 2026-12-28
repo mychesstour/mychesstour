@@ -85,7 +85,7 @@ export async function GET(
        ${APPLICATIONS_EMBED},
        applicant:users!created_by(
          id, email, created_at,
-         players!user_id(first_name, last_name, fide_id, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))
+         players!user_id(first_name, last_name, fide_id, fide_rating_verified, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))
        )`,
     )
     .eq("id", id)
