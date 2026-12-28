@@ -1,3 +1,4 @@
+import { matchesFideName } from "@/lib/fide/name";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import type { ChessTitle } from "@/app/[locale]/profile/types";
 import {
@@ -105,13 +106,39 @@ export async function fetchFidePlayer(
   };
 }
 
-export type FideSyncResult = "updated" | "not_found" | "failed";
+export type FideSyncResult = "updated" | "verified" | "not_found" | "failed";
+
+export interface FideIdHolder {
+  id: string;
+  first_name: string;
+  last_name: string;
+  fide_id: number;
+  fide_rating_verified: boolean;
+}
+
+const UNIQUE_VIOLATION = "23505";
+
+async function verifyFideId(holder: FideIdHolder): Promise<FideSyncResult> {
+  const { data, error } = await supabaseAdmin
+    .from("players")
+    .update({ fide_rating_verified: true })
+    .eq("id", holder.id)
+    .eq("fide_id", holder.fide_id)
+    .select("id");
+  if (!error) return data.length > 0 ? "verified" : "updated";
+  if (error.code === UNIQUE_VIOLATION) return "updated";
+  console.error(
+    `FIDE ID not verified for player ${holder.id} (fide_id ${holder.fide_id}):`,
+    error.message,
+  );
+  return "failed";
+}
 
 export async function syncFidePlayer(
-  playerId: string,
-  fideId: number,
+  holder: FideIdHolder,
   syncedAt: string,
 ): Promise<FideSyncResult> {
+  const { id: playerId, fide_id: fideId } = holder;
   let player: FidePlayer | null;
   try {
     player = await fetchFidePlayer(fideId);
@@ -133,7 +160,12 @@ export async function syncFidePlayer(
     );
     return "failed";
   }
-  return "updated";
+  if (
+    holder.fide_rating_verified ||
+    !matchesFideName(holder.first_name, holder.last_name, player.name)
+  )
+    return "updated";
+  return verifyFideId(holder);
 }
 
 export async function saveFidePlayer(
@@ -169,5 +201,22 @@ export async function saveFideRatings(
     },
     { onConflict: "id,month" },
   );
+  return error;
+}
+
+export async function saveUnlistedFidePlayer(
+  fideId: number,
+  savedAt: string,
+): Promise<{ message: string } | null> {
+  const { error: playerError } = await supabaseAdmin
+    .from("fide_players")
+    .upsert({ id: fideId }, { onConflict: "id", ignoreDuplicates: true });
+  if (playerError) return playerError;
+  const { error } = await supabaseAdmin
+    .from("fide_ratings")
+    .upsert(
+      { id: fideId, month: startOfMonth(toCalendarDateInTimeZone(savedAt)) },
+      { onConflict: "id,month", ignoreDuplicates: true },
+    );
   return error;
 }

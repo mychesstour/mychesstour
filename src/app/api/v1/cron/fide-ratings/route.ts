@@ -47,13 +47,20 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   }
 
   const syncedAt = new Date().toISOString();
-  const stats = { processed: 0, updated: 0, not_found: 0, failed: 0 };
+  const stats = {
+    processed: 0,
+    updated: 0,
+    verified: 0,
+    not_found: 0,
+    failed: 0,
+  };
 
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
       .from("players")
-      .select("id, fide_id")
+      .select("id, first_name, last_name, fide_id, fide_rating_verified")
       .not("fide_id", "is", null)
+      .order("created_at", { ascending: true })
       .order("id", { ascending: true })
       .range(from, from + PAGE_SIZE - 1);
 
@@ -71,13 +78,16 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       const chunk = rows.slice(i, i + CONCURRENCY);
       const results = await Promise.all(
         chunk.map((row) => {
-          return syncFidePlayer(row.id, row.fide_id, syncedAt);
+          return syncFidePlayer(row, syncedAt);
         }),
       );
       for (const result of results) {
         stats.processed++;
         if (result === "updated") stats.updated++;
-        else if (result === "not_found") stats.not_found++;
+        else if (result === "verified") {
+          stats.updated++;
+          stats.verified++;
+        } else if (result === "not_found") stats.not_found++;
         else stats.failed++;
       }
       if (i + CONCURRENCY < rows.length) await sleep(CHUNK_DELAY_MS);
