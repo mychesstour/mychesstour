@@ -1596,6 +1596,7 @@
         "scheduleDayRequired": "Pick a day within the tournament's dates.",
         "scheduleTimeRequired": "Enter both times.",
         "scheduleEndBeforeStart": "The item ends before it starts.",
+        "scheduleOverlap": "The item starts before an earlier one ends.",
         "deadlineEarlier": "A published tournament's deadline can only move later."
       },
       "scheduleTitle": "Schedule",
@@ -2257,9 +2258,10 @@
     "scheduleTitleInvalid": "Each schedule item needs a title of up to 120 characters.",
     "scheduleTimesInvalid": "\"{title}\" has a start or end time that can't be read.",
     "scheduleEndBeforeStart": "\"{title}\" ends before it starts.",
+    "scheduleOverlap": "\"{title}\" starts before \"{earlier}\" ends.",
     "scheduleOutsideDates": "\"{title}\" falls outside the tournament's dates.",
     "scheduleTooMany": "A schedule can have at most {max} items.",
-    "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title and falls within the tournament's dates.",
+    "scheduleInvalid": "The schedule couldn't be saved. Check that every item has a title, falls within the tournament's dates and doesn't overlap another.",
     "tierOku": "This fee is for verified OKU players only",
     "tierNationality": "This fee is for {country} players only",
     "tierNationalityMissing": "{subject, select, self {Your} other {{name}'s}} profile is missing a nationality required for this fee"

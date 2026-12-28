@@ -1,6 +1,10 @@
 import type messages from "@/i18n/messages/en.json";
 import { addCalendarDays } from "@/lib/tournaments/datetime";
-import { wallClock, type ScheduleItem } from "@/lib/tournaments/schedule";
+import {
+  scheduleOverlaps,
+  wallClock,
+  type ScheduleItem,
+} from "@/lib/tournaments/schedule";
 import type { ScheduleRow } from "../types";
 
 type ScheduleErrorKey = Extract<
@@ -78,6 +82,13 @@ export function scheduleRowErrors(
       errors[row.id] = "scheduleTimeRequired";
     else if (row.endTime < row.startTime)
       errors[row.id] = "scheduleEndBeforeStart";
+  }
+  const timed = rows
+    .filter((row) => row.date && row.startTime && row.endTime)
+    .filter((row) => row.endTime >= row.startTime)
+    .map((row) => ({ id: row.id, ...toScheduleItems([row])[0] }));
+  for (const { item } of scheduleOverlaps(timed)) {
+    errors[item.id] ??= "scheduleOverlap";
   }
   return errors;
 }

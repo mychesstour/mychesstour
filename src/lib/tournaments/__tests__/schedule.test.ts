@@ -5,6 +5,7 @@ import {
   parseScheduleItems,
   sameSchedule,
   scheduleItemProblem,
+  scheduleOverlaps,
   wallClock,
 } from "../schedule";
 import { formatInstantTime } from "../datetime";
@@ -93,6 +94,39 @@ describe("scheduleItemProblem", () => {
         DATES,
       ),
     ).toBe("outside_dates");
+  });
+});
+
+describe("scheduleOverlaps", () => {
+  const at = (from: string, to: string, title: string) =>
+    item(`2027-03-06T${from}:00`, `2027-03-06T${to}:00`, title);
+
+  it("finds an item that starts before an earlier one ends", () => {
+    const first = at("10:00", "12:00", "Round 1");
+    const second = at("11:00", "13:00", "Round 2");
+    expect(scheduleOverlaps([second, first])).toEqual([
+      { item: second, earlier: first },
+    ]);
+  });
+
+  it("compares with the latest end so far, not only the item just before", () => {
+    const long = at("09:00", "17:00", "All rounds");
+    const lunch = at("12:00", "13:00", "Lunch");
+    const talk = at("14:00", "15:00", "Talk");
+    expect(scheduleOverlaps([long, lunch, talk])).toEqual([
+      { item: lunch, earlier: long },
+      { item: talk, earlier: long },
+    ]);
+  });
+
+  it("allows back-to-back items and one that only marks a moment", () => {
+    expect(
+      scheduleOverlaps([
+        at("10:00", "12:00", "Round 1"),
+        at("12:00", "12:00", "Photo"),
+        at("12:00", "14:00", "Round 2"),
+      ]),
+    ).toEqual([]);
   });
 });
 

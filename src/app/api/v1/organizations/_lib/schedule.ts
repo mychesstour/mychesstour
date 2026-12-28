@@ -6,6 +6,7 @@ import {
   MAX_SCHEDULE_ITEMS,
   parseScheduleItems,
   scheduleItemProblem,
+  scheduleOverlaps,
   type ScheduleItem,
   type ScheduleItemProblem,
 } from "@/lib/tournaments/schedule";
@@ -56,6 +57,19 @@ export function parseSchedule(
         ),
       };
     }
+  }
+  const [overlap] = scheduleOverlaps(items);
+  if (overlap) {
+    return {
+      ok: false,
+      response: refusal(
+        errorText("scheduleOverlap", {
+          title: overlap.item.title,
+          earlier: overlap.earlier.title,
+        }),
+        422,
+      ),
+    };
   }
   return { ok: true, items };
 }

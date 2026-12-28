@@ -45,8 +45,8 @@ const INITIAL: PersistedState = {
       id: `row-${i}`,
       title: `Round ${i + 1}`,
       date: "2099-09-01",
-      startTime: "09:00",
-      endTime: "10:00",
+      startTime: `${String(9 + i).padStart(2, "0")}:00`,
+      endTime: `${10 + i}:00`,
     })),
   },
   feesData: { ...NO_FEES, standardFee: 50 },
@@ -148,6 +148,13 @@ describe("the wizard shows the first error when Next is refused (#1213)", () => 
     });
     await next();
     expect(focused()).toBe(screen.getByLabelText("Ends"));
+  });
+
+  it("moves to the start of a schedule item that overlaps", async () => {
+    const [first, second] = INITIAL.formatData.schedule;
+    renderFormat({ schedule: [first, { ...second, startTime: "09:30" }] });
+    await next();
+    expect(focused()).toBe(screen.getAllByLabelText("Starts")[1]);
   });
 
   it("moves to a restriction without a country", async () => {

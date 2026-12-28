@@ -1596,6 +1596,7 @@
         "scheduleDayRequired": "Pilih hari dalam tarikh kejohanan.",
         "scheduleTimeRequired": "Masukkan kedua-dua masa.",
         "scheduleEndBeforeStart": "Item ini tamat sebelum ia bermula.",
+        "scheduleOverlap": "Item ini bermula sebelum item yang lebih awal tamat.",
         "deadlineEarlier": "Tarikh akhir kejohanan yang telah diterbitkan hanya boleh dilewatkan."
       },
       "scheduleTitle": "Jadual",
@@ -2257,9 +2258,10 @@
     "scheduleTitleInvalid": "Setiap item jadual memerlukan tajuk sehingga 120 aksara.",
     "scheduleTimesInvalid": "\"{title}\" mempunyai masa mula atau tamat yang tidak dapat dibaca.",
     "scheduleEndBeforeStart": "\"{title}\" tamat sebelum ia bermula.",
+    "scheduleOverlap": "\"{title}\" bermula sebelum \"{earlier}\" tamat.",
     "scheduleOutsideDates": "\"{title}\" berada di luar tarikh kejohanan.",
     "scheduleTooMany": "Jadual boleh mempunyai paling banyak {max} item.",
-    "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk dan berada dalam tarikh kejohanan.",
+    "scheduleInvalid": "Jadual tidak dapat disimpan. Pastikan setiap item mempunyai tajuk, berada dalam tarikh kejohanan dan tidak bertindih dengan item lain.",
     "tierOku": "Yuran ini untuk pemain OKU yang disahkan sahaja",
     "tierNationality": "Yuran ini untuk pemain {country} sahaja",
     "tierNationalityMissing": "Profil {subject, select, self {anda} other {{name}}} tiada kewarganegaraan yang diperlukan untuk yuran ini"
