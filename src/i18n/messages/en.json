@@ -2124,6 +2124,7 @@
     "registerSelfOrDependent": "You can only register yourself or a player you act for",
     "playerTurned18": "This player has turned 18, so you can no longer register them. Hand their record over to them in Settings, under Dependents.",
     "tournamentFull": "Tournament is full",
+    "notEnoughSpots": "Only {count, plural, one {# spot is} other {# spots are}} left, but you're registering {players} players",
     "registrationPaused": "Registration is paused",
     "registrationChanged": "This registration changed while you were checking out. Please try again.",
     "feeNotEligible": "This player doesn't qualify for the chosen entry fee. Choose another fee.",

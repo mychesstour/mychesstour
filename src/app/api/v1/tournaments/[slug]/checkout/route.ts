@@ -93,6 +93,12 @@ const agedOutResponse = () =>
   errorResponse("AGED_OUT", errorText("playerTurned18"), 403);
 const capacityFullResponse = () =>
   errorResponse("CAPACITY_FULL", errorText("tournamentFull"), 422);
+const notEnoughSpotsResponse = (spotsLeft: number, players: number) =>
+  errorResponse(
+    "CAPACITY_FULL",
+    errorText("notEnoughSpots", { count: spotsLeft, players }),
+    422,
+  );
 const raceResponse = () =>
   errorResponse("ALREADY_REGISTERED", errorText("registrationChanged"), 409);
 const registrationPausedResponse = () =>
@@ -432,7 +438,7 @@ function liveAttemptResponse(
 
 type StartResult =
   | { ok: true; checkout: StartedCheckout; superseded: string[] }
-  | { ok: false; retry: boolean; response: NextResponse };
+  | { ok: false; retry: boolean; full?: boolean; response: NextResponse };
 
 function startError(
   error: {
@@ -484,7 +490,12 @@ function startError(
   if (message.startsWith("PRICE_CHANGED"))
     return fail(priceChangedResponse(Number(error.details)));
   if (message.startsWith("Tournament is full")) {
-    return fail(capacityFullResponse());
+    return {
+      ok: false,
+      retry: false,
+      full: true,
+      response: capacityFullResponse(),
+    };
   }
   if (message.startsWith("INVALID_CART")) {
     return fail(validationError(message.replace(/^INVALID_CART:\s*/, "")));
@@ -544,6 +555,22 @@ async function startCheckout(
     },
     superseded: result.superseded_purchase_ids ?? [],
   };
+}
+
+async function spotsLeftFor(
+  tournamentId: string,
+  maxParticipants: number,
+  replaced: LiveAttempt[],
+): Promise<number> {
+  const { data: taken, error } = await supabaseAdmin.rpc("count_taken_seats", {
+    p_tournament_id: tournamentId,
+  });
+  if (error) {
+    console.error("Checkout: counting the taken seats failed", error);
+    return 0;
+  }
+  const freed = replaced.reduce((sum, a) => sum + a.lines.length, 0);
+  return maxParticipants - taken + freed;
 }
 
 async function cancelSuperseded(purchaseIds: string[]): Promise<void> {
@@ -617,7 +644,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select(
-      "id, name, registration_deadline, registration_closed_at, registration_paused, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
+      "id, name, registration_deadline, registration_closed_at, registration_paused, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_participants, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -709,11 +736,8 @@ async function handlePost(
       }));
     if (blocked.length > 0) return problemsResponse(blocked, cart.length);
 
-    const live = liveAttemptResponse(
-      await loadLiveAttempts(existing),
-      cart,
-      userId,
-    );
+    const liveAttempts = await loadLiveAttempts(existing);
+    const live = liveAttemptResponse(liveAttempts, cart, userId);
     if (live) return live;
 
     if (tournament.registration_paused) return registrationPausedResponse();
@@ -727,6 +751,16 @@ async function handlePost(
     if (!started.ok) {
       lastResponse = started.response;
       if (started.retry) continue;
+      if (started.full && cart.length > 1 && tournament.max_participants) {
+        const spotsLeft = await spotsLeftFor(
+          tournamentId,
+          tournament.max_participants,
+          liveAttempts,
+        );
+        if (spotsLeft > 0 && spotsLeft < cart.length) {
+          return notEnoughSpotsResponse(spotsLeft, cart.length);
+        }
+      }
       return started.response;
     }
 

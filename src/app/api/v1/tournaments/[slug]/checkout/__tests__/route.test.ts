@@ -825,6 +825,61 @@ describe("checkout — several players at once (#506)", () => {
     ]);
   });
 
+  describe("when the cart doesn't fit (#1216)", () => {
+    const full = (taken: number) => ({
+      start_checkout: () => ({
+        data: null,
+        error: { code: "P0001", message: "Tournament is full (100 / 100 participants)" },
+      }),
+      count_taken_seats: () => ({ data: taken, error: null }),
+    });
+
+    it.each([
+      ["en", 99, "Only 1 spot is left, but you're registering 3 players"],
+      ["en", 98, "Only 2 spots are left, but you're registering 3 players"],
+      ["ms", 99, "Hanya 1 tempat lagi, tetapi anda mendaftarkan 3 pemain"],
+    ])("says how many spots are left (%s, %i taken)", async (locale, taken, message) => {
+      rpcDefaults(full(taken));
+
+      const res = await checkout(cart, { cookie: `NEXT_LOCALE=${locale}` });
+
+      expect(res.status).toBe(422);
+      expect((await res.json()).error).toEqual({ code: "CAPACITY_FULL", message });
+      expect(rpcCalls("count_taken_seats")).toEqual([{ p_tournament_id: TOURNAMENT_ID }]);
+      expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+    });
+
+    it("says it's full when no spots are left", async () => {
+      rpcDefaults(full(100));
+
+      const res = await checkout(cart);
+
+      expect((await res.json()).error.message).toBe("Tournament is full");
+    });
+
+    it("says it's full when the seats can't be counted", async () => {
+      rpcDefaults({
+        ...full(0),
+        count_taken_seats: () => ({ data: null, error: { code: "XX000", message: "down" } }),
+      });
+
+      const res = await checkout(cart);
+
+      expect((await res.json()).error.message).toBe("Tournament is full");
+    });
+
+    it("counts the spots held by the payer's own earlier try as left", async () => {
+      liveAttempt({ participants: [ME, KAI], url: null });
+      rpcDefaults(full(100));
+
+      const res = await checkout(cart);
+
+      expect((await res.json()).error.message).toBe(
+        "Only 2 spots are left, but you're registering 3 players",
+      );
+    });
+  });
+
   it("refuses the whole cart, pointing at each player who can't enter", async () => {
     const res = await checkout({
       items: [
