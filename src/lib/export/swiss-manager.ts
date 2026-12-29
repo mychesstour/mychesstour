@@ -38,7 +38,7 @@ export function swissManagerRows(entries: RosterEntry[]): Row[] {
           entry.national_rating_id,
           playerName(entry),
           entry.gender === "female" ? "f" : null,
-          fideFederationCode(entry.nationality),
+          entry.fide_federation ?? fideFederationCode(entry.nationality),
           null,
           null,
           entry.date_of_birth?.replaceAll("-", ""),

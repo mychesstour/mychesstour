@@ -15,6 +15,7 @@ const ALICE: RosterEntry = {
   is_oku: true,
   fide_id: 5701234,
   fide_rating_verified: true,
+  fide_federation: "MAS",
   fide_rating: 1750,
   national_rating_id: 1234,
   national_rating_verified: true,
@@ -119,9 +120,25 @@ describe("swissManagerRows", () => {
     expect(expected.length).toBeLessThanOrEqual(32);
   });
 
+  it.each([
+    ["FID", "BY", "FID"],
+    ["RUS", "RU", "RUS"],
+    ["ENG", "GB", "ENG"],
+    ["SGP", "MY", "SGP"],
+    [null, "BY", "BLR"],
+  ])(
+    "with FIDE listing %s for a player from %s, gives %s",
+    (fide_federation, nationality, expected) => {
+      expect(exported({ fide_federation, nationality })[0].Fed).toBe(expected);
+    },
+  );
+
   it("leaves the federation empty when the country has no single one", () => {
     expect(
-      exported({ nationality: "GB" }, { nationality: null }),
+      exported(
+        { fide_federation: null, nationality: "GB" },
+        { fide_federation: null, nationality: null },
+      ),
     ).toMatchObject([{ Fed: null }, { Fed: null }]);
   });
 });

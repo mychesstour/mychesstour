@@ -175,7 +175,11 @@ describe("loadRoster", () => {
               rapid: 1750,
               blitz: null,
             },
-            fide_player: { name: "Tan, Alice", title: "WFM" },
+            fide_player: {
+              name: "Tan, Alice",
+              title: "WFM",
+              federation: "FID",
+            },
             mcf: { rating: 1690 },
           },
         },
@@ -214,6 +218,7 @@ describe("loadRoster", () => {
           is_oku: true,
           fide_id: 5701234,
           fide_rating_verified: true,
+          fide_federation: "FID",
           fide_rating: 1750,
           national_rating_id: 1234,
           national_rating_verified: true,
@@ -237,6 +242,7 @@ describe("loadRoster", () => {
           is_oku: false,
           fide_id: 35700001,
           fide_rating_verified: false,
+          fide_federation: null,
           fide_rating: null,
           national_rating_id: null,
           national_rating_verified: false,
@@ -248,6 +254,35 @@ describe("loadRoster", () => {
           registered_at: "2026-11-02T02:00:00+00:00",
         },
       ],
+    });
+  });
+
+  it.each([
+    ["the ID isn't verified", false, "Tan, Alice"],
+    ["the ID is listed under another name", true, "Lim, Bob"],
+  ])("gives no FIDE federation when %s", async (_, verified, name) => {
+    builders.registrations.result = {
+      data: [
+        {
+          id: "r1",
+          player_id: ALICE,
+          fee: { tier: "standard" },
+          status: "confirmed",
+          created_at: "2026-11-01T02:00:00+00:00",
+          confirmed_at: "2026-11-05T02:00:00+00:00",
+          player: {
+            first_name: "Alice",
+            last_name: "Tan",
+            fide_id: 5701234,
+            fide_rating_verified: verified,
+            fide_player: { name, title: null, federation: "FID" },
+          },
+        },
+      ],
+      error: null,
+    };
+    expect(await loadRoster(TOUR_ID, "rapid")).toMatchObject({
+      entries: [{ fide_federation: null }],
     });
   });
 
