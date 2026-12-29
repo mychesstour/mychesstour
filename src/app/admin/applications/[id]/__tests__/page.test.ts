@@ -21,6 +21,14 @@ vi.mock(
   }),
 );
 
+const mockLoadPlanHistory = vi.hoisted(() => vi.fn());
+vi.mock("@/services/organizations/pricing-plan", () => ({
+  loadPlanHistory: mockLoadPlanHistory,
+}));
+vi.mock("@/app/admin/applications/[id]/_components/PricingPlanCard", () => ({
+  default: vi.fn().mockReturnValue(null),
+}));
+
 vi.mock("@/components/NavBar", () => ({
   default: vi.fn().mockReturnValue(null),
 }));
@@ -305,6 +313,58 @@ describe("AdminApplicationDetailPage", () => {
       ascending: false,
     });
     expect(mockBankLimit).toHaveBeenCalledWith(1);
+  });
+
+  describe("pricing plan", () => {
+    const PLANS = [
+      {
+        id: 1,
+        plan: "standard",
+        reason: null,
+        created_at: "2026-12-01T00:00:00Z",
+      },
+    ];
+
+    async function planCard(status: string, allowed: string[]) {
+      mockGetClaims.mockResolvedValue({ data: { claims: { sub: "admin-1" } } });
+      mockRpc.mockImplementation(
+        async (_fn: string, args: { p_permission: string }) => ({
+          data: ["platform.org_application.read", ...allowed].includes(
+            args.p_permission,
+          ),
+          error: null,
+        }),
+      );
+      mockSingle.mockResolvedValue({
+        data: makeApplicationDetail(),
+        error: null,
+      });
+      mockOrder.mockResolvedValue({
+        data: [{ id: 1, status, submitted_at: "2026-11-01T00:00:00Z" }],
+        error: null,
+      });
+      mockLoadPlanHistory.mockResolvedValue(PLANS);
+      const Page = await importPage();
+      const page = await Page({ params: Promise.resolve({ id: APP_ID }) });
+      return page.props.children[1].props.pricingPlan;
+    }
+    const READ = "platform.org_pricing_plan.read";
+    const UPDATE = "platform.org_pricing_plan.update";
+
+    it("is shown for an approved organization", async () => {
+      expect((await planCard("approved", [READ, UPDATE])).props).toEqual({
+        organizationId: APP_ID,
+        plans: PLANS,
+        canChange: true,
+      });
+      expect((await planCard("approved", [READ])).props.canChange).toBe(false);
+    });
+
+    it("isn't loaded without the permission or before approval", async () => {
+      expect(await planCard("approved", [UPDATE])).toBeNull();
+      expect(await planCard("pending", [READ, UPDATE])).toBeNull();
+      expect(mockLoadPlanHistory).not.toHaveBeenCalled();
+    });
   });
 
   it("signs each document URL server-side with a 5-minute expiry", async () => {

@@ -651,22 +651,24 @@ Constraints on `organization_applications`:
 Which pricing plan an organization is on, and the plans it was on before (#1058). Append-only: the latest row is the organization's current plan, and every approved organization has at least one row.
 
 - **At approval:** `review_organization_application` writes the first row in the same transaction as the approval; who approved it and when is on the approved [organization_applications](#organization_applications) row. The plan is `sports_body` only when the application's `entity_type` is `sports_body` **and** the reviewer verified that the organization is a national or state sports body. Otherwise it is `standard`. The entity type alone isn't enough, because district associations and clubs also register with the Sports Commissioner's Office.
-- **After approval:** a platform admin can change the plan (`set_organization_pricing_plan`), to correct a review, or to grant or withdraw the sports-body plan.
+- **After approval:** a platform admin can change the plan (`set_organization_pricing_plan`), to correct a review, or to grant or withdraw the sports-body plan. The change needs a `reason` (#1063).
 - **Only later tournaments are affected.** A change applies to tournaments published after it, because a tournament's commission terms (`tournament_details.commission_rate` and `commission_min_cents`) are fixed from its plan when it leaves draft. The plan a tournament was published under is the organization's latest row created at or before `tournaments.published_at`.
 
-The plan is kept off `organizations`, which is publicly readable. Written server-side only; the organization's staff with `pricing_plan.read` can read their own rows.
+The plan is kept off `organizations`, which is publicly readable. Written server-side only; the organization's staff with `pricing_plan.read` can read their own rows, without the `reason`: clients have no grant on that column, and the admin page reads it as the service role.
 
 | column            | data_type      | required / optional       | usage / purpose                                                                                     | visibility |
 | ----------------- | -------------- | ------------------------- | --------------------------------------------------------------------------------------------------- | --- |
 | `id`              | `integer`      | generated (identity)      | Row id (server-only identity).                                                                      | private |
 | `organization_id` | `uuid`         | required                  | The organization.                                                                                   | private |
 | `plan`            | `pricing_plan` | required                  | `standard` or `sports_body`.                                                                        | private |
+| `reason`          | `text`         | optional                  | Why an admin changed the plan, e.g. a certificate reference; NULL on the row the approval writes. | private: platform admins |
 | `created_at`      | `timestamptz`  | required, default `now()` | When it was set.                                                                                    | private |
 
 Constraints on `organization_pricing_plans`:
 
 - Primary key: `(id)`
 - Foreign key `organization_id` → `organizations(id)`, on delete cascade
+- `chk_organization_pricing_plans_reason`: `btrim(reason) <> ''`
 - Append-only trigger: no UPDATE or DELETE
 
 ### organization_bank_accounts
@@ -1808,7 +1810,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organization_applications` | `resubmit_organization_application` | `003_functions_triggers.sql` | Amends a rejected application and sends it back for review (#582) | rewrite | `organization_application_events` is now `organization_applications`; `organizations` loses `agreement_version`, `agreement_accepted_at`, `agreement_accepted_by`, `approval_status` and `rejection_reason`; `past_tournament_refs`, `entity_type`, `registration_number`, `reviewed_by` and `reviewed_at` move from `organizations` to `organization_applications`; `organization_documents` loses `doc_type`; type `org_document_type` is gone; enum value `'resubmitted'` is gone; calls `set_organization_registered_name`, which is dropped |
 | `organization_applications` | `review_organization_application` | `003_functions_triggers.sql` | Approves or rejects an application; approval makes the applicant owner | rewrite | `organization_application_events` is now `organization_applications`; `organization_memberships` is now `organization_staff`; `organizations` loses `approval_status`; `reviewed_by` and `reviewed_at` move from `organizations` to `organization_applications`; type `org_application_event` is gone; checks `platform.manage`, now `platform.org_application.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `organization_applications` | `guard_organization_application_review` | – | Trigger: refuses DELETE, and any UPDATE except a pending application's review columns | new | One row per submission, so a reviewed one is evidence. Foreign key actions still pass |
-| `organization_pricing_plans` | `set_organization_pricing_plan` | — | Changes an approved organization's pricing plan, to correct a review or to grant or withdraw the sports-body plan | new | Appends an `organization_pricing_plans` row; checks `platform.org_pricing_plan.update` on the acting admin (`assert_global_permission`) |
+| `organization_pricing_plans` | `set_organization_pricing_plan` | — | Changes an approved organization's pricing plan, to correct a review or to grant or withdraw the sports-body plan | new | Appends an `organization_pricing_plans` row with the reason, which is required (#1063); checks `platform.org_pricing_plan.update` on the acting admin (`assert_global_permission`) |
 | `organization_bank_accounts` | `set_organization_bank_account` | `003_functions_triggers.sql` | The only write path for an organization's payout account: supersedes the active row, forcing a new check | rewrite | `organization_bank_accounts` loses `verified_at`; checks `bank_account.manage`, now `bank_account.replace` |
 | `organization_bank_accounts` | `settle_bank_account_verification` | `006_payment_functions.sql` | Records CHIP Send's verdict on a registered payout account | rewrite | `player_bank_accounts` is removed |
 | `organization_bank_accounts` | `review_bank_account_name` | `006_payment_functions.sql` | An admin confirms or rejects a bank account whose holder name mismatched (#374) | rewrite | `player_bank_accounts` is removed; checks `platform.manage`, now `platform.bank_account.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |

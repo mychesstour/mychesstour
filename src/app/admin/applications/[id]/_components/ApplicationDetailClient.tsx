@@ -192,9 +192,13 @@ function getPlayerProfile(
 
 interface Props {
   application: ApplicationDetail;
+  pricingPlan?: React.ReactNode;
 }
 
-export default function ApplicationDetailClient({ application }: Props) {
+export default function ApplicationDetailClient({
+  application,
+  pricingPlan,
+}: Props) {
   const router = useRouter();
   const [isPending, startTransition] = useTransition();
   const [showRejectForm, setShowRejectForm] = useState(false);
@@ -388,6 +392,8 @@ export default function ApplicationDetailClient({ application }: Props) {
           </p>
         </div>
       )}
+
+      {pricingPlan}
 
       {application.history.length > 0 && (
         <ApplicationHistory history={application.history} />

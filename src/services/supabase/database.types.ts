@@ -575,14 +575,14 @@ isOneToOne: false
                   ]
                 },"organization_pricing_plans": {
                   Row: {
-                    "created_at": string,"id": number,"organization_id": string,"plan": Database["public"]['Enums']["pricing_plan"]
+                    "created_at": string,"id": number,"organization_id": string,"plan": Database["public"]['Enums']["pricing_plan"],"reason": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id"?: never,"organization_id": string,"plan": Database["public"]['Enums']["pricing_plan"]
+                    "created_at"?: string,"id"?: never,"organization_id": string,"plan": Database["public"]['Enums']["pricing_plan"],"reason"?: string | null
                   }
                   Update: {
-                    "created_at"?: string,"id"?: never,"organization_id"?: string,"plan"?: Database["public"]['Enums']["pricing_plan"]
+                    "created_at"?: string,"id"?: never,"organization_id"?: string,"plan"?: Database["public"]['Enums']["pricing_plan"],"reason"?: string | null
                   }
                   Relationships: [
                     {
@@ -2069,7 +2069,7 @@ isOneToOne: false
 { Args: { "p_account_holder": string,"p_account_number": string,"p_actor_id": string,"p_bank_code": string,"p_bank_name": string,"p_org_id": string }; Returns: Json
                            },
 "set_organization_pricing_plan":
-{ Args: { "p_admin_id": string,"p_organization_id": string,"p_plan": Database["public"]['Enums']["pricing_plan"] }; Returns: Json
+{ Args: { "p_admin_id": string,"p_organization_id": string,"p_plan": Database["public"]['Enums']["pricing_plan"],"p_reason": string }; Returns: Json
                            },
 "settle_bank_account_verification":
 { Args: { "p_bank_account_id": string,"p_bank_holder_name"?: string,"p_chip_bank_account_id": number,"p_name_matched"?: boolean,"p_reason"?: string,"p_verified": boolean }; Returns: Json

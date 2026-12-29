@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockMaybeSingle, calls } = vi.hoisted(() => ({
+const { mockMaybeSingle, mockRpc, calls } = vi.hoisted(() => ({
   mockMaybeSingle: vi.fn(),
+  mockRpc: vi.fn(),
   calls: [] as [string, unknown[]][],
 }));
 
@@ -18,7 +19,11 @@ vi.mock("@/services/supabase/server", () => ({
   }),
 }));
 
-import { loadOrganizationPlan } from "../pricing-plan";
+vi.mock("@/services/supabase/admin", () => ({
+  supabaseAdmin: { rpc: mockRpc },
+}));
+
+import { changeOrganizationPlan, loadOrganizationPlan } from "../pricing-plan";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -52,5 +57,44 @@ describe("loadOrganizationPlan", () => {
     });
     expect(await loadOrganizationPlan("org-1")).toBe("standard");
     expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("changeOrganizationPlan", () => {
+  const change = () =>
+    changeOrganizationPlan({
+      adminId: "admin-1",
+      organizationId: "org-1",
+      plan: "sports_body",
+      reason: "Certificate 12/2026",
+    });
+
+  it("passes the reason on and returns the previous plan", async () => {
+    mockRpc.mockResolvedValue({
+      data: { changed: true, previous_plan: "standard" },
+      error: null,
+    });
+    expect(await change()).toEqual({ ok: true, previousPlan: "standard" });
+    expect(mockRpc).toHaveBeenCalledWith("set_organization_pricing_plan", {
+      p_admin_id: "admin-1",
+      p_organization_id: "org-1",
+      p_plan: "sports_body",
+      p_reason: "Certificate 12/2026",
+    });
+  });
+
+  it("says when the organization is already on the plan", async () => {
+    mockRpc.mockResolvedValue({ data: { changed: false }, error: null });
+    expect(await change()).toEqual({ ok: false, kind: "unchanged" });
+  });
+
+  it.each([
+    ["42501", "forbidden"],
+    ["22023", "invalid"],
+    ["P0002", "not_found"],
+    ["XX000", "unexpected"],
+  ])("reads %s as %s", async (code, kind) => {
+    mockRpc.mockResolvedValue({ data: null, error: { code, message: "no" } });
+    expect(await change()).toMatchObject({ ok: false, kind });
   });
 });

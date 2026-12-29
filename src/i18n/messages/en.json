@@ -2429,6 +2429,13 @@
       "subjectScheduled": "The MY Chess Tour commission is changing to {rate} from {date}",
       "rateWithMinimum": "{rate}, minimum {min} per paid entry"
     },
+    "pricingPlan": {
+      "standard": "Standard",
+      "sports_body": "Sports body",
+      "subject": "{organization} is now on the {plan} pricing plan",
+      "commissionLine": "Our commission on each paid entry is now {terms}.",
+      "commissionUnknown": "You can see our commission when you set up a tournament."
+    },
     "playerFallback": "A MY Chess Tour player",
     "teammateFallback": "A teammate",
     "dependentFallback": "Your dependent",

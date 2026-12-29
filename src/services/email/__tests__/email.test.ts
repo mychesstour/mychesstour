@@ -32,6 +32,7 @@ import {
   sendPayoutFailedEmail,
   sendPayoutProcessedEmail,
   sendPayoutReviewEmail,
+  sendPricingPlanChangedEmail,
   sendRefundOutcomeEmail,
   sendRegistrationConfirmationEmail,
   sendRescheduleReviewEmail,
@@ -2013,5 +2014,68 @@ describe("sendRescheduleReviewEmail", () => {
       "en",
     );
     expect(mockSend.mock.calls[0][0].html).not.toMatch(/\{\{choiceDeadline/);
+  });
+});
+
+describe("sendPricingPlanChangedEmail", () => {
+  const PARAMS = {
+    recipientName: "Aina",
+    organizationName: "Chess & <b>Co</b>",
+    orgId: "org-1",
+    plan: "sports_body" as const,
+    terms: { rate: 5, minCents: 200 },
+  };
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
+    const actual = await vi.importActual<typeof import("../template-source")>(
+      "../template-source",
+    );
+    mockLoadTemplate.mockImplementation(actual.loadTemplate);
+    mockSend.mockResolvedValue({ error: null });
+  });
+
+  const text = (html: string) =>
+    html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+
+  it("names the plan, its commission and what it applies to", async () => {
+    await sendPricingPlanChangedEmail("aina@org.test", PARAMS, "en");
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.to).toBe("aina@org.test");
+    expect(sent.subject).toBe(
+      "Chess & <b>Co</b> is now on the Sports body pricing plan",
+    );
+    expect(sent.html).toContain("Chess &amp; &lt;b&gt;Co&lt;/b&gt;");
+    expect(sent.html).toContain(
+      "https://mychesstour.com/en/my/organizations/org-1",
+    );
+    expect(text(sent.html)).toContain(
+      "Our commission on each paid entry is now 5%, minimum RM 2.00 per paid entry.",
+    );
+    expect(text(sent.html)).toContain(
+      "This applies only to tournaments you publish from now on.",
+    );
+    expect(sent.html).not.toMatch(/\{\{/);
+  });
+
+  it("is in Malay for a Malay reader, and leaves out a rate it can't load", async () => {
+    await sendPricingPlanChangedEmail(
+      "aina@org.test",
+      { ...PARAMS, terms: null },
+      "ms",
+    );
+    const sent = mockSend.mock.calls[0][0];
+    expect(sent.subject).toContain("pelan harga Badan sukan");
+    expect(text(sent.html)).toContain("Ini hanya terpakai bagi kejohanan");
+    expect(text(sent.html)).toContain("Anda boleh melihat komisen kami");
+    expect(sent.html).not.toContain("{{");
+  });
+
+  it("throws when delivery fails", async () => {
+    mockSend.mockResolvedValue({ error: { message: "quota" } });
+    await expect(
+      sendPricingPlanChangedEmail("aina@org.test", PARAMS, "en"),
+    ).rejects.toThrow(/quota/);
   });
 });

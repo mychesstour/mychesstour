@@ -1,6 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, tables, mockReview, mockInvitation, mockResponse } = vi.hoisted(() => {
+const {
+  mockFrom,
+  tables,
+  mockReview,
+  mockInvitation,
+  mockResponse,
+  mockPlan,
+  mockTerms,
+} = vi.hoisted(() => {
   const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
 
   function makeBuilder(table: string) {
@@ -25,6 +33,8 @@ const { mockFrom, tables, mockReview, mockInvitation, mockResponse } = vi.hoiste
     mockReview: vi.fn(),
     mockInvitation: vi.fn(),
     mockResponse: vi.fn(),
+    mockPlan: vi.fn(),
+    mockTerms: vi.fn(),
   };
 });
 
@@ -36,12 +46,17 @@ vi.mock("@/services/email/email", () => ({
   sendOrganizerApplicationReviewEmail: mockReview,
   sendMemberInvitationEmail: mockInvitation,
   sendInvitationResponseEmail: mockResponse,
+  sendPricingPlanChangedEmail: mockPlan,
+}));
+vi.mock("@/services/commission/schedule", () => ({
+  loadCommissionTerms: mockTerms,
 }));
 
 import {
   notifyApplicationReviewed,
   notifyInvitationResponded,
   notifyMemberInvited,
+  notifyPricingPlanChanged,
 } from "../notify";
 
 const ORG = "22222222-2222-2222-2222-222222222222";
@@ -338,6 +353,52 @@ describe("notifyInvitationResponded", () => {
     givenInvitation();
     mockResponse.mockRejectedValue(new Error("resend down"));
     await expect(notifyInvitationResponded(INVITATION, RESPONDER)).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalled();
+  });
+});
+
+describe("notifyPricingPlanChanged", () => {
+  const TERMS = { rate: 5, minCents: 200, fixed: false, next: null };
+  const staff = (email: string, first_name: string, locale: string) => ({
+    user: { email, first_name, locale },
+    organization: { name: "KL Chess Club" },
+  });
+
+  it("emails each owner and admin in their own language", async () => {
+    mockTerms.mockResolvedValue(TERMS);
+    tables.organization_staff = [
+      {
+        data: [
+          staff("aina@org.test", "Aina", "ms"),
+          staff("bob@org.test", "Bob", "en"),
+        ],
+        error: null,
+      },
+    ];
+    await notifyPricingPlanChanged(ORG, "sports_body");
+
+    const params = {
+      organizationName: "KL Chess Club",
+      orgId: ORG,
+      plan: "sports_body",
+      terms: TERMS,
+    };
+    expect(mockPlan.mock.calls).toEqual([
+      ["aina@org.test", { recipientName: "Aina", ...params }, "ms"],
+      ["bob@org.test", { recipientName: "Bob", ...params }, "en"],
+    ]);
+    const query = mockFrom.mock.results[0].value;
+    expect(query.eq).toHaveBeenCalledWith("organization_id", ORG);
+    expect(query.in).toHaveBeenCalledWith("roles.name", ["owner", "admin"]);
+    expect(query.is).toHaveBeenCalledWith("user.deleted_at", null);
+  });
+
+  it("logs a failure instead of throwing", async () => {
+    tables.organization_staff = [{ data: null, error: { message: "down" } }];
+    await expect(
+      notifyPricingPlanChanged(ORG, "standard"),
+    ).resolves.toBeUndefined();
+    expect(mockPlan).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalled();
   });
 });
