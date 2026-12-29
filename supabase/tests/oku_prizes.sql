@@ -11,7 +11,8 @@
 --   N1  public_tournament_winners names the winner of an OKU prize only under a
 --       consent that covers it: not one to the older wording, and not one that
 --       was withdrawn. The recorded winner stays, and so does the winner of
---       another prize. A player whose account is deleted isn't named
+--       another prize. The prize of a player whose account
+--       is deleted is listed without a name
 --   N2  clients can't read who won from the table, and an unpublished
 --       tournament shows no winners
 --
@@ -197,6 +198,10 @@ BEGIN
 
   UPDATE users SET deleted_at = now() WHERE id = v_other;
   PERFORM pg_temp.expect('N1 deleted account', pg_temp.winners(v_t), 'Verified');
+  IF NOT EXISTS (SELECT 1 FROM public_tournament_winners(v_t)
+                 WHERE prize_id = v_named AND player_id IS NULL AND first_name IS NULL) THEN
+    RAISE EXCEPTION 'N1 FAIL: the prize of a deleted winner is missing or still names them';
+  END IF;
   UPDATE users SET deleted_at = NULL WHERE id = v_other;
 
   -- ===== N2 ================================================================

@@ -249,3 +249,34 @@ $$;
 
 REVOKE EXECUTE ON FUNCTION purge_account(uuid) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION purge_account(uuid) TO service_role;
+
+-- As in 516, and a prize whose winner was deleted, or is being deleted, comes
+-- back without a player, so the page can say so instead of leaving the prize
+-- out. winner_entered_at stays when the player goes, which tells it from a
+-- prize nobody won. It names nobody, so an OKU prize is no exception.
+CREATE OR REPLACE FUNCTION public_tournament_winners(p_tournament_id uuid)
+RETURNS TABLE (prize_id uuid, player_id uuid, first_name varchar, last_name varchar)
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = public
+AS $$
+  SELECT z.id, p.id, p.first_name, p.last_name
+  FROM tournament_prizes z
+  JOIN tournament_prize_categories c ON c.id = z.category_id
+  JOIN tournaments t ON t.id = z.tournament_id
+  LEFT JOIN players p ON p.id = z.winner AND NOT player_account_is_deleted(p.id)
+  WHERE z.tournament_id = p_tournament_id
+    AND z.winner_entered_at IS NOT NULL
+    AND t.status = 'published'
+    AND (p.id IS NULL OR NOT c.is_oku OR COALESCE((
+      SELECT s.withdrawn_at IS NULL AND s.version >= '2026-12-29'
+      FROM sensitive_data_consents s
+      WHERE s.player_id = p.id AND s.category = 'health'
+      ORDER BY s.id DESC
+      LIMIT 1
+    ), false));
+$$;
+
+REVOKE EXECUTE ON FUNCTION public_tournament_winners(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public_tournament_winners(uuid) TO anon, authenticated, service_role;

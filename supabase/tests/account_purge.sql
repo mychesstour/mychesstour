@@ -12,7 +12,7 @@
 --       refuses any other
 --   P1  an account that never paid is deleted with its player; invitations to
 --       its address go; an unpaid and a free attempt stay without a payer; a
---       prize it won keeps winner_entered_at; its FIDE record stays; a
+--       prize it won keeps winner_entered_at, and is public without a name; its FIDE record stays; a
 --       dependent's consent it once gave stays without its name
 --   P2  an account that paid is closed: the player is gone, the row stays with
 --       no address, it can't be reactivated, its address can sign up again,
@@ -161,6 +161,10 @@ BEGIN
   SELECT winner, winner_entered_by, winner_entered_at INTO v_row FROM tournament_prizes WHERE id = v_prize;
   IF v_row.winner IS NOT NULL OR v_row.winner_entered_by IS NOT NULL OR v_row.winner_entered_at IS NULL THEN
     RAISE EXCEPTION 'P1 FAIL: the prize says %', v_row;
+  END IF;
+  SELECT * INTO v_row FROM public_tournament_winners(v_past) WHERE prize_id = v_prize;
+  IF NOT FOUND OR v_row.player_id IS NOT NULL OR v_row.first_name IS NOT NULL THEN
+    RAISE EXCEPTION 'P1 FAIL: the public winners say %', v_row;
   END IF;
   IF NOT EXISTS (SELECT 1 FROM fide_players WHERE id = 99000001) THEN
     RAISE EXCEPTION 'P1 FAIL: the FIDE record is gone';

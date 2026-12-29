@@ -34,7 +34,7 @@ The public tournament page (`/tournaments/[slug]`) gets a **Winners** tab once a
 - **Names only.** Each winner is shown by the name the starting rank shows (first and last name).
 - **Read live.** The winners are read on each request, outside the cached tournament document (as the starting rank is), so entering or removing a winner shows at once and there is no cache entry to invalidate. They are only read from the last day of play.
 - **Past tournaments.** The tab works on any published tournament's page, so it covers the 30-day past list now and the archive later (#620).
-- **Visibility.** A prize, and its winner, is readable wherever its tournament is (`tournament_prizes` RLS follows `tournaments`), so a published tournament's winners are public.
+- **Visibility.** A prize, and its winner, is readable wherever its tournament is (`tournament_prizes` RLS follows `tournaments`), so a published tournament's winners are public. The public reads them through `public_tournament_winners`, which leaves out the winner of an OKU prize who hasn't agreed to be named (#1180).
 
 ### Reminding the organizer (#832)
 

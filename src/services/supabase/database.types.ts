@@ -1936,7 +1936,7 @@ isOneToOne: false
 { Args: { "p_tournament_id": string }; Returns: {
               "first_name": string,"last_name": string,"player_id": string,"prize_id": string
             }[]
-                            },
+                           },
 "purge_account":
 { Args: { "p_user_id": string }; Returns: string
                            },

@@ -94,7 +94,12 @@ describe("loadPublicWinners", () => {
     mockRpc.mockResolvedValue({
       data: [
         row("p-1st", "u1", "Ann"),
-        { prize_id: "p-2nd", player_id: null, first_name: null, last_name: null },
+        {
+          prize_id: "p-2nd",
+          player_id: null,
+          first_name: null,
+          last_name: null,
+        },
       ],
       error: null,
     });
