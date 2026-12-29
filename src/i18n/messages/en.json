@@ -498,7 +498,9 @@
     "empty": "No confirmed registrations yet.",
     "nationality": "Nat.",
     "name": "Name",
+    "fideId": "FIDE ID",
     "fideRating": "FIDE RTG",
+    "nationalId": "NAT ID",
     "nationalRating": "NAT RTG",
     "gender": "Gender",
     "registeredCount": "{count, plural, one {# player registered} other {# players registered}}"

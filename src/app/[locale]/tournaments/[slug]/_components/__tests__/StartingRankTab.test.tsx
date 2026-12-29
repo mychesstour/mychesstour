@@ -177,7 +177,7 @@ describe("player table", () => {
     expect(html).toContain("Nat.");
     expect(html).toContain("Name");
     expect(html).toContain("FIDE ID");
-    expect(html).toContain("MCF ID");
+    expect(html).toContain("NAT ID");
     expect(html).toContain("FIDE RTG");
     expect(html).toContain("NAT RTG");
     expect(html).toContain("Gender");
@@ -193,7 +193,7 @@ describe("player table", () => {
     expect(headersOf(html).slice(3, 7)).toEqual([
       "FIDE ID",
       "FIDE RTG",
-      "MCF ID",
+      "NAT ID",
       "NAT RTG",
     ]);
     const alice = html.split('role="row"')[2];
@@ -334,9 +334,11 @@ describe("player table", () => {
     expect(malayTranslator("StartingRank")("nationality")).toBe("Negara");
   });
 
-  it("puts RTG first in the Malay rating columns", () => {
+  it("puts ID and RTG first in the Malay column headings", () => {
     const t = malayTranslator("StartingRank");
+    expect(t("fideId")).toBe("ID FIDE");
     expect(t("fideRating")).toBe("RTG FIDE");
+    expect(t("nationalId")).toBe("ID NAT");
     expect(t("nationalRating")).toBe("RTG NAT");
   });
 
