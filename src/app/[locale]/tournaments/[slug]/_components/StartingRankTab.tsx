@@ -11,6 +11,7 @@ interface Props {
   canViewStartingRank: boolean;
   tournamentStarted: boolean;
   isAuthenticated: boolean;
+  isNationalRated: boolean;
 }
 
 function AccessMessage({
@@ -51,19 +52,19 @@ function GenderIcon({ gender }: { gender: "male" | "female" | null }) {
   const t = useTranslations("Chess");
   if (gender === "male")
     return (
-      <span className="inline-flex align-middle" title={t("gender.male")}>
+      <span className="inline-flex shrink-0" title={t("gender.male")}>
         <MaleIcon />
         <span className="sr-only">{t("gender.male")}</span>
       </span>
     );
   if (gender === "female")
     return (
-      <span className="inline-flex align-middle" title={t("gender.female")}>
+      <span className="inline-flex shrink-0" title={t("gender.female")}>
         <FemaleIcon />
         <span className="sr-only">{t("gender.female")}</span>
       </span>
     );
-  return <span className="text-text-disabled">—</span>;
+  return null;
 }
 
 export default function StartingRankTab({
@@ -71,6 +72,7 @@ export default function StartingRankTab({
   canViewStartingRank,
   tournamentStarted,
   isAuthenticated,
+  isNationalRated,
 }: Props) {
   const t = useTranslations("StartingRank");
   if (!canViewStartingRank) {
@@ -91,7 +93,11 @@ export default function StartingRankTab({
       <div className="overflow-x-auto">
         <div
           role="table"
-          className="grid grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(5,auto)] gap-x-6 text-sm"
+          className={`grid gap-x-6 text-sm ${
+            isNationalRated
+              ? "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(4,auto)]"
+              : "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(2,auto)]"
+          }`}
         >
           <div role="rowgroup" className={SUBGRID}>
             <div
@@ -101,11 +107,14 @@ export default function StartingRankTab({
               <div role="columnheader">#</div>
               <div role="columnheader">{t("nationality")}</div>
               <div role="columnheader">{t("name")}</div>
-              <div role="columnheader" className="text-right">FIDE ID</div>
-              <div role="columnheader" className="text-right">MCF ID</div>
-              <div role="columnheader" className="text-right">FIDE</div>
-              <div role="columnheader" className="text-right">MCF</div>
-              <div role="columnheader" className="text-center">{t("gender")}</div>
+              <div role="columnheader" className="text-right">{t("fideId")}</div>
+              <div role="columnheader" className="text-right">{t("fideRating")}</div>
+              {isNationalRated && (
+                <>
+                  <div role="columnheader" className="text-right">{t("nationalId")}</div>
+                  <div role="columnheader" className="text-right">{t("nationalRating")}</div>
+                </>
+              )}
             </div>
           </div>
           <div role="rowgroup" className={SUBGRID}>
@@ -148,6 +157,7 @@ export default function StartingRankTab({
                   </div>
                   <div role="cell">
                     <div className="flex items-center gap-2">
+                      <GenderIcon gender={player.gender} />
                       {player.title && (
                         <span className="font-cinzel text-xs font-bold tracking-widest uppercase px-1.5 py-0.5 rounded bg-gold-ghost text-gold-bright border border-gold-dim">
                           {player.title}
@@ -173,15 +183,6 @@ export default function StartingRankTab({
                     )}
                   </div>
                   <div role="cell" className="text-right">
-                    {player.national_rating_id != null ? (
-                      <span className="font-lato text-xs text-text-body">
-                        {player.national_rating_id}
-                      </span>
-                    ) : (
-                      <span className="text-text-disabled">—</span>
-                    )}
-                  </div>
-                  <div role="cell" className="text-right">
                     {player.fide_rating != null ? (
                       <span className="font-cinzel font-semibold text-text-primary">
                         {player.fide_rating}
@@ -190,18 +191,28 @@ export default function StartingRankTab({
                       <span className="text-text-disabled">—</span>
                     )}
                   </div>
-                  <div role="cell" className="text-right">
-                    {player.national_rating != null ? (
-                      <span className="font-cinzel font-semibold text-text-primary">
-                        {player.national_rating}
-                      </span>
-                    ) : (
-                      <span className="text-text-disabled">—</span>
-                    )}
-                  </div>
-                  <div role="cell" className="text-center">
-                    <GenderIcon gender={player.gender} />
-                  </div>
+                  {isNationalRated && (
+                    <>
+                      <div role="cell" className="text-right">
+                        {player.national_rating_id != null ? (
+                          <span className="font-lato text-xs text-text-body">
+                            {player.national_rating_id}
+                          </span>
+                        ) : (
+                          <span className="text-text-disabled">—</span>
+                        )}
+                      </div>
+                      <div role="cell" className="text-right">
+                        {player.national_rating != null ? (
+                          <span className="font-cinzel font-semibold text-text-primary">
+                            {player.national_rating}
+                          </span>
+                        ) : (
+                          <span className="text-text-disabled">—</span>
+                        )}
+                      </div>
+                    </>
+                  )}
                 </div>
               );
             })}

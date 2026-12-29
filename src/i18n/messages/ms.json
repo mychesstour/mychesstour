@@ -498,7 +498,10 @@
     "empty": "Belum ada pendaftaran yang disahkan.",
     "nationality": "Negara",
     "name": "Nama",
-    "gender": "Jantina",
+    "fideId": "ID FIDE",
+    "fideRating": "RTG FIDE",
+    "nationalId": "ID NAT",
+    "nationalRating": "RTG NAT",
     "registeredCount": "{count} pemain berdaftar"
   },
   "Register": {

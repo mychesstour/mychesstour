@@ -50,8 +50,15 @@ function render(props: {
   canViewStartingRank: boolean;
   tournamentStarted: boolean;
   isAuthenticated: boolean;
+  isNationalRated?: boolean;
 }): string {
-  return renderToStaticMarkup(<StartingRankTab {...props} />);
+  return renderToStaticMarkup(<StartingRankTab isNationalRated {...props} />);
+}
+
+function headersOf(html: string): string[] {
+  return [...html.matchAll(/role="columnheader"[^>]*>([^<]*)</g)].map(
+    ([, text]) => text,
+  );
 }
 
 // ── Access control ────────────────────────────────────────────
@@ -170,10 +177,43 @@ describe("player table", () => {
     expect(html).toContain("Nat.");
     expect(html).toContain("Name");
     expect(html).toContain("FIDE ID");
-    expect(html).toContain("MCF ID");
-    expect(html).toContain("FIDE");
-    expect(html).toContain("MCF");
-    expect(html).toContain("Gender");
+    expect(html).toContain("NAT ID");
+    expect(html).toContain("FIDE RTG");
+    expect(html).toContain("NAT RTG");
+    expect(html).not.toContain("Gender");
+  });
+
+  it("puts each federation's ID before its rating, FIDE first", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    expect(headersOf(html).slice(3)).toEqual([
+      "FIDE ID",
+      "FIDE RTG",
+      "NAT ID",
+      "NAT RTG",
+    ]);
+    const alice = html.split('role="row"')[2];
+    expect(alice.indexOf(">123456<")).toBeLessThan(alice.indexOf(">2100<"));
+    expect(alice.indexOf(">2100<")).toBeLessThan(alice.indexOf(">10001<"));
+  });
+
+  it("leaves MCF IDs and ratings out when the tournament isn't MCF-rated", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+      isNationalRated: false,
+    });
+    expect(headersOf(html).slice(3)).toEqual(["FIDE ID", "FIDE RTG"]);
+    expect(html).not.toContain("10001");
+    expect(html).not.toContain("1500");
+    for (const row of html.split('role="row"').slice(2))
+      expect(row.split('role="cell"')).toHaveLength(6);
   });
 
   it("gives every row a cell for each column", () => {
@@ -185,9 +225,9 @@ describe("player table", () => {
     });
     const rows = html.split('role="row"').slice(1);
     expect(rows).toHaveLength(samplePlayers.length + 1);
-    expect(rows[0].split('role="columnheader"')).toHaveLength(9);
+    expect(rows[0].split('role="columnheader"')).toHaveLength(8);
     for (const row of rows.slice(1))
-      expect(row.split('role="cell"')).toHaveLength(9);
+      expect(row.split('role="cell"')).toHaveLength(8);
   });
 
   it("renders FIDE rating value", () => {
@@ -294,6 +334,14 @@ describe("player table", () => {
     expect(malayTranslator("StartingRank")("nationality")).toBe("Negara");
   });
 
+  it("puts ID and RTG first in the Malay column headings", () => {
+    const t = malayTranslator("StartingRank");
+    expect(t("fideId")).toBe("ID FIDE");
+    expect(t("fideRating")).toBe("RTG FIDE");
+    expect(t("nationalId")).toBe("ID NAT");
+    expect(t("nationalRating")).toBe("RTG NAT");
+  });
+
   it("renders female gender icon for female players", () => {
     const html = render({
       startingRank: [samplePlayers[0]], // Alice is female
@@ -316,14 +364,32 @@ describe("player table", () => {
     expect(html).toContain('<span class="sr-only">Male</span>');
   });
 
-  it("renders dash for players with no gender", () => {
+  it("puts the gender icon, then the title, before the name in one cell", () => {
     const html = render({
-      startingRank: [samplePlayers[2]], // Carol has no gender set
+      startingRank: [samplePlayers[0]],
       canViewStartingRank: true,
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    expect(html).toContain("—");
+    const cell = html.split('role="cell"')[3];
+    const order = ["Female</span>", "WFM</span>", "Alice Wong</span>"].map(
+      (text) => cell.indexOf(text),
+    );
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it("shows only the name for a player with no gender or title", () => {
+    const html = render({
+      startingRank: [samplePlayers[2]],
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: true,
+    });
+    const cell = html.split('role="cell"')[3];
+    expect(cell).toContain("Carol Chan");
+    expect(cell).not.toContain("<svg");
+    expect(cell).not.toContain("—");
   });
 
   it("shows plural 'players' for multiple players", () => {
