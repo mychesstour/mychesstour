@@ -21,6 +21,8 @@
 --   C4  an independent organizer's registration number is dropped; an
 --       institution may leave it out
 --   C5  a blank registered name raises REGISTERED_NAME_REQUIRED
+--   C6  10 documents are accepted; 11 raise TOO_MANY_DOCUMENTS and leave no
+--       organization, application or document behind (#1055)
 --   R1  resubmitting a rejected application appends application 2 (pending),
 --       keeps the chosen documents, drops the rest (returning their paths),
 --       adds the new ones, updates the public fields, and records the
@@ -192,6 +194,28 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'APPLICATION_NOT_REJECTED:%' THEN RAISE; END IF;
   END;
+
+  -- ---- C6: at most 10 documents ---------------------------------------------------
+  v_result := pg_temp.apply(v_other, 'Ten Documents Chess Club', 'society', 'PPM-10',
+    pg_temp.docs(v_other, ARRAY['1','2','3','4','5','6','7','8','9','10']));
+  SELECT count(*) INTO v_count FROM organization_documents
+    WHERE organization_id = (v_result->>'id')::uuid;
+  IF v_count <> 10 THEN RAISE EXCEPTION 'C6 FAIL: % of 10 documents saved', v_count; END IF;
+  SELECT jsonb_build_array((SELECT count(*) FROM organizations),
+    (SELECT count(*) FROM organization_applications), (SELECT count(*) FROM organization_documents))
+    INTO v_snapshot;
+  BEGIN
+    PERFORM pg_temp.apply(v_other, 'Eleven Documents Chess Club', 'society', 'PPM-11',
+      pg_temp.docs(v_other, ARRAY['1','2','3','4','5','6','7','8','9','10','11']));
+    RAISE EXCEPTION 'C6 FAIL: eleven documents';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM NOT LIKE 'TOO_MANY_DOCUMENTS:%' THEN RAISE; END IF;
+  END;
+  IF v_snapshot <> jsonb_build_array((SELECT count(*) FROM organizations),
+    (SELECT count(*) FROM organization_applications), (SELECT count(*) FROM organization_documents)) THEN
+    RAISE EXCEPTION 'C6 FAIL: the refused application left something behind';
+  END IF;
+  RAISE NOTICE 'C6 PASS — ten documents are accepted, eleven leave nothing';
 
   -- ---- R1: reject, then amend and resubmit ------------------------------------------------
   PERFORM pg_temp.reject(v_org);

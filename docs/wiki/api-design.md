@@ -108,7 +108,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 
 | Method | Path | Who | What |
 | -- | -- | -- | -- |
-| GET, POST | `/organizations/applications` | Signed in | List your own applications, or apply. Apply creates the organization, its first application (pending), its KYB documents and its agreement acceptance in one transaction (`create_organization_application`). Documents carry no type: the entity rule is a registration number where the entity has one and at least one document, and the reviewer reads the files. No bank account: an approved organization adds one with `PUT /organizations/[orgId]/bank-account` (#671). |
+| GET, POST | `/organizations/applications` | Signed in | List your own applications, or apply. Apply creates the organization, its first application (pending), its KYB documents and its agreement acceptance in one transaction (`create_organization_application`). Documents carry no type: the entity rule is a registration number where the entity has one and 1 to 10 documents, and the reviewer reads the files. No bank account: an approved organization adds one with `PUT /organizations/[orgId]/bank-account` (#671). |
 | GET | `/organizations/search` | Signed in | Approved organizations by name (id + name), for picking a payout beneficiary. |
 | PATCH | `/organizations/:orgId` | `org.update` | Edit the organization profile. |
 | GET | `/organizations/:orgId/dashboard` | Member of an approved org | Dashboard stats, tournaments, agreement and bank-account notices. |
