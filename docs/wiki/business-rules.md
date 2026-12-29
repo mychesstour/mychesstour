@@ -86,9 +86,9 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 - Explicit consent to use health data is needed before an OKU card can be uploaded. Withdrawing it deletes the card.
 - An admin approves or rejects the card, and a rejection needs a note. A new upload goes back to pending.
-- An approved card gives the OKU badge and the OKU entry fee.
-- A player's age and approved OKU status are public. **Planned (#1180):** neither is. Approved OKU status is health data, so only the organizers of tournaments the player enters see it.
-- **Planned (#1180):** the winner of an OKU prize is named publicly, like any other winner. The consent given when the card is uploaded says so. If it's withdrawn, the name is hidden on that prize.
+- An approved card gives the OKU entry fee and lets the player win OKU prizes.
+- A player's age is public. Their OKU status isn't: approved OKU status is health data, so only the player, whoever acts for them, platform admins and the organizers of tournaments they enter see it.
+- The winner of an OKU prize is named publicly, like any other winner. The consent given when the card is uploaded says so. If it's withdrawn, or was given before it said so, the name is hidden on that prize until the player agrees again.
 - The date of birth and the card are private, except that an organizer sees the date of birth of players registered for their tournament.
 
 ## Ratings and titles
@@ -324,7 +324,7 @@ See [prize-flow.md](./prize-flow.md).
 - A prize category's name is used once per tournament. Special prizes need at least one placed category beside them.
 - A prize has one winner, and a player wins at most one prize per tournament.
 - A winner must be a registered player of the tournament who is eligible to play.
-- **Planned (#1180):** the organizer marks which prize categories and special prizes are for OKU players, with a checkbox. Only a player whose OKU card is approved when the winner is entered can win one. The tournament page tells players this before they register.
+- The organizer marks which prize categories and special prizes are for OKU players, with a checkbox. Only a player whose OKU card is approved when the winner is entered can win one. The tournament page tells players this before they register. After the first payment, a category already there can't be marked or unmarked.
 - Winners can be entered and corrected on the last day and the 2 days after it. From the 3rd day the results are final.
 - The organizer is reminded the day after the tournament ends, and again the next day, while any prize that a player could still win has no winner. The second reminder goes out on the last day winners can be entered, and says so. A prize that nobody won is left empty.
 - After the first payment prizes can only be added to. They can't change once the tournament starts.

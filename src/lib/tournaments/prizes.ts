@@ -22,6 +22,7 @@ export interface PrizeInput {
 
 export interface PrizeCategoryInput {
   name: string;
+  is_oku: boolean;
   prizes: PrizeInput[];
 }
 
@@ -33,6 +34,7 @@ export interface PrizeCategoryRow {
   id: string;
   name: string;
   sort_order: number;
+  is_oku: boolean;
   prizes: PrizeRow[];
 }
 
@@ -40,6 +42,7 @@ type PrizesProblem =
   | "notArray"
   | "name"
   | "duplicateName"
+  | "isOku"
   | "empty"
   | "placement"
   | "duplicatePlacement"
@@ -119,6 +122,9 @@ export function prizeCategoriesFromInput(raw: unknown): PrizesResult {
     if (names.has(key)) return { ok: false, problem: "duplicateName" };
     names.add(key);
 
+    const is_oku = r.is_oku ?? false;
+    if (typeof is_oku !== "boolean") return { ok: false, problem: "isOku" };
+
     if (!Array.isArray(r.prizes)) return { ok: false, problem: "notArray" };
     if (r.prizes.length === 0) return { ok: false, problem: "empty" };
     const placements = new Set<number | null>();
@@ -132,7 +138,7 @@ export function prizeCategoriesFromInput(raw: unknown): PrizesResult {
       placements.add(prize.placement);
       prizes.push(prize);
     }
-    categories.push({ name, prizes });
+    categories.push({ name, is_oku, prizes });
   }
   return { ok: true, categories };
 }
@@ -160,6 +166,7 @@ export function prizeCategoryInputsOf(
 ): PrizeCategoryInput[] {
   return sortedPrizeCategories(rows).map((category) => ({
     name: category.name,
+    is_oku: category.is_oku,
     prizes: category.prizes.map((prize) => ({
       placement: prize.placement,
       cash_cents: prize.cash_cents,
@@ -186,6 +193,7 @@ export function samePrizeCategories(
   return a.every((category, index) => {
     const other = b[index];
     if (category.name.trim() !== other.name.trim()) return false;
+    if (category.is_oku !== other.is_oku) return false;
     if (category.prizes.length !== other.prizes.length) return false;
     const keys = category.prizes.map(prizeKey).sort();
     const otherKeys = other.prizes.map(prizeKey).sort();
@@ -207,11 +215,15 @@ export function prizesOnlyImproved(
   after: readonly PrizeCategoryInput[],
 ): boolean {
   const key = (name: string) => name.trim().toLowerCase();
-  const byName = new Map(after.map((c) => [key(c.name), c.prizes]));
+  const byName = new Map(after.map((c) => [key(c.name), c]));
   return before.every((category) => {
-    const prizes = byName.get(key(category.name)) ?? [];
-    return category.prizes.every((prize) =>
-      prizes.some((next) => keepsPrize(prize, next)),
+    const next = byName.get(key(category.name));
+    if (!next) return category.prizes.length === 0;
+    return (
+      next.is_oku === category.is_oku &&
+      category.prizes.every((prize) =>
+        next.prizes.some((other) => keepsPrize(prize, other)),
+      )
     );
   });
 }

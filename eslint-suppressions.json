@@ -436,7 +436,7 @@
   },
   "src/app/[locale]/profile/types.ts": {
     "local/no-comments": {
-      "count": 8
+      "count": 7
     }
   },
   "src/app/[locale]/settings/_components/OkuVerificationCard.tsx": {

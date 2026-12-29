@@ -492,6 +492,9 @@
     "bornFrom": "{date} atau selepasnya",
     "agesCountedOn": "Umur bagi yuran dikira pada {date}."
   },
+  "OkuPrizes": {
+    "note": "{count, plural, other {{names} ialah hadiah OKU. Hanya pemain yang kad OKUnya telah diluluskan boleh memenanginya.}} Kad itu mesti diluluskan sebelum pemenang dimasukkan. <settings>Muat naik kad di Tetapan</settings>."
+  },
   "StartingRank": {
     "registerToView": "Daftarkan diri anda atau tanggungan anda untuk kejohanan ini bagi melihat kedudukan permulaan sebelum kejohanan bermula.",
     "signInToView": "Log masuk dan daftarkan diri anda atau tanggungan anda untuk kejohanan ini bagi melihat kedudukan permulaan sebelum ia bermula.",
@@ -899,6 +902,8 @@
     "networkError": "Ralat rangkaian berlaku. Sila cuba lagi.",
     "submitting": "Menghantar…",
     "submit": "Hantar untuk pengesahan",
+    "renew": "Setuju",
+    "renewed": "Terima kasih. Jawapan anda telah disimpan.",
     "withdrawing": "Menarik balik…",
     "withdraw": "Tarik balik dan padam",
     "self": {
@@ -911,6 +916,7 @@
       "withdrawWarning": "Ini memadam kad OKU anda dan membuang pengesahan OKU anda. Anda tidak boleh mendaftar untuk kategori yuran OKU sehingga anda memuat naik kad dan disahkan semula. Penyertaan yang telah dibayar tidak terjejas.",
       "keep": "Kekalkan kad OKU saya",
       "withdrawLink": "Tarik balik persetujuan dan padam kad OKU saya",
+      "renewIntro": "Pernyataan persetujuan kami telah berubah: kini ia menyatakan bahawa pemenang hadiah OKU dinamakan kepada umum. Sehingga anda bersetuju, nama anda tidak dipaparkan pada sebarang hadiah OKU yang anda menangi. Pengesahan anda tidak terjejas.",
       "fileLabel": "Fail kad OKU"
     },
     "dependent": {
@@ -923,6 +929,7 @@
       "withdrawWarning": "Ini memadam kad OKU {name} dan membuang pengesahan OKUnya. Anda tidak boleh mendaftarkannya untuk kategori yuran OKU sehingga anda memuat naik kad dan dia disahkan semula. Penyertaan yang telah dibayar tidak terjejas.",
       "keep": "Kekalkan kad OKU {name}",
       "withdrawLink": "Tarik balik persetujuan dan padam kad OKU {name}",
+      "renewIntro": "Pernyataan persetujuan kami telah berubah: kini ia menyatakan bahawa pemenang hadiah OKU dinamakan kepada umum. Sehingga anda bersetuju bagi pihak {name}, namanya tidak dipaparkan pada sebarang hadiah OKU yang dimenanginya. Pengesahannya tidak terjejas.",
       "fileLabel": "Fail kad OKU {name}"
     }
   },
@@ -1757,6 +1764,7 @@
       "prizes": "Hadiah",
       "noPrizes": "Tiada hadiah ditetapkan.",
       "unnamedCategory": "Kategori Tanpa Nama",
+      "okuPrize": "Hadiah OKU",
       "special": "Khas",
       "payoutRecipient": "Penerima Pembayaran",
       "nominatedOrg": "Organisasi yang dicalonkan",
@@ -1795,6 +1803,8 @@
       "special": "Hadiah Khas",
       "specialHint": "Pilihan. Anugerah untuk pencapaian tertentu (cth. Pemain Wanita Terbaik, Veteran Terbaik).",
       "specialName": "Nama hadiah (cth. Pemain Wanita Terbaik)",
+      "isOku": "Ini kategori OKU",
+      "isOkuHint": "Hanya pemain yang kad OKUnya telah kami luluskan boleh memenanginya. Namanya dipaparkan kepada umum bersama hadiah itu.",
       "removeSpecial": "Buang hadiah khas",
       "addSpecial": "+ Tambah Hadiah Khas",
       "errors": {
@@ -1962,6 +1972,8 @@
     "prizePlaceholder": "Hadiah…",
     "winner": "Pemenang",
     "winnerPlaceholder": "Pemenang…",
+    "okuOnly": "Ini hadiah OKU, jadi hanya pemain yang mempunyai kad OKU yang diluluskan disenaraikan.",
+    "okuNobody": "Ini hadiah OKU, dan tiada pemain yang disahkan mempunyai kad OKU yang diluluskan.",
     "entering": "Memasukkan…",
     "enter": "Masukkan pemenang",
     "none": "Belum ada pemenang dimasukkan.",
@@ -2196,6 +2208,7 @@
     "winnerResultsFinal": "Keputusan adalah muktamad. Hubungi sokongan jika salah satu daripadanya salah.",
     "winnerNotParticipant": "Pemenang mestilah peserta kejohanan ini yang disahkan.",
     "winnerChargedBack": "Yuran penyertaan pemain ini telah dicaj balik, jadi mereka tidak layak bermain atau memenangi hadiah.",
+    "winnerNotOku": "Ini hadiah OKU, dan pemain ini tidak mempunyai kad OKU yang diluluskan.",
     "winnerNotAllowed": "Pemenang ini tidak boleh dimasukkan sekarang.",
     "startDateEmpty": "Tarikh mula tidak boleh kosong",
     "endDateEmpty": "Tarikh tamat tidak boleh kosong",

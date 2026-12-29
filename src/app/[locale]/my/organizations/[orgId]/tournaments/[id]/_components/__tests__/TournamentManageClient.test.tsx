@@ -41,6 +41,7 @@ const PARTICIPANTS = [
     index: 1,
     id: "reg-1",
     player_id: "user-1",
+    is_oku: false,
     name: "Ahmad Ali",
     fide_id: 123456,
     fide_rating_verified: true,

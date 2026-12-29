@@ -117,18 +117,11 @@ export default function PublicProfile({ profile, isOwner }: Props) {
               )}
             </p>
           )}
-          {(profile.title || profile.is_oku) && (
+          {profile.title && (
             <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-              {profile.title && (
-                <span className="font-cinzel bg-info-bg text-info border-info-border inline-block rounded border px-2 py-0.5 text-xs font-bold tracking-widest uppercase">
-                  {profile.title}
-                </span>
-              )}
-              {profile.is_oku && (
-                <span className="font-cinzel bg-gold-ghost text-gold-bright border-gold-muted inline-block rounded border px-2 py-0.5 text-xs font-bold tracking-widest uppercase">
-                  OKU
-                </span>
-              )}
+              <span className="font-cinzel bg-info-bg text-info border-info-border inline-block rounded border px-2 py-0.5 text-xs font-bold tracking-widest uppercase">
+                {profile.title}
+              </span>
             </div>
           )}
         </div>

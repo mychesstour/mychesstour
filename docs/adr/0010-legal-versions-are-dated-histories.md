@@ -3,6 +3,10 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #451, #675
+- Update (2026-12-29): since #1180 a consent's version also decides what it
+  covers. Naming the winner of an OKU prize needs a grant to version
+  `OKU_PRIZE_CONSENT_SINCE` or later; an older grant still covers holding the
+  card, and the settings page asks the player to agree to the new wording.
 - Update (2026-12-22): since #1084 a Terms acceptance is a row in
   `terms_acceptances` (`version`, `accepted_by`, `accepted_at`, `on_behalf`,
   `on_behalf_basis`), not the overwritten `users.terms_version` /

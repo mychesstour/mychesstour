@@ -59,6 +59,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
         playerId={USER}
         status="none"
         rejectionReason={null}
+        prizeConsent
       />,
     );
     chooseFile();
@@ -75,6 +76,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
         playerId={USER}
         status="none"
         rejectionReason={null}
+        prizeConsent
       />,
     );
     chooseFile();
@@ -106,6 +108,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
         playerId={USER}
         status="none"
         rejectionReason={null}
+        prizeConsent
       />,
     );
     chooseFile();
@@ -122,6 +125,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
         playerId={USER}
         status="none"
         rejectionReason={null}
+        prizeConsent
       />,
     );
     expect(screen.queryByRole("button", { name: /withdraw consent/i })).toBe(
@@ -136,6 +140,7 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
         playerId={USER}
         status="verified"
         rejectionReason={null}
+        prizeConsent
       />,
     );
     fireEvent.click(
@@ -160,12 +165,69 @@ describe("OkuVerificationCard — health data consent (#451)", () => {
     );
   });
 
+  describe("agreeing to the new wording (#1180)", () => {
+    const show = (
+      status: "none" | "pending" | "verified" | "rejected",
+      prizeConsent: boolean,
+    ) =>
+      render(
+        <OkuVerificationCard
+          playerId={USER}
+          status={status}
+          rejectionReason={null}
+          prizeConsent={prizeConsent}
+        />,
+      );
+    const agree = () =>
+      screen.queryByRole("button", {
+        name: "Agree",
+      }) as HTMLButtonElement | null;
+
+    it("records a new consent and keeps the card", async () => {
+      mockFetch.mockResolvedValue(ok());
+      show("verified", false);
+      expect(agree()?.disabled).toBe(true);
+      fireEvent.click(consentBox());
+      fireEvent.click(agree()!);
+
+      expect(await screen.findByText(/Your answer is saved/)).toBeTruthy();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(mockFetch.mock.calls[0][0]).toBe("/api/v1/profile/consents");
+      expect(agree()).toBeNull();
+      expect(
+        screen.getByText(/you can register for oku fee categories/i),
+      ).toBeTruthy();
+    });
+
+    it("says why when it can't be recorded", async () => {
+      mockFetch.mockResolvedValue({
+        ok: false,
+        status: 500,
+        json: async () => ({ error: { message: "Try again later." } }),
+      });
+      show("pending", false);
+      fireEvent.click(consentBox());
+      fireEvent.click(agree()!);
+      expect(await screen.findByText("Try again later.")).toBeTruthy();
+      expect(agree()).toBeTruthy();
+    });
+
+    it("isn't asked of a player who already agreed or has no card", () => {
+      show("verified", true);
+      expect(agree()).toBeNull();
+      cleanup();
+      show("none", false);
+      expect(agree()).toBeNull();
+    });
+  });
+
   it("keeps the card when the player backs out", () => {
     render(
       <OkuVerificationCard
         playerId={USER}
         status="pending"
         rejectionReason={null}
+        prizeConsent
       />,
     );
     fireEvent.click(
@@ -195,6 +257,7 @@ describe("OkuVerificationCard — for a dependent (#830)", () => {
         playerId={CHILD}
         status={status}
         rejectionReason={null}
+        prizeConsent
         dependent={{ firstName: "Aina", basis: "minor" }}
         onStatusChange={onStatusChange}
       />,

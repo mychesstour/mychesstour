@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { player, eq, getAppPlayerId, redirect } = vi.hoisted(() => ({
+const { player, eq, select, getAppPlayerId, redirect } = vi.hoisted(() => ({
   player: {
     data: null as Record<string, unknown> | null,
     facts: null as Record<string, unknown> | null,
   },
   eq: vi.fn(),
+  select: vi.fn(),
   getAppPlayerId: vi.fn(),
   redirect: vi.fn((to: string) => {
     throw new Error(`redirect ${to}`);
@@ -23,14 +24,17 @@ vi.mock("@/services/supabase/permission", () => ({ getAppPlayerId }));
 vi.mock("@/services/supabase/anon", () => ({
   createAnonClient: () => ({
     from: (table: string) => ({
-      select: () => ({
-        eq: (column: string, value: string) => {
-          eq(table, column, value);
-          return {
-            maybeSingle: async () => ({ data: player.data, error: null }),
-          };
-        },
-      }),
+      select: (columns: string) => {
+        select(columns);
+        return {
+          eq: (column: string, value: string) => {
+            eq(table, column, value);
+            return {
+              maybeSingle: async () => ({ data: player.data, error: null }),
+            };
+          },
+        };
+      },
     }),
     rpc: () => ({ maybeSingle: async () => ({ data: player.facts }) }),
   }),
@@ -56,6 +60,14 @@ describe("getPublicProfile", () => {
       age: 26,
       tournaments_joined: 3,
     });
+  });
+
+  it("has no OKU status, and doesn't ask for it", async () => {
+    player.data = ROW;
+    expect(Object.keys((await getPublicProfile("player-1"))!)).not.toContain(
+      "is_oku",
+    );
+    expect(select.mock.calls.flat().join()).not.toMatch(/oku/i);
   });
 
   it("shows an MCF ID only once it's confirmed", async () => {

@@ -29,12 +29,14 @@ export function toPrizeCategories(data: PrizesData): PrizeCategoryInput[] {
   return [
     ...data.categories.map((category) => ({
       name: category.name.trim(),
+      is_oku: category.is_oku ?? false,
       prizes: category.prizes.map((row) =>
         prizeOf(row, row.placement === "" ? null : Number(row.placement)),
       ),
     })),
     ...data.specialPrizes.map((special) => ({
       name: special.name.trim(),
+      is_oku: special.is_oku ?? false,
       prizes: [prizeOf(special, null)],
     })),
     ...(data.preservedCategories ?? []),
@@ -59,6 +61,7 @@ export function fromPrizeCategories(
       const special: SpecialPrize = {
         id: `special-${category.id}`,
         name: category.name,
+        is_oku: category.is_oku,
         amount: amountOf(prize),
         items: prize.items,
         description: prize.description,
@@ -68,6 +71,7 @@ export function fromPrizeCategories(
       data.categories.push({
         id: `category-${category.id}`,
         name: category.name,
+        is_oku: category.is_oku,
         prizes: category.prizes.map((prize) => ({
           id: `prize-${prize.id}`,
           placement: prize.placement ?? "",
@@ -79,6 +83,7 @@ export function fromPrizeCategories(
     } else {
       data.preservedCategories.push({
         name: category.name,
+        is_oku: category.is_oku,
         prizes: category.prizes.map(
           ({ placement, cash_cents, items, description }) => ({
             placement,

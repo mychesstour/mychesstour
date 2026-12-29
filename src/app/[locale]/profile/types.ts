@@ -27,6 +27,7 @@ export type PlayerProfile = IdentityOnFile & {
   nationality: string | null;
   oku_status: OkuStatus;
   oku_review_note: string | null;
+  oku_prize_consent: boolean;
   fide_id: number | null;
   fide_rating_verified: boolean;
   fide_rating: FideRatings | null;
@@ -44,9 +45,8 @@ export type PlayerProfile = IdentityOnFile & {
 
 // Public-facing subset of a player's profile. Excludes private fields
 // (email, date_of_birth) that must never be exposed publicly. Age is a computed
-// integer (never the raw date_of_birth). `is_oku` is a computed boolean that is
-// true only when the player's OKU status is verified. Age and OKU status are
-// always public. Gender is always public.
+// integer (never the raw date_of_birth). OKU status is
+// health data, so it isn't here (#1180). Age and gender are always public.
 export type PublicPlayerProfile = {
   id: string;
   first_name: string;
@@ -55,7 +55,6 @@ export type PublicPlayerProfile = {
   gender: Gender | null;
   nationality: string | null;
   age: number | null;
-  is_oku: boolean;
   fide_id: number | null;
   fide_rating: FideRatings | null;
   title: ChessTitle | null;

@@ -50,24 +50,28 @@ const PARTICIPANTS = [
   {
     player_id: "u1",
     name: "Aisyah Rahman",
+    is_oku: false,
     status: "confirmed",
     charged_back: false,
   },
   {
     player_id: "u2",
     name: "Pending Player",
+    is_oku: true,
     status: "pending_payment",
     charged_back: false,
   },
   {
     player_id: "u3",
     name: "Wei Jie Tan",
+    is_oku: true,
     status: "confirmed",
     charged_back: false,
   },
   {
     player_id: "u4",
     name: "Charged Back",
+    is_oku: false,
     status: "confirmed",
     charged_back: true,
   },
@@ -93,13 +97,14 @@ function respond({ winners = [] as unknown[] } = {}) {
 function renderPanel({
   prizes = PRIZES,
   state = "open" as "open" | "final",
+  participants = PARTICIPANTS,
 } = {}) {
   render(
     <WinnersPanel
       orgId="org-1"
       tournamentId="t-1"
       prizes={prizes}
-      participants={PARTICIPANTS}
+      participants={participants}
       results={
         state === "open"
           ? { state: "open", finalAfter: "2027-01-06" }
@@ -154,6 +159,58 @@ describe("WinnersPanel", () => {
     expect(JSON.parse(init.body)).toEqual({
       player_id: "u1",
       prize_id: "open-1",
+    });
+  });
+
+  describe("an OKU prize", () => {
+    const OKU_PRIZES = [
+      ...PRIZES,
+      prizeCategory({
+        id: "oku",
+        name: "Best Player with a Card",
+        sort_order: 2,
+        is_oku: true,
+        prizes: [prizeRow({ id: "oku-1", placement: null })],
+      }),
+    ];
+    const choose = (label: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    const names = () =>
+      [...(screen.getByLabelText("Winner") as HTMLSelectElement).options].map(
+        (o) => o.text,
+      );
+
+    it("lists only confirmed players with an approved card", async () => {
+      respond();
+      renderPanel({ prizes: OKU_PRIZES });
+      await screen.findByText("No winners entered yet.");
+      choose("Winner", "u1");
+      choose("Prize", "oku-1");
+      expect(names()).toEqual(["Winner…", "Wei Jie Tan"]);
+      expect((screen.getByLabelText("Winner") as HTMLSelectElement).value).toBe(
+        "",
+      );
+      expect(
+        screen.getByText(/only players with an approved OKU card are listed/),
+      ).toBeTruthy();
+
+      choose("Prize", "open-1");
+      expect(names()).toEqual(["Winner…", "Aisyah Rahman", "Wei Jie Tan"]);
+      expect(screen.queryByText(/This is an OKU prize/)).toBeNull();
+    });
+
+    it("says so when nobody qualifies", async () => {
+      respond();
+      renderPanel({
+        prizes: OKU_PRIZES,
+        participants: PARTICIPANTS.map((p) => ({ ...p, is_oku: false })),
+      });
+      await screen.findByText("No winners entered yet.");
+      choose("Prize", "oku-1");
+      expect(names()).toEqual(["Winner…"]);
+      expect(
+        screen.getByText(/no confirmed player has an approved OKU card/),
+      ).toBeTruthy();
     });
   });
 

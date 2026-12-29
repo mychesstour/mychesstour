@@ -76,6 +76,7 @@ interface Participant {
   id: string;
   player_id: string | null;
   name: string;
+  is_oku: boolean;
   fide_id: number | null;
   fide_rating_verified: boolean;
   rating: number | null;

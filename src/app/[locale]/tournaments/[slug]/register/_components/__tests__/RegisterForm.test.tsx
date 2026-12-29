@@ -21,6 +21,7 @@ import type { TournamentDetail } from "@/app/[locale]/tournaments/[slug]/types";
 import type { PlayerProfile } from "../../types";
 import type { EntryFee } from "@/lib/tournaments/entry-fees";
 import { feeRow } from "@/test/entry-fees";
+import { prizeCategory } from "@/test/prizes";
 
 // ---------------------------------------------------------------------------
 // Mocks
@@ -212,6 +213,25 @@ describe("RegisterForm", () => {
         />,
       );
       expect(screen.getByText(/Test Open 2026/)).toBeDefined();
+    });
+
+    it("says that an OKU prize needs an approved card", () => {
+      render(
+        <RegisterForm
+          tournament={{
+            ...makeTournament(),
+            prizes: [prizeCategory({ name: "Best OKU", is_oku: true })],
+          }}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      expect(screen.getByText(/Best OKU is an OKU prize/)).toBeDefined();
+      expect(
+        screen
+          .getByRole("link", { name: "Upload a card in Settings" })
+          .getAttribute("href"),
+      ).toBe("/settings");
     });
 
     it("renders the Confirm & Pay submit button", () => {

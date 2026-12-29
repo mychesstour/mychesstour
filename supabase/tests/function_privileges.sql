@@ -137,6 +137,7 @@ DECLARE
     'participates_in_tournament',
     'organization_bank_account_status',
     'public_player_facts',
+    'public_tournament_winners',
     'registration_paused',
     'tournament_starting_list'
   ];

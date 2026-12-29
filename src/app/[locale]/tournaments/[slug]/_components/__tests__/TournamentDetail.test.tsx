@@ -454,6 +454,19 @@ describe("prizes section", () => {
     expect(html).toContain("RM500");
   });
 
+  it("says that an OKU prize needs an approved card, and where to upload one", () => {
+    const html = render({
+      prizes: [prizeCategory(), { ...special("Best OKU"), is_oku: true }],
+    });
+    expect(html).toContain("Best OKU is an OKU prize.");
+    expect(html).toContain('href="/settings"');
+  });
+
+  it("doesn't take a category for an OKU prize because of its name", () => {
+    const html = render({ prizes: [prizeCategory(), special("OKU")] });
+    expect(html).not.toContain("OKU prize");
+  });
+
   it("renders special prizes alongside categories", () => {
     const html = render({
       prizes: [

@@ -31,7 +31,7 @@ async function handleGet(
        organizations!organization_id(id, name, description, avatar_path, links, email, phone),
        schedule:tournament_schedules(title, starts_at, ends_at, sort_order),
        entry_fees:tournament_entry_fees(${ENTRY_FEE_COLUMNS}),
-       prizes:tournament_prize_categories(id, name, sort_order, prizes:tournament_prizes(id, placement, cash_cents, items, description))`,
+       prizes:tournament_prize_categories(id, name, sort_order, is_oku, prizes:tournament_prizes(id, placement, cash_cents, items, description))`,
     )
     .eq("slug", slug)
     .eq("status", "published")

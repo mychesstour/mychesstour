@@ -17,10 +17,15 @@ describe("toPrizeCategories", () => {
             ],
           },
         ],
-        specialPrizes: [{ id: "s", name: "Best Junior", amount: 50.5 }],
+        specialPrizes: [
+          { id: "s", name: "Best Junior", amount: 50.5 },
+          { id: "o", name: "OKU", amount: 20 },
+          { id: "p", name: "Best with a Card", is_oku: true, amount: 20 },
+        ],
         preservedCategories: [
           {
             name: "Mixed",
+            is_oku: true,
             prizes: [
               {
                 placement: null,
@@ -35,6 +40,7 @@ describe("toPrizeCategories", () => {
     ).toEqual([
       {
         name: "Open",
+        is_oku: false,
         prizes: [
           { placement: 1, cash_cents: 30000, items: [], description: null },
           {
@@ -48,12 +54,28 @@ describe("toPrizeCategories", () => {
       },
       {
         name: "Best Junior",
+        is_oku: false,
         prizes: [
           { placement: null, cash_cents: 5050, items: [], description: null },
         ],
       },
       {
+        name: "OKU",
+        is_oku: false,
+        prizes: [
+          { placement: null, cash_cents: 2000, items: [], description: null },
+        ],
+      },
+      {
+        name: "Best with a Card",
+        is_oku: true,
+        prizes: [
+          { placement: null, cash_cents: 2000, items: [], description: null },
+        ],
+      },
+      {
         name: "Mixed",
+        is_oku: true,
         prizes: [
           { placement: null, cash_cents: 100, items: [], description: null },
         ],
@@ -78,6 +100,7 @@ describe("fromPrizeCategories", () => {
         id: "junior",
         name: "Best Junior",
         sort_order: 1,
+        is_oku: true,
         prizes: [
           prizeRow({
             id: "j",
@@ -96,6 +119,7 @@ describe("fromPrizeCategories", () => {
         {
           id: "category-category-1",
           name: "Open",
+          is_oku: false,
           prizes: [
             {
               id: "prize-o1",
@@ -111,6 +135,7 @@ describe("fromPrizeCategories", () => {
         {
           id: "special-junior",
           name: "Best Junior",
+          is_oku: true,
           amount: "",
           items: ["trophy"],
           description: null,
@@ -119,6 +144,7 @@ describe("fromPrizeCategories", () => {
       preservedCategories: [
         {
           name: "Mixed",
+          is_oku: false,
           prizes: [
             { placement: 1, cash_cents: 30000, items: [], description: null },
             {
@@ -150,12 +176,14 @@ describe("fromPrizeCategories", () => {
         id: "junior",
         name: "Best Junior",
         sort_order: 1,
+        is_oku: true,
         prizes: [prizeRow({ id: "j", placement: null, cash_cents: 5000 })],
       }),
     ];
     expect(toPrizeCategories(fromPrizeCategories(rows))).toEqual([
       {
         name: "Open",
+        is_oku: false,
         prizes: [
           { placement: 1, cash_cents: 30000, items: [], description: null },
           {
@@ -168,6 +196,7 @@ describe("fromPrizeCategories", () => {
       },
       {
         name: "Best Junior",
+        is_oku: true,
         prizes: [
           { placement: null, cash_cents: 5000, items: [], description: null },
         ],

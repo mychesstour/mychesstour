@@ -18,11 +18,9 @@ export async function loadPublicWinners(
   const options = prizeOptions(categories);
   if (options.length === 0) return [];
 
-  const results = await createAnonClient()
-    .from("tournament_prizes")
-    .select("id, winner, player:players!winner(first_name, last_name)")
-    .eq("tournament_id", tournamentId)
-    .not("winner", "is", null);
+  const results = await createAnonClient().rpc("public_tournament_winners", {
+    p_tournament_id: tournamentId,
+  });
   if (results.error) {
     console.error(
       `Tournament ${tournamentId}: failed to load its winners`,
@@ -31,14 +29,12 @@ export async function loadPublicWinners(
     return [];
   }
 
-  const byPrize = new Map<string, PublicPrizeWinner["winner"]>();
-  for (const row of results.data ?? []) {
-    if (!row.winner || !row.player) continue;
-    byPrize.set(row.id, {
-      player_id: row.winner,
-      name: winnerDisplayName(row.player),
-    });
-  }
+  const byPrize = new Map(
+    results.data.map((row): [string, PublicPrizeWinner["winner"]] => [
+      row.prize_id,
+      { player_id: row.player_id, name: winnerDisplayName(row) },
+    ]),
+  );
 
   return options.flatMap((o) => {
     const winner = byPrize.get(o.id);

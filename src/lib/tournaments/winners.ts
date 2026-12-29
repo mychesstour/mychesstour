@@ -6,6 +6,7 @@ export const RESULTS_CORRECTION_DAYS = 2;
 export interface PrizeOption {
   id: string;
   category: string;
+  is_oku: boolean;
   placement: number | null;
   cash_cents: number | null;
 }
@@ -17,6 +18,7 @@ export function prizeOptions(
     category.prizes.map((prize) => ({
       id: prize.id,
       category: category.name,
+      is_oku: category.is_oku,
       placement: prize.placement,
       cash_cents: prize.cash_cents,
     })),

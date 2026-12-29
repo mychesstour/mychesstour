@@ -669,6 +669,7 @@ describe("POST /api/v1/organizations/[orgId]/tournaments", () => {
         p_categories: [
           {
             name: "Open",
+            is_oku: false,
             prizes: [
               { placement: 1, cash_cents: 50000, items: [], description: null },
             ],

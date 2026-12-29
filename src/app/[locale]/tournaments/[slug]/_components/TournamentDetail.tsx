@@ -25,6 +25,7 @@ import TournamentTabs from "./TournamentTabs";
 import StartingRankTab from "./StartingRankTab";
 import WinnersTab from "./WinnersTab";
 import type { PublicPrizeWinner } from "@/services/prizes/public-winners";
+import OkuPrizeNote from "@/app/[locale]/tournaments/_components/OkuPrizeNote";
 import {
   isSpecialCategory,
   placementLabel,
@@ -335,6 +336,11 @@ export default function TournamentDetail({
                       </li>
                     ))}
                   </ul>
+                </li>
+              )}
+              {(t.prizes ?? []).some((category) => category.is_oku) && (
+                <li>
+                  <OkuPrizeNote prizes={t.prizes} />
                 </li>
               )}
             </ul>
