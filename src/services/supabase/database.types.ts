@@ -213,14 +213,14 @@ isOneToOne: false
                   ]
                 },"fide_players": {
                   Row: {
-                    "created_at": string,"id": number,"name": string | null,"status": Database["public"]['Enums']["player_status"],"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
+                    "created_at": string,"federation": string | null,"id": number,"name": string | null,"status": Database["public"]['Enums']["player_status"],"title": Database["public"]['Enums']["chess_title"] | null,"updated_at": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"id": number,"name"?: string | null,"status"?: Database["public"]['Enums']["player_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string
+                    "created_at"?: string,"federation"?: string | null,"id": number,"name"?: string | null,"status"?: Database["public"]['Enums']["player_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string
                   }
                   Update: {
-                    "created_at"?: string,"id"?: number,"name"?: string | null,"status"?: Database["public"]['Enums']["player_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string
+                    "created_at"?: string,"federation"?: string | null,"id"?: number,"name"?: string | null,"status"?: Database["public"]['Enums']["player_status"],"title"?: Database["public"]['Enums']["chess_title"] | null,"updated_at"?: string
                   }
                   Relationships: [
                     

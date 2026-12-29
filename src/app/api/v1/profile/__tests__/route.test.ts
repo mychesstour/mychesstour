@@ -93,6 +93,7 @@ const PLAYER_ROW = {
 
 const CARLSEN: FidePlayer = {
   name: "Carlsen, Magnus",
+  federation: "NOR",
   status: "active",
   standard: 2823,
   rapid: 2803,
@@ -129,7 +130,13 @@ describe("PATCH /api/v1/profile — FIDE sync", () => {
     expect(mockFetchFidePlayer).toHaveBeenCalledWith(1503014);
     expect(mockFrom).toHaveBeenCalledWith("fide_players");
     expect(mockUpsert).toHaveBeenCalledWith(
-      { id: 1503014, name: "Carlsen, Magnus", title: "GM", status: "active" },
+      {
+        id: 1503014,
+        name: "Carlsen, Magnus",
+        federation: "NOR",
+        title: "GM",
+        status: "active",
+      },
       { onConflict: "id" },
     );
     expect(mockFrom).toHaveBeenCalledWith("fide_ratings");
