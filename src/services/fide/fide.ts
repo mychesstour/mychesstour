@@ -42,6 +42,7 @@ export type FidePlayerStatus = "active" | "inactive";
 
 export interface FidePlayer {
   name: string;
+  federation: string | null;
   status: FidePlayerStatus;
   standard: number | null;
   rapid: number | null;
@@ -59,6 +60,10 @@ function title(value: string | undefined): ChessTitle | null {
   return value !== undefined && CHESS_TITLES.has(value)
     ? (value as ChessTitle)
     : null;
+}
+
+function federation(value: unknown): string | null {
+  return typeof value === "string" && /^[A-Z]{3}$/.test(value) ? value : null;
 }
 
 function isLichessFidePlayer(body: unknown): body is LichessFidePlayer {
@@ -98,6 +103,7 @@ export async function fetchFidePlayer(
 
   return {
     name,
+    federation: federation(player.federation),
     status: player.inactive ? "inactive" : "active",
     standard: rating(player.standard),
     rapid: rating(player.rapid),
@@ -176,6 +182,7 @@ export async function saveFidePlayer(
     {
       id: fideId,
       name: player.name,
+      federation: player.federation,
       title: player.title,
       status: player.status,
     },

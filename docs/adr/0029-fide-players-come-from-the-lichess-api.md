@@ -10,6 +10,8 @@
   for the id into `fide_players` (name, title, and `inactive` as `status`),
   the parent of `players.fide_id` and `fide_ratings`, before a rating month is
   written or a player claims the id.
+- Update (2026-12-29): the record also keeps `federation`, for the
+  Swiss-Manager export (#1234).
 
 ## Context
 

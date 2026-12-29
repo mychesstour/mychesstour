@@ -152,6 +152,7 @@ describe("fetchFidePlayer", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(UNTITLED)));
     expect(await fetchFidePlayer(2309114)).toEqual({
       name: "Magnusdottir, Veronika Steinunn",
+      federation: "ISL",
       status: "active",
       standard: 1711,
       rapid: 1708,
@@ -164,6 +165,7 @@ describe("fetchFidePlayer", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(TITLED)));
     expect(await fetchFidePlayer(1503014)).toEqual({
       name: "Carlsen, Magnus",
+      federation: "NOR",
       status: "active",
       standard: 2823,
       rapid: 2801,
@@ -184,12 +186,26 @@ describe("fetchFidePlayer", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(okResponse(BLITZ_ONLY)));
     expect(await fetchFidePlayer(5702100)).toEqual({
       name: "Moy, Chee Ban",
+      federation: "MAS",
       status: "active",
       standard: null,
       rapid: null,
       blitz: 1469,
       title: null,
     });
+  });
+
+  it.each([
+    ["FID", "FID"],
+    ["", null],
+    ["Norway", null],
+    [undefined, null],
+  ])("reads the federation %j as %j", async (listed, expected) => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(okResponse({ ...TITLED, federation: listed })),
+    );
+    expect((await fetchFidePlayer(1503014))?.federation).toBe(expected);
   });
 
   it("ignores a title outside the chess_title enum", async () => {
@@ -273,7 +289,13 @@ describe("syncFidePlayer", () => {
     expect(mockFrom).toHaveBeenNthCalledWith(1, "fide_players");
     expect(mockUpsert).toHaveBeenNthCalledWith(
       1,
-      { id: 1503014, name: "Carlsen, Magnus", title: "GM", status: "active" },
+      {
+        id: 1503014,
+        name: "Carlsen, Magnus",
+        federation: "NOR",
+        title: "GM",
+        status: "active",
+      },
       { onConflict: "id" },
     );
     expect(mockFrom).toHaveBeenNthCalledWith(2, "fide_ratings");

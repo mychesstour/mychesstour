@@ -305,7 +305,7 @@ See [payout-flow.md](./payout-flow.md).
 **Chargebacks**
 
 - The organizer loses their share and the platform its commission.
-- The player stays on record as registered, but isn't eligible to play. The participant list and its export mark them as not eligible for the organizer and platform admins, the public starting rank leaves them out, and they can't win a prize.
+- The player stays on record as registered, but isn't eligible to play. The participant list marks them as not eligible for the organizer and platform admins, the participant export and the public starting rank leave them out, and they can't win a prize.
 - Their seat is held while the dispute is open. Once it's lost, the seat is free for someone else.
 - If the dispute is won, they're eligible again. If it had already been closed as lost, they take the seat back, even above the maximum.
 - If the organizer was already paid, they owe the shortfall back.

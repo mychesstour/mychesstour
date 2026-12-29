@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #675
+- Update (2026-12-29): the CSV export is gone since #1234, and `toCsv` with it.
+  Organizers download one `.xlsx` in Swiss-Manager's rating-list format
+  (`src/lib/export/swiss-manager.ts`). The XLSX part below still applies.
 
 ## Context
 

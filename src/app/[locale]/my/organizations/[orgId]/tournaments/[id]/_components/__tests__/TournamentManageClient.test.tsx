@@ -122,15 +122,15 @@ describe("TournamentManageClient", () => {
     expect(screen.queryByRole("button")).toBeNull();
   });
 
-  it("offers the organizer the roster as CSV and Excel downloads", () => {
+  it("offers the organizer one export of the roster", () => {
     renderClient();
 
-    const base = `/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}/participants/export`;
-    const csv = screen.getByRole("link", { name: "Export CSV" });
-    const xlsx = screen.getByRole("link", { name: "Export Excel" });
-    expect(csv.getAttribute("href")).toBe(`${base}?format=csv`);
-    expect(xlsx.getAttribute("href")).toBe(`${base}?format=xlsx`);
-    expect(csv.hasAttribute("download")).toBe(true);
+    const link = screen.getByRole("link", { name: /export/i });
+    expect(link.textContent).toBe("Export");
+    expect(link.getAttribute("href")).toBe(
+      `/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}/participants/export`,
+    );
+    expect(link.hasAttribute("download")).toBe(true);
   });
 
   // The export endpoint is for the organization's owners and admins.

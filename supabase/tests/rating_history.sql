@@ -119,6 +119,9 @@ BEGIN
   -- ===== R3: CHECKs ==========================================================
   PERFORM pg_temp.expect_check('R3 zero FIDE id', 'chk_fide_players_id_positive',
     'INSERT INTO fide_players (id, name) VALUES (0, ''Zero'')');
+  PERFORM pg_temp.expect_check('R3 lowercase federation', 'chk_fide_players_federation_format',
+    'UPDATE fide_players SET federation = ''mas'' WHERE id = 900001');
+  UPDATE fide_players SET federation = 'FID' WHERE id = 900001;
   BEGIN
     INSERT INTO fide_ratings (id, month) VALUES (900003, v_this);
     RAISE EXCEPTION 'R3 FAIL: a rating was stored for a FIDE id with no fide_players row';

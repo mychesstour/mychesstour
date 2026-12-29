@@ -130,7 +130,7 @@ Only the token's SHA-256 is stored. Invitations expire 30 days after they were s
 | POST | `/organizations/:orgId/tournaments/:id/publish` | `tournament.publish` | Validate and publish a draft (slug on first publish). |
 | POST | `/organizations/:orgId/tournaments/:id/close-registration` | `tournament.registration.close` | Close registration now. Irreversible. |
 | POST | `/organizations/:orgId/tournaments/:id/cancel` | `tournament.cancel` | File a cancellation request with a reason. Registration is paused until a platform admin reviews it, and the admins are emailed (#1186). |
-| GET | `/organizations/:orgId/tournaments/:id/participants/export` | `registration.export` | `?format=csv\|xlsx`: the roster for pairing software (#90). "MCF ID confirmed" is No for an ID MCF hasn't listed yet (#1192). |
+| GET | `/organizations/:orgId/tournaments/:id/participants/export` | `registration.export` | The confirmed players as an `.xlsx` in Swiss-Manager's rating-list format (#1234): `ID_No` is the MCF ID, `Fed` the federation FIDE lists the player under (`FID` for one playing under FIDE itself) or, with no verified FIDE ID, the FIDE code of their nationality, and `Group` is `OKU` for a verified OKU player. Pending and charged-back players are left out. |
 | PUT | `/organizations/:orgId/tournaments/:id/beneficiary` | `payout.beneficiary.nominate` | Nominate another organization to receive the payout, or withdraw (`null`). |
 
 ### Organizer payouts

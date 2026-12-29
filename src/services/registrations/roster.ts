@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadChargedBackIds } from "./charged-back";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
 import {
+  fideNameVerified,
   fideRatingOf,
   ratingColumnsOf,
   type FideRatings,
@@ -20,6 +21,7 @@ export interface RosterEntry {
   is_oku: boolean;
   fide_id: number | null;
   fide_rating_verified: boolean;
+  fide_federation: string | null;
   fide_rating: number | null;
   national_rating_id: number | null;
   national_rating_verified: boolean;
@@ -81,7 +83,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating))",
+      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title, federation), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -109,6 +111,10 @@ export async function loadRoster(
       is_oku: p?.oku_verified === true,
       fide_id: p?.fide_id ?? null,
       fide_rating_verified: p?.fide_rating_verified === true,
+      fide_federation:
+        p?.fide_rating_verified && fideNameVerified(p)
+          ? (p.fide_player?.federation ?? null)
+          : null,
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
       national_rating_id: p?.national_rating_id ?? null,
       national_rating_verified: p?.national_rating_verified === true,

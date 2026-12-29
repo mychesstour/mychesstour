@@ -578,22 +578,9 @@ export default function TournamentManageClient({
               />
               {/* The export is org owner/admin only, so not the admin's view. */}
               {!isAdminView && (
-                <>
-                  <a
-                    href={`${exportUrl}?format=csv`}
-                    download
-                    className={EXPORT_LINK_CLASS}
-                  >
-                    {t("exportCsv")}
-                  </a>
-                  <a
-                    href={`${exportUrl}?format=xlsx`}
-                    download
-                    className={EXPORT_LINK_CLASS}
-                  >
-                    {t("exportExcel")}
-                  </a>
-                </>
+                <a href={exportUrl} download className={EXPORT_LINK_CLASS}>
+                  {t("export")}
+                </a>
               )}
             </div>
           )}

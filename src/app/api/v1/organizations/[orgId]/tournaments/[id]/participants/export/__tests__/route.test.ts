@@ -47,7 +47,6 @@ const TOURNAMENT = {
   id: TOUR_ID,
   name: "KL Rapid Open 2026",
   slug: "kl-rapid-open-2026",
-  timezone: "Asia/Kuala_Lumpur",
   time_control_category: "rapid",
   rounds: 7,
   format: "swiss",
@@ -74,7 +73,6 @@ const ENTRIES = [
     tier: "standard",
     status: "confirmed",
     charged_back: false,
-    // 10:30 in Kuala Lumpur (UTC+8).
     registered_at: "2026-11-01T02:30:00+00:00",
   },
   {
@@ -101,11 +99,19 @@ const ENTRIES = [
   },
 ];
 
-function call(query = "") {
+function call() {
   const req = new NextRequest(
-    `http://localhost/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}/participants/export${query}`,
+    `http://localhost/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}/participants/export`,
   );
   return GET(req, { params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }) });
+}
+
+function sheetRows(workbook: string): string[][] {
+  return [...workbook.matchAll(/<row [^>]*>(.*?)<\/row>/g)].map(([, row]) =>
+    [...row.matchAll(/<(?:v|t)(?: [^>]*)?>(.*?)<\/(?:v|t)>/g)].map(
+      ([, cell]) => cell,
+    ),
+  );
 }
 
 beforeEach(() => {
@@ -116,33 +122,8 @@ beforeEach(() => {
 });
 
 describe("GET participants/export", () => {
-  it("downloads the roster as CSV by default", async () => {
+  it("downloads an Excel workbook, never cached", async () => {
     const res = await call();
-
-    expect(res.status).toBe(200);
-    expect(res.headers.get("Content-Type")).toBe("text/csv; charset=utf-8");
-    expect(res.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="kl-rapid-open-2026-participants.csv"',
-    );
-    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
-
-    const csv = await res.text();
-    // Response.text() drops the BOM; check the raw bytes for it separately.
-    expect(csv.split("\r\n")).toEqual([
-      "#,Title,First name,Last name,Gender,Date of birth,Nationality,OKU,FIDE ID,FIDE ID confirmed,FIDE rating,MCF ID,MCF ID confirmed,National rating,Fee tier,Status,Registered (MYT)",
-      '1,WFM,Alice,"Tan, Jr.",Female,2008-03-14,Malaysia,Yes,5701234,Yes,1750,1234,Yes,1690,Standard,Confirmed,2026-11-01 10:30',
-      "2,,'=cmd,Lim,,,,No,35700001,No,,261200098,No,,Student U18,Pending payment,2026-11-03 00:05",
-      "",
-    ]);
-  });
-
-  it("starts the CSV with a UTF-8 BOM for Excel", async () => {
-    const bytes = new Uint8Array(await (await call()).arrayBuffer());
-    expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
-  });
-
-  it("downloads an Excel workbook with ?format=xlsx", async () => {
-    const res = await call("?format=xlsx");
 
     expect(res.status).toBe(200);
     expect(res.headers.get("Content-Type")).toBe(
@@ -151,9 +132,41 @@ describe("GET participants/export", () => {
     expect(res.headers.get("Content-Disposition")).toBe(
       'attachment; filename="kl-rapid-open-2026-participants.xlsx"',
     );
-    const bytes = new Uint8Array(await res.arrayBuffer());
-    // A ZIP: local file header signature "PK\3\4".
-    expect([...bytes.subarray(0, 4)]).toEqual([0x50, 0x4b, 0x03, 0x04]);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  it("puts the confirmed players on its one sheet, in Swiss-Manager's columns", async () => {
+    const workbook = await (await call()).text();
+    expect(workbook.match(/<sheet /g)).toHaveLength(1);
+    expect(sheetRows(workbook)).toEqual([
+      "ID_No Name Sex Fed Clubnumber ClubName Birthday Rtg_Nat Fide_No Rtg_Int Title K Group".split(
+        " ",
+      ),
+      [
+        "1234",
+        "Tan, Jr., Alice",
+        "f",
+        "MAS",
+        "20080314",
+        "1690",
+        "5701234",
+        "1750",
+        "WFM",
+        "OKU",
+      ],
+    ]);
+  });
+
+  it("keeps a name that looks like a formula as text", async () => {
+    mockLoadRoster.mockResolvedValue({
+      ok: true,
+      entries: [{ ...ENTRIES[0], last_name: "=cmd" }],
+    });
+    const workbook = await (await call()).text();
+    expect(workbook).toContain(
+      't="inlineStr"><is><t xml:space="preserve">=cmd, Alice</t>',
+    );
+    expect(workbook).not.toContain("<f>");
   });
 
   it("names the file after the tournament when it has no slug yet", async () => {
@@ -163,39 +176,19 @@ describe("GET participants/export", () => {
     };
     const res = await call();
     expect(res.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="draft-kejohanan-catur-participants.csv"',
+      'attachment; filename="draft-kejohanan-catur-participants.xlsx"',
     );
-  });
-
-  it("marks a charged-back player as not eligible", async () => {
-    mockLoadRoster.mockResolvedValue({
-      ok: true,
-      entries: [{ ...ENTRIES[0], charged_back: true }],
-    });
-    const csv = await (await call()).text();
-    expect(csv).toContain(",Standard,Not eligible (chargeback),");
-    expect(csv).not.toContain("Confirmed");
   });
 
   it("exports just the header when nobody has registered", async () => {
     mockLoadRoster.mockResolvedValue({ ok: true, entries: [] });
-    const csv = await (await call()).text();
-    expect(csv.split("\r\n")).toHaveLength(2);
+    expect(sheetRows(await (await call()).text())).toHaveLength(1);
   });
 
   it("rates players by the tournament's format", async () => {
     await call();
     expect(mockLoadRoster).toHaveBeenCalledWith(TOUR_ID, "rapid");
   });
-
-  it.each(["pdf", "toString", ""])(
-    "rejects ?format=%j before touching anything",
-    async (format) => {
-      const res = await call(`?format=${format}`);
-      expect(res.status).toBe(400);
-      expect(mockAuthorize).not.toHaveBeenCalled();
-    },
-  );
 
   it("passes on the manager gate's refusal", async () => {
     mockAuthorize.mockResolvedValue({

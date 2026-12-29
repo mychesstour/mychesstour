@@ -135,7 +135,7 @@ Constraints on `role_permissions`:
 | | request reschedule | `tournament.reschedule` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` |
 | | request cancellation | `tournament.cancel` | ✅ | — | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/cancel` |
 | Registrations | read | `registration.read` | ✅ | ✅ | RLS |
-| | export CSV | `registration.export` | ✅ | ✅ | route `GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export` |
+| | export participants | `registration.export` | ✅ | ✅ | route `GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export` |
 | Payments, checkout attempts, ledger | read | `payment.read` | ✅ | ✅ | RLS |
 | Chargebacks | read | `chargeback.read` | ✅ | ✅ | RLS |
 | Refunds | read | `refund.read` | ✅ | ✅ | RLS |
@@ -321,15 +321,17 @@ FIDE's record for each FIDE id, one row per id, filled by the Lichess lookup (#7
 | `id`         | `integer`      | required                  | FIDE player id.                                                               | public |
 | `name`       | `varchar(255)` | optional                  | Name as FIDE lists it, which the player's name is matched against; NULL until FIDE lists the id (#1193). | public |
 | `title`      | `chess_title`  | optional                  | FIDE title (GM, IM, …); NULL when none.                                       | public |
+| `federation` | `char(3)`      | optional                  | Code of the federation FIDE lists the player under (`MAS`, or `FID` for one playing under FIDE itself), used in the Swiss-Manager export (#1234); NULL until a lookup or sync since 520. | public |
 | `status`     | `player_status` | required, default `'active'` | `inactive` when FIDE flags the player inactive (Lichess's `inactive` field), else `active`. | public |
 | `created_at` | `timestamptz`  | required, default `now()` | When the id was first looked up.                                              | public |
-| `updated_at` | `timestamptz`  | required, default `now()` | When a lookup or sync last wrote the name, title or status.                   | public |
+| `updated_at` | `timestamptz`  | required, default `now()` | When a lookup or sync last wrote the name, title, federation or status.                   | public |
 
 Constraints on `fide_players`:
 
 - Primary key: `(id)`
 - `chk_fide_players_id_positive`: `id > 0`
 - `chk_fide_players_name_not_blank`: `btrim(name) <> ''`
+- `chk_fide_players_federation_format`: `federation ~ '^[A-Z]{3}$'`
 
 ### fide_ratings
 

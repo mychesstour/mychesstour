@@ -164,7 +164,7 @@ through an organization role.
 | | request reschedule | `tournament.reschedule` | ✅ | ✅ | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/reschedule` |
 | | request cancellation | `tournament.cancel` | ✅ | — | route `POST /api/v1/organizations/[orgId]/tournaments/[id]/cancel` |
 | Registrations | read | `registration.read` | ✅ | ✅ | RLS |
-| | export CSV | `registration.export` | ✅ | ✅ | route `GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export` |
+| | export participants | `registration.export` | ✅ | ✅ | route `GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export` |
 | Payments, checkout attempts, ledger | read | `payment.read` | ✅ | ✅ | RLS |
 | Chargebacks | read | `chargeback.read` | ✅ | ✅ | RLS |
 | Refunds | read | `refund.read` | ✅ | ✅ | RLS |

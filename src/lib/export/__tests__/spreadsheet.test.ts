@@ -1,37 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { crc32 as nodeCrc32 } from "node:zlib";
-import { toCsv, toXlsx } from "../spreadsheet";
-
-describe("toCsv", () => {
-  it("starts with a BOM and ends every row with CRLF", () => {
-    expect(
-      toCsv([
-        ["a", "b"],
-        [1, 2],
-      ]),
-    ).toBe("﻿a,b\r\n1,2\r\n");
-  });
-
-  it("quotes cells holding commas, quotes or line breaks", () => {
-    const csv = toCsv([['Tan, "Ali"', "line\nbreak", "plain"]]);
-    expect(csv).toBe('﻿"Tan, ""Ali""","line\nbreak",plain\r\n');
-  });
-
-  it("writes null and undefined as empty cells", () => {
-    expect(toCsv([[null, undefined, 0]])).toBe("﻿,,0\r\n");
-  });
-
-  it.each(["=1+1", "+60123", "-2", "@SUM(A1)", "\tx"])(
-    "defuses text a spreadsheet would run as a formula: %j",
-    (text) => {
-      expect(toCsv([[text]])).toBe(`﻿'${text}\r\n`);
-    },
-  );
-
-  it("leaves negative numbers alone", () => {
-    expect(toCsv([[-5]])).toBe("﻿-5\r\n");
-  });
-});
+import { toXlsx } from "../spreadsheet";
 
 function unzip(bytes: Uint8Array): Map<string, { text: string; crc: number }> {
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
