@@ -489,11 +489,6 @@
       "count": 9
     }
   },
-  "src/app/[locale]/tournaments/[slug]/register/_components/CompleteProfilePrompt.tsx": {
-    "local/no-comments": {
-      "count": 4
-    }
-  },
   "src/app/[locale]/tournaments/[slug]/register/_components/__tests__/RegisterForm.test.tsx": {
     "local/no-comments": {
       "count": 43

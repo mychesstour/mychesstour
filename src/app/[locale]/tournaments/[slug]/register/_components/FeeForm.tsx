@@ -1,55 +1,74 @@
 "use client";
 
+import { useId } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import { formatRm } from "@/app/[locale]/tournaments/utils";
 import type { FeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
 import type { TierOption } from "../_lib/tiers";
-import type { PlayerProfile } from "../types";
-import CompleteProfilePrompt, {
-  type CompletableField,
-} from "./CompleteProfilePrompt";
 
-interface Props {
-  index: number;
+export interface FeeRow {
+  id: string;
   heading: string | null;
   playerName: string | null;
-  saveUrl: string | undefined;
   tiers: TierOption[];
-  describe: FeeDescriber;
-  now: Date;
-  selectedFeeId: number;
-  eligibilityError: string | null;
-  serverError: string | null;
-  missingFields: CompletableField[];
-  dateOfBirth: string | null;
-  nationality: string | null;
+  tier: TierOption;
+  problem: string | null;
   onFeeChange: (feeId: number) => void;
-  onProfileSaved: (updated: Partial<PlayerProfile>) => void;
   onLeaveOut: (() => void) | null;
 }
 
-export default function PlayerEntry({
-  index,
-  heading,
-  playerName,
-  saveUrl,
-  tiers,
-  describe,
-  now,
-  selectedFeeId,
-  eligibilityError,
-  serverError,
-  missingFields,
-  dateOfBirth,
-  nationality,
-  onFeeChange,
-  onProfileSaved,
-  onLeaveOut,
-}: Props) {
+interface Props {
+  rows: FeeRow[];
+  describe: FeeDescriber;
+  now: Date;
+}
+
+export default function FeeForm({ rows, describe, now }: Props) {
+  const t = useTranslations("Register");
+  const headingId = useId();
+  if (rows.length === 0) return null;
+  const named = rows.some((row) => row.heading);
+
+  return (
+    <div
+      role={named ? "group" : undefined}
+      aria-labelledby={named ? headingId : undefined}
+      className="card card--featured flex flex-col gap-5 p-6"
+    >
+      {named && (
+        <h2
+          id={headingId}
+          className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
+        >
+          {t("selectFee")}
+        </h2>
+      )}
+      {rows.map((row, index) => (
+        <FeeSelect
+          key={row.id}
+          row={row}
+          selectId={
+            index === 0 ? "register-fee-tier" : `register-fee-tier-${index}`
+          }
+          describe={describe}
+          now={now}
+        />
+      ))}
+    </div>
+  );
+}
+
+interface FeeSelectProps {
+  row: FeeRow;
+  selectId: string;
+  describe: FeeDescriber;
+  now: Date;
+}
+
+function FeeSelect({ row, selectId, describe, now }: FeeSelectProps) {
   const t = useTranslations("Register");
   const locale = useLocale();
-  const selected =
-    tiers.find((tier) => tier.fee.id === selectedFeeId) ?? tiers[0];
+  const { heading, playerName, tiers, tier: selected, problem } = row;
   const subtitle = [
     ...describe.conditions(selected.fee),
     ...describe.periodNotes(selected.fee, now),
@@ -61,33 +80,35 @@ export default function PlayerEntry({
     );
     return shared ? `${label} (${describe.conditions(fee).join(", ")})` : label;
   };
-  const selectId =
-    index === 0 ? "register-fee-tier" : `register-fee-tier-${index}`;
   const noteId = `${selectId}-note`;
-  const problem = eligibilityError ?? serverError;
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="card card--featured flex flex-col gap-3 p-6">
-        {heading && (
-          <h2 className="font-cinzel text-text-primary text-sm font-semibold tracking-wider">
-            {heading}
-          </h2>
-        )}
-        <label
-          htmlFor={selectId}
-          className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
-        >
-          {t("selectFee")}
-        </label>
+    <div
+      className={
+        heading
+          ? "grid gap-x-4 gap-y-2 sm:grid-cols-[8rem_minmax(0,1fr)]"
+          : "flex flex-col gap-3"
+      }
+    >
+      <label
+        htmlFor={selectId}
+        className={
+          heading
+            ? "font-lato text-text-primary text-sm wrap-anywhere sm:pt-2.5"
+            : "font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase"
+        }
+      >
+        {heading ?? t("selectFee")}
+      </label>
 
+      <div className="flex min-w-0 flex-col gap-3">
         <div className="relative">
           <select
             id={selectId}
             aria-describedby={noteId}
             aria-invalid={!!problem}
-            value={selectedFeeId}
-            onChange={(e) => onFeeChange(Number(e.target.value))}
+            value={selected.fee.id}
+            onChange={(e) => row.onFeeChange(Number(e.target.value))}
             className="border-border bg-bg-raised font-lato text-text-primary focus:border-gold-bright w-full cursor-pointer appearance-none rounded-md border px-3 py-2.5 pr-8 text-sm transition-colors focus:outline-none"
           >
             {tiers.map((tier) => (
@@ -118,10 +139,10 @@ export default function PlayerEntry({
             <p className="font-lato text-xs text-amber-400">{problem}</p>
           )}
 
-          {problem && onLeaveOut && (
+          {problem && row.onLeaveOut && (
             <button
               type="button"
-              onClick={onLeaveOut}
+              onClick={row.onLeaveOut}
               className="font-lato text-text-muted hover:text-text-secondary mt-1 text-xs underline"
             >
               {playerName
@@ -131,17 +152,6 @@ export default function PlayerEntry({
           )}
         </div>
       </div>
-
-      {!eligibilityError && missingFields.length > 0 && (
-        <CompleteProfilePrompt
-          missing={missingFields}
-          dateOfBirth={dateOfBirth}
-          nationality={nationality}
-          onSaved={onProfileSaved}
-          saveUrl={saveUrl}
-          playerName={playerName}
-        />
-      )}
     </div>
   );
 }

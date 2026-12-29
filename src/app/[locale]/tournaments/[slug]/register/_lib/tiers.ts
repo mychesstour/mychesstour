@@ -16,7 +16,7 @@ import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { missingRequiredDetails } from "@/lib/profile/required-details";
 import { countryName, nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
-import type { CompletableField } from "../_components/CompleteProfilePrompt";
+import type { CompletableField } from "./details";
 
 type IneligibilityKey =
   keyof (typeof messages)["Register"]["ineligible"];

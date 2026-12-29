@@ -572,7 +572,7 @@
       "fideDigits": "FIDE ID must contain digits only.",
       "mcfDigits": "MCF ID must contain digits only.",
       "example": "e.g. {example}",
-      "idsOnce": "These IDs can only be set once — contact support if you need to change them later.",
+      "idsNote": "Check these numbers before you save. Once FIDE or MCF has confirmed an ID, only support can change it.",
       "saveFailed": "Failed to save. Please try again.",
       "saving": "Saving…",
       "save": "Save & Continue"

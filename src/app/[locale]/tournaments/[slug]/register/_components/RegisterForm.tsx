@@ -19,8 +19,12 @@ import {
 } from "../_lib/tiers";
 import type { PendingRegistration } from "./RegistrationPending";
 import RegistrationPending from "./RegistrationPending";
-import PlayerEntry from "./PlayerEntry";
-import type { CompletableField } from "./CompleteProfilePrompt";
+import FeeForm, { type FeeRow } from "./FeeForm";
+import DetailsForm, {
+  type DetailsSection,
+  type SavedDetails,
+} from "./DetailsForm";
+import type { CompletableField } from "../_lib/details";
 import { useFeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
@@ -229,7 +233,10 @@ export default function RegisterForm({
     if (submitRef.current && !submitRef.current.disabled) {
       submitRef.current.focus();
     } else {
-      document.getElementById("register-fee-tier")?.focus();
+      const refused = document.querySelector<HTMLElement>(
+        '[id^="register-fee-tier"][aria-invalid="true"]',
+      );
+      (refused ?? document.getElementById("register-fee-tier"))?.focus();
     }
   }, [profiles]);
 
@@ -246,6 +253,19 @@ export default function RegisterForm({
         : prev.filter((x) => x !== id),
     );
     setServerErrors((prev) => without(prev, id));
+  }
+
+  function applySaved(saved: SavedDetails, everyone: boolean) {
+    focusAfterSave.current = everyone;
+    setProfiles((prev) => ({
+      ...prev,
+      ...Object.fromEntries(
+        Object.entries(saved).map(([id, updated]) => [
+          id,
+          mergeProfile(prev[id] ?? null, updated),
+        ]),
+      ),
+    }));
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -335,6 +355,37 @@ export default function RegisterForm({
     );
   }
 
+  const feeRows = entries.map(
+    ({ player, tiers, tier, eligibilityError }): FeeRow => ({
+      id: player.id,
+      heading: several ? player.name : null,
+      playerName: player.isSelf ? null : player.firstName,
+      tiers,
+      tier,
+      problem: eligibilityError ?? serverErrors[player.id] ?? null,
+      onFeeChange: (feeId) => {
+        setTierBy((prev) => ({ ...prev, [player.id]: feeId }));
+        setServerErrors((prev) => without(prev, player.id));
+      },
+      onLeaveOut: entries.length > 1 ? () => toggle(player.id, false) : null,
+    }),
+  );
+  const detailsSections = entries
+    .filter(({ missingFields }) => missingFields.length > 0)
+    .map(
+      ({ player, missingFields }): DetailsSection => ({
+        id: player.id,
+        heading: several ? player.name : null,
+        playerName: player.isSelf ? null : player.firstName,
+        saveUrl: player.isSelf
+          ? "/api/v1/profile"
+          : `/api/v1/me/dependents/${player.id}`,
+        missing: missingFields,
+        dateOfBirth: profiles[player.id]?.date_of_birth ?? null,
+        nationality: profiles[player.id]?.nationality ?? null,
+      }),
+    );
+
   const onlyPlayer = several ? null : players[0];
   const heading =
     onlyPlayer && !onlyPlayer.isSelf
@@ -385,45 +436,9 @@ export default function RegisterForm({
           </fieldset>
         )}
 
-        {entries.map((entry, index) => (
-          <PlayerEntry
-            key={entry.player.id}
-            index={index}
-            heading={several ? entry.player.name : null}
-            playerName={entry.player.isSelf ? null : entry.player.firstName}
-            saveUrl={
-              entry.player.isSelf
-                ? undefined
-                : `/api/v1/me/dependents/${entry.player.id}`
-            }
-            tiers={entry.tiers}
-            describe={describe}
-            now={now}
-            selectedFeeId={entry.tier.fee.id}
-            eligibilityError={entry.eligibilityError}
-            serverError={serverErrors[entry.player.id] ?? null}
-            missingFields={entry.missingFields}
-            dateOfBirth={profiles[entry.player.id]?.date_of_birth ?? null}
-            nationality={profiles[entry.player.id]?.nationality ?? null}
-            onFeeChange={(feeId) => {
-              setTierBy((prev) => ({ ...prev, [entry.player.id]: feeId }));
-              setServerErrors((prev) => without(prev, entry.player.id));
-            }}
-            onProfileSaved={(updated) => {
-              focusAfterSave.current = true;
-              setProfiles((prev) => ({
-                ...prev,
-                [entry.player.id]: mergeProfile(
-                  prev[entry.player.id] ?? null,
-                  updated,
-                ),
-              }));
-            }}
-            onLeaveOut={
-              entries.length > 1 ? () => toggle(entry.player.id, false) : null
-            }
-          />
-        ))}
+        <FeeForm rows={feeRows} describe={describe} now={now} />
+
+        <DetailsForm sections={detailsSections} onSaved={applySaved} />
 
         {entries.length > 0 && (
           <div className="card flex flex-col gap-2 p-6">
