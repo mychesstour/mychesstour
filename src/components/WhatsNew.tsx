@@ -11,6 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ChangelogChanges } from "@/components/ChangelogChanges";
+import { useIsWhatsNewQuiet } from "@/components/whats-new-quiet";
 import {
   hasMissedRelease,
   pickAnnouncement,
@@ -67,12 +68,13 @@ export function WhatsNew({
   loadEntries?: (after: string) => Promise<readonly ChangelogEntry[]>;
 }) {
   const pathname = usePathname();
+  const quiet = useIsWhatsNewQuiet();
   const decided = useRef(false);
   const returnFocus = useRef<HTMLElement | null>(null);
   const [shown, setShown] = useState<Shown | null>(null);
 
   useEffect(() => {
-    if (decided.current || !pathname || isQuietPath(pathname)) return;
+    if (decided.current || quiet || !pathname || isQuietPath(pathname)) return;
     decided.current = true;
 
     const lastSeen = readLastSeen();
@@ -119,14 +121,14 @@ export function WhatsNew({
         decided.current = false;
       }
     };
-  }, [pathname, version, loadEntries]);
+  }, [pathname, quiet, version, loadEntries]);
 
   if (!shown) return null;
   const { entry, missed, open } = shown;
   const setOpen = (next: boolean) => setShown({ ...shown, open: next });
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open && !quiet} onOpenChange={setOpen}>
       <DialogContent
         className="bg-bg-raised border-border max-h-[85vh] overflow-y-auto"
         onCloseAutoFocus={(event) => {
