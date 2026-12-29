@@ -67,7 +67,7 @@ vi.mock("@/services/chargebacks/chargebacks", () => ({
 
 const { mockNotifyConfirmed } = vi.hoisted(() => ({ mockNotifyConfirmed: vi.fn() }));
 vi.mock("@/services/registrations/notify", () => ({
-  notifyRegistrationConfirmed: mockNotifyConfirmed,
+  notifyRegistrationsConfirmed: mockNotifyConfirmed,
 }));
 
 const { mockNotifyRefund } = vi.hoisted(() => ({ mockNotifyRefund: vi.fn() }));
@@ -407,7 +407,7 @@ describe("registration confirmation email", () => {
 
     expect(res.status).toBe(200);
     await runAfterCallbacks();
-    expect(mockNotifyConfirmed.mock.calls).toEqual([["reg-1"], ["reg-2"]]);
+    expect(mockNotifyConfirmed.mock.calls).toEqual([[["reg-1", "reg-2"]]]);
   });
 
   it("does not email again when a retried webhook confirms nothing new", async () => {

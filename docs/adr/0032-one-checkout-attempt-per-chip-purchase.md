@@ -64,8 +64,12 @@ purchase id in the same column.
 - **`settle_checkout_attempt`** settles the purchase as a whole. The amount
   guard compares CHIP's total with the attempt's total, and real money still
   wins: a late `paid` confirms every registration on the attempt, whatever
-  happened to them since. `newly_confirmed` lists each registration the call
-  confirmed, so each participant gets one confirmation email.
+  happened to them since. `newly_confirmed` lists every registration the call
+  confirmed, and `notifyRegistrationsConfirmed` emails them together. The
+  payer gets one email with every player's fee and the total. Anyone else who
+  is told, such as a player with their own address or a guardian who didn't
+  pay, gets one email with only the players it concerns (#1228, which replaced
+  one email per registration on 2026-12-29).
 - **A cart expires as a unit.** Every registration in a cart shares
   `registered_at` (one transaction), and `expire_stale_pending_payments`
   expires the siblings of any registration it expires. The 10-minute window

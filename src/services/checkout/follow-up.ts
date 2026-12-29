@@ -3,7 +3,7 @@ import { sendAdminPayoutAlertEmail } from "@/services/email/email";
 import { sendToAll } from "@/services/email/recipients";
 import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { afterResponse } from "@/lib/http/after-response";
-import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
+import { notifyRegistrationsConfirmed } from "@/services/registrations/notify";
 import { notifyLateRescheduleChoices } from "@/services/reschedules/notify";
 import type { CheckoutSettlement } from "@/services/checkout/settle";
 
@@ -13,9 +13,9 @@ export function followUpCheckoutSettlement(
   result: CheckoutSettlement,
 ): void {
   const refunded = new Set(result.refund_queued);
-  for (const registrationId of result.newly_confirmed) {
-    if (refunded.has(registrationId)) continue;
-    afterResponse(() => notifyRegistrationConfirmed(registrationId));
+  const confirmed = result.newly_confirmed.filter((id) => !refunded.has(id));
+  if (confirmed.length > 0) {
+    afterResponse(() => notifyRegistrationsConfirmed(confirmed));
   }
 
   const requestId = result.reschedule_request_id;

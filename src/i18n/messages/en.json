@@ -2387,9 +2387,13 @@
       "subject": "{verified, select, yes {{subject, select, self {Your OKU status is verified} other {{player}''s OKU status is verified}}} other {{subject, select, self {We couldn''t verify your OKU card} other {We couldn''t verify {player}''s OKU card}}}}"
     },
     "registration": {
-      "lead": "{subject, select, self {You are registered for} other {{player} is registered for}}",
-      "footerReason": "{subject, select, self {You received this email because you registered for a tournament} other {You received this email because you look after {player}''s entries}}",
-      "subject": "{subject, select, self {You''re registered for {tournament}} other {{player} is registered for {tournament}}}"
+      "lead": "{subject, select, self {You are registered for} several {{count} players are registered for} other {{player} is registered for}}",
+      "feePaid": "Entry fee paid:",
+      "player": "Player",
+      "fee": "Fee paid",
+      "totalPaid": "Total paid",
+      "footerReason": "{subject, select, self {You received this email because you registered for a tournament} several {You received this email because you registered these players, or look after their entries,} other {You received this email because you look after {player}''s entries}}",
+      "subject": "{subject, select, self {You''re registered for {tournament}} several {{count} players are registered for {tournament}} other {{player} is registered for {tournament}}}"
     },
     "refund": {
       "duplicate": "{subject, select, self {Your entry was paid for twice, so the extra payment is being returned. This doesn''t change your entry.} other {{player}''s entry was paid for twice, so the extra payment is being returned. This doesn''t change the entry.}}",

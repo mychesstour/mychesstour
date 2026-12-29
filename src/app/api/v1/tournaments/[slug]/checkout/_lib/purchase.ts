@@ -9,7 +9,7 @@ import {
 } from "@/lib/tournaments/datetime";
 import { afterResponse } from "@/lib/http/after-response";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import { notifyRegistrationConfirmed } from "@/services/registrations/notify";
+import { notifyRegistrationsConfirmed } from "@/services/registrations/notify";
 import { settleCheckoutAttempt } from "@/services/checkout/settle";
 import { purgeTournamentPages } from "@/services/tournaments/purge-pages";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
@@ -142,8 +142,9 @@ async function settleFreeCheckout(
 
   await purgeTournamentPages(tournamentId);
 
-  for (const registrationId of settled.result.newly_confirmed) {
-    afterResponse(() => notifyRegistrationConfirmed(registrationId));
+  const confirmed = settled.result.newly_confirmed;
+  if (confirmed.length > 0) {
+    afterResponse(() => notifyRegistrationsConfirmed(confirmed));
   }
 
   return NextResponse.json<CheckoutResponse>(

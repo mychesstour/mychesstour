@@ -101,7 +101,7 @@ describe("email templates", () => {
     ["beneficiary-nomination.html", "{{dashboardUrl}}"],
     ["organizer-application-rejected.html", "{{rejectionReason}}"],
     ["oku-rejected.html", "{{rejectionReason}}"],
-    ["registration-confirmed.html", "{{feePaid}}"],
+    ["registration-confirmed.html", "{{feesPaid}}"],
     ["nomination-accepted.html", "{{nomineeName}}"],
     ["nomination-declined.html", "{{nomineeName}}"],
     ["commission-change.html", "{{headline}}"],
