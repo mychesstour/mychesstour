@@ -502,7 +502,6 @@
     "fideRating": "FIDE RTG",
     "nationalId": "NAT ID",
     "nationalRating": "NAT RTG",
-    "gender": "Gender",
     "registeredCount": "{count, plural, one {# player registered} other {# players registered}}"
   },
   "Register": {

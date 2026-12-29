@@ -52,19 +52,19 @@ function GenderIcon({ gender }: { gender: "male" | "female" | null }) {
   const t = useTranslations("Chess");
   if (gender === "male")
     return (
-      <span className="inline-flex align-middle" title={t("gender.male")}>
+      <span className="inline-flex shrink-0" title={t("gender.male")}>
         <MaleIcon />
         <span className="sr-only">{t("gender.male")}</span>
       </span>
     );
   if (gender === "female")
     return (
-      <span className="inline-flex align-middle" title={t("gender.female")}>
+      <span className="inline-flex shrink-0" title={t("gender.female")}>
         <FemaleIcon />
         <span className="sr-only">{t("gender.female")}</span>
       </span>
     );
-  return <span className="text-text-disabled">—</span>;
+  return null;
 }
 
 export default function StartingRankTab({
@@ -95,8 +95,8 @@ export default function StartingRankTab({
           role="table"
           className={`grid gap-x-6 text-sm ${
             isNationalRated
-              ? "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(5,auto)]"
-              : "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(3,auto)]"
+              ? "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(4,auto)]"
+              : "grid-cols-[auto_auto_minmax(10rem,1fr)_repeat(2,auto)]"
           }`}
         >
           <div role="rowgroup" className={SUBGRID}>
@@ -115,7 +115,6 @@ export default function StartingRankTab({
                   <div role="columnheader" className="text-right">{t("nationalRating")}</div>
                 </>
               )}
-              <div role="columnheader" className="text-center">{t("gender")}</div>
             </div>
           </div>
           <div role="rowgroup" className={SUBGRID}>
@@ -158,6 +157,7 @@ export default function StartingRankTab({
                   </div>
                   <div role="cell">
                     <div className="flex items-center gap-2">
+                      <GenderIcon gender={player.gender} />
                       {player.title && (
                         <span className="font-cinzel text-xs font-bold tracking-widest uppercase px-1.5 py-0.5 rounded bg-gold-ghost text-gold-bright border border-gold-dim">
                           {player.title}
@@ -213,9 +213,6 @@ export default function StartingRankTab({
                       </div>
                     </>
                   )}
-                  <div role="cell" className="text-center">
-                    <GenderIcon gender={player.gender} />
-                  </div>
                 </div>
               );
             })}

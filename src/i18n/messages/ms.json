@@ -502,7 +502,6 @@
     "fideRating": "RTG FIDE",
     "nationalId": "ID NAT",
     "nationalRating": "RTG NAT",
-    "gender": "Jantina",
     "registeredCount": "{count} pemain berdaftar"
   },
   "Register": {
