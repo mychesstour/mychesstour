@@ -177,6 +177,28 @@ describe("the wizard shows the first error when Next is refused (#1213)", () => 
     expect(describedText(focused())).toMatch(/already used this name/);
   });
 
+  it("goes through the venue as name, city, state, country (#1248)", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ available: true })),
+    );
+    renderWizard({
+      currentStepIndex: 0,
+      completedSteps: [],
+      basicInfoData: {
+        ...INITIAL.basicInfoData,
+        venueCity: "",
+        venueState: "",
+      },
+    });
+    expect(
+      [...document.querySelectorAll("[id^=venue-]")].map(({ id }) => id),
+    ).toEqual(["venue-name", "venue-city", "venue-state", "venue-country"]);
+
+    await next();
+    expect(focused().id).toBe("venue-city");
+  });
+
   it("moves to a fee's own error in the Fees step", async () => {
     renderWizard({
       currentStepIndex: 2,

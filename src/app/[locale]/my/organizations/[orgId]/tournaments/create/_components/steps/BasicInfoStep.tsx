@@ -20,8 +20,8 @@ type ErrorKey = keyof (typeof messages)["Wizard"]["basic"]["errors"];
 type FieldErrors = {
   name?: ErrorKey;
   venueName?: ErrorKey;
-  venueState?: ErrorKey;
   venueCity?: ErrorKey;
+  venueState?: ErrorKey;
 };
 
 const NO_ERRORS: FieldErrors = {};
@@ -60,11 +60,11 @@ function validate(data: BasicInfoData, nameStatus: NameStatus): FieldErrors {
   if (!data.venueName.trim()) {
     errors.venueName = "venueNameRequired";
   }
-  if (!data.venueState) {
-    errors.venueState = "stateRequired";
-  }
   if (!data.venueCity.trim()) {
     errors.venueCity = "venueCityRequired";
+  }
+  if (!data.venueState) {
+    errors.venueState = "stateRequired";
   }
 
   return errors;
@@ -228,7 +228,7 @@ export default function BasicInfoStep() {
         />
       </div>
 
-      {/* Venue Name + State row */}
+      {/* Venue Name + City row */}
       <div className="input-row">
         <div className="form-group">
           <div className="label-row">
@@ -259,29 +259,34 @@ export default function BasicInfoStep() {
 
         <div className="form-group">
           <div className="label-row">
-            <label htmlFor="venue-country" className="input-label">
-              {t("country")}
+            <label htmlFor="venue-city" className="input-label">
+              {t("venueCity")}
             </label>
             <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
               *
             </span>
           </div>
-          <select
-            id="venue-country"
-            className="input"
-            value={form.venueCountry}
-            onChange={(e) => handleCountryChange(e.target.value)}
-            disabled={isLocked("venue_country")}
-          >
-            {SUPPORTED_COUNTRIES.map((c) => (
-              <option key={c.code} value={c.code}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <p className="input-hint">{t("countryHint")}</p>
+          <input
+            id="venue-city"
+            type="text"
+            maxLength={100}
+            className={`input ${showErrors && errors.venueCity ? "input-error" : ""}`}
+            {...errorAttributes("venue-city-error", errors.venueCity)}
+            placeholder={t("venueCityPlaceholder")}
+            value={form.venueCity}
+            onChange={(e) => field("venueCity", e.target.value)}
+            disabled={isLocked("venue_city")}
+          />
+          {showErrors && errors.venueCity && (
+            <p id="venue-city-error" className="input-hint error">
+              {t(`errors.${errors.venueCity}`)}
+            </p>
+          )}
         </div>
+      </div>
 
+      {/* State + Country row */}
+      <div className="input-row">
         <div className="form-group">
           <div className="label-row">
             <label htmlFor="venue-state" className="input-label">
@@ -321,34 +326,31 @@ export default function BasicInfoStep() {
             )
           )}
         </div>
-      </div>
 
-      {/* Venue City */}
-      <div className="form-group">
-        <div className="label-row">
-          <label htmlFor="venue-city" className="input-label">
-            {t("venueCity")}
-          </label>
-          <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-            *
-          </span>
+        <div className="form-group">
+          <div className="label-row">
+            <label htmlFor="venue-country" className="input-label">
+              {t("country")}
+            </label>
+            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+              *
+            </span>
+          </div>
+          <select
+            id="venue-country"
+            className="input"
+            value={form.venueCountry}
+            onChange={(e) => handleCountryChange(e.target.value)}
+            disabled={isLocked("venue_country")}
+          >
+            {SUPPORTED_COUNTRIES.map((c) => (
+              <option key={c.code} value={c.code}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <p className="input-hint">{t("countryHint")}</p>
         </div>
-        <input
-          id="venue-city"
-          type="text"
-          maxLength={100}
-          className={`input ${showErrors && errors.venueCity ? "input-error" : ""}`}
-          {...errorAttributes("venue-city-error", errors.venueCity)}
-          placeholder={t("venueCityPlaceholder")}
-          value={form.venueCity}
-          onChange={(e) => field("venueCity", e.target.value)}
-          disabled={isLocked("venue_city")}
-        />
-        {showErrors && errors.venueCity && (
-          <p id="venue-city-error" className="input-hint error">
-            {t(`errors.${errors.venueCity}`)}
-          </p>
-        )}
       </div>
     </div>
   );

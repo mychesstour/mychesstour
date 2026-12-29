@@ -152,8 +152,8 @@ export default function ReviewStep() {
         ][])
       : []),
     [t("rows.venue"), basicInfoData.venueName || "—"],
-    [t("rows.state"), basicInfoData.venueState || "—"],
     [t("rows.city"), basicInfoData.venueCity || "—"],
+    [t("rows.state"), basicInfoData.venueState || "—"],
     [t("rows.timezone"), timeZoneLabel],
   ];
 
