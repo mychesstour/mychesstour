@@ -799,11 +799,10 @@ describe("fetchStartingRank coverage", () => {
 
 // ── Starting rank visibility rules ────────────────────────────
 //
-// canViewStartingRank is true when the tournament has started, registration
-// has closed, the tournament is at full capacity, or the viewer is a confirmed
-// player / org member. The unauthenticated (claims=null) path skips the
-// registration-status and org-membership checks, so from("registrations") is
-// only reached by fetchStartingRank when canViewStartingRank is true.
+// canViewStartingRank is true when registration has closed, the tournament is
+// full, or the viewer is a confirmed player. Any other signed-in viewer is
+// shown whatever tournament_starting_list returns: it lists the players to a
+// confirmed player's guardian, and nobody to anyone else (#1233).
 
 describe("starting rank visibility rules", () => {
   beforeEach(() => {
@@ -877,6 +876,63 @@ describe("starting rank visibility rules", () => {
     const result = await TournamentDetailData({ slug: SLUG });
 
     expect(canViewProp(result)).toBe(true);
+  });
+
+  describe("while registration is open and there are places left", () => {
+    beforeEach(() => {
+      mockCallRoute.mockResolvedValue({
+        ok: true,
+        json: async () =>
+          makeTournamentPayload({
+            start_date: "2999-01-01",
+            end_date: "2999-01-02",
+            registration_deadline: "2999-01-01T00:00:00Z",
+          }),
+      });
+    });
+
+    it("shows a guardian the list the database opens to them, and still offers their own registration", async () => {
+      vi.mocked(createClient).mockResolvedValue(sessionClient("guardian"));
+      sessionRpc.mockImplementation(
+        startingList(
+          { data: [{ player_id: "dep-1" }], error: null },
+          [{ id: "dep-1", first_name: "Aina", last_name: "Ahmad" }],
+          [],
+        ),
+      );
+
+      const { TournamentDetailData } = await import("../page");
+      const result = await TournamentDetailData({ slug: SLUG });
+
+      expect(canViewProp(result)).toBe(true);
+      expect(
+        (result as { props: Record<string, unknown> }).props,
+      ).toMatchObject({
+        startingRank: [{ player_id: "dep-1", name: "Aina Ahmad" }],
+        registrationStatus: null,
+        dependentToRegisterId: null,
+      });
+    });
+
+    it("hides it from a signed-in viewer the database lists nobody to", async () => {
+      vi.mocked(createClient).mockResolvedValue(sessionClient("stranger"));
+
+      const { TournamentDetailData } = await import("../page");
+      const result = await TournamentDetailData({ slug: SLUG });
+
+      expect(canViewProp(result)).toBe(false);
+      expect(
+        (result as { props: { startingRank: unknown } }).props.startingRank,
+      ).toBeNull();
+    });
+
+    it("doesn't ask for the list for a signed-out visitor", async () => {
+      const { TournamentDetailData } = await import("../page");
+      const result = await TournamentDetailData({ slug: SLUG });
+
+      expect(canViewProp(result)).toBe(false);
+      expect(sessionRpc).not.toHaveBeenCalled();
+    });
   });
 
   it("never treats a tournament without a limit as full", async () => {

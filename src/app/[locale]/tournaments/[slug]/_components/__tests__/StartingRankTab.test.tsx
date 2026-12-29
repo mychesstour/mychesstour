@@ -64,7 +64,7 @@ describe("access control", () => {
       tournamentStarted: false,
       isAuthenticated: false,
     });
-    expect(html).toContain("Sign in and register");
+    expect(html).toContain("Sign in and register yourself or a dependent");
   });
 
   it("shows register message for authenticated users who cannot view", () => {
@@ -74,7 +74,7 @@ describe("access control", () => {
       tournamentStarted: false,
       isAuthenticated: true,
     });
-    expect(html).toContain("Register for this tournament");
+    expect(html).toContain("Register yourself or a dependent");
   });
 
   it("does not show the sign-in message when canViewStartingRank is true", () => {
@@ -95,7 +95,7 @@ describe("access control", () => {
       isAuthenticated: false,
     });
     expect(html).not.toContain("Sign in and register");
-    expect(html).not.toContain("Register for this tournament");
+    expect(html).not.toContain("Register yourself or a dependent");
   });
 });
 

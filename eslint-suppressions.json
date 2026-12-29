@@ -456,7 +456,7 @@
   },
   "src/app/[locale]/tournaments/[slug]/__tests__/page.test.ts": {
     "local/no-comments": {
-      "count": 16
+      "count": 15
     }
   },
   "src/app/[locale]/tournaments/[slug]/_components/DetailSkeleton.tsx": {

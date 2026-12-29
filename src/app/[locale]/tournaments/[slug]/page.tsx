@@ -273,11 +273,13 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
   const isAtCapacity =
     tournament.max_participants !== null &&
     tournament.current_participants >= tournament.max_participants;
-  const canViewStartingRank = registrationClosed || isAtCapacity || isConfirmed;
-
-  const startingRank = canViewStartingRank
-    ? await fetchStartingRank(tournamentId, tournament.format.type)
-    : null;
+  const listIsOpen = registrationClosed || isAtCapacity || isConfirmed;
+  const visiblePlayers =
+    listIsOpen || claims
+      ? await fetchStartingRank(tournamentId, tournament.format.type)
+      : [];
+  const canViewStartingRank = listIsOpen || visiblePlayers.length > 0;
+  const startingRank = canViewStartingRank ? visiblePlayers : null;
 
   const finished =
     tournament.end_date <=
