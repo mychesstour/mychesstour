@@ -178,8 +178,8 @@ describe("player table", () => {
     expect(html).toContain("Name");
     expect(html).toContain("FIDE ID");
     expect(html).toContain("MCF ID");
-    expect(html).toContain("FIDE");
-    expect(html).toContain("MCF");
+    expect(html).toContain("FIDE RTG");
+    expect(html).toContain("NAT RTG");
     expect(html).toContain("Gender");
   });
 
@@ -192,9 +192,9 @@ describe("player table", () => {
     });
     expect(headersOf(html).slice(3, 7)).toEqual([
       "FIDE ID",
-      "FIDE",
+      "FIDE RTG",
       "MCF ID",
-      "MCF",
+      "NAT RTG",
     ]);
     const alice = html.split('role="row"')[2];
     expect(alice.indexOf(">123456<")).toBeLessThan(alice.indexOf(">2100<"));
@@ -209,7 +209,7 @@ describe("player table", () => {
       isAuthenticated: true,
       isNationalRated: false,
     });
-    expect(headersOf(html).slice(3)).toEqual(["FIDE ID", "FIDE", "Gender"]);
+    expect(headersOf(html).slice(3)).toEqual(["FIDE ID", "FIDE RTG", "Gender"]);
     expect(html).not.toContain("10001");
     expect(html).not.toContain("1500");
     for (const row of html.split('role="row"').slice(2))
@@ -332,6 +332,12 @@ describe("player table", () => {
 
   it("heads the country column Negara in Malay", () => {
     expect(malayTranslator("StartingRank")("nationality")).toBe("Negara");
+  });
+
+  it("puts RTG first in the Malay rating columns", () => {
+    const t = malayTranslator("StartingRank");
+    expect(t("fideRating")).toBe("RTG FIDE");
+    expect(t("nationalRating")).toBe("RTG NAT");
   });
 
   it("renders female gender icon for female players", () => {

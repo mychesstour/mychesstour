@@ -108,11 +108,11 @@ export default function StartingRankTab({
               <div role="columnheader">{t("nationality")}</div>
               <div role="columnheader">{t("name")}</div>
               <div role="columnheader" className="text-right">FIDE ID</div>
-              <div role="columnheader" className="text-right">FIDE</div>
+              <div role="columnheader" className="text-right">{t("fideRating")}</div>
               {isNationalRated && (
                 <>
                   <div role="columnheader" className="text-right">MCF ID</div>
-                  <div role="columnheader" className="text-right">MCF</div>
+                  <div role="columnheader" className="text-right">{t("nationalRating")}</div>
                 </>
               )}
               <div role="columnheader" className="text-center">{t("gender")}</div>
