@@ -188,7 +188,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/cron/national-ratings` | `CRON_SECRET` | Import MCF's rating list into `national_players` and `national_ratings` ([ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). Monthly (`national-ratings.yml`). |
 | POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
-| POST | `/cron/accounts` | `CRON_SECRET` | Delete the accounts whose deletion started 29 days ago or more, or close them if they have paid ([account-deletion.md](./account-deletion.md)). Daily at 04:00 UTC (`account-purge.yml`). |
+| POST | `/cron/accounts` | `CRON_SECRET` | Delete the accounts whose deletion started 30 days ago or more, or close them if they have paid ([account-deletion.md](./account-deletion.md)). On the 1st and 15th of the month at 04:00 UTC (`account-purge.yml`). |
 | POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 6 months after the organization was deleted (30 days if it never published a tournament), or 30 days after its application was rejected. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 
 ---

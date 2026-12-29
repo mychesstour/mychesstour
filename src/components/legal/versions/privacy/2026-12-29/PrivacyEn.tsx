@@ -211,7 +211,11 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             <tbody>
               <tr>
                 <td>Personal profile data</td>
-                <td>30 days after account deletion request</td>
+                <td>
+                  Kept for 30 days after you ask us to delete your account, then
+                  deleted in our next scheduled deletion, which runs every two
+                  weeks
+                </td>
               </tr>
               <tr>
                 <td>Public player profile</td>

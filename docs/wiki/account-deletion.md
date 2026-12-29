@@ -1,10 +1,10 @@
 # Account deletion
 
-There is no self-serve deletion yet. Support starts one by setting `users.deleted_at`, and a daily job deletes the account 29 days later (#1050).
+There is no self-serve deletion yet. Support starts one by setting `users.deleted_at`, and a job that runs every two weeks deletes the account once 30 days have passed (#1050).
 
 An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `auth.users.id`, and deleting the auth user deletes the `users` row by cascade. The person who plays is a `players` row with its own id; `players.user_id` links it to the account, and deleting the account deletes the player row too (#1000). A dependent with no login is a player row with no account: see [Deleting a dependent](#6-deleting-a-dependent).
 
-`/privacy` promises that personal profile data is gone **within 30 days of the request**, so start the deletion on the day the request arrives. The job runs once a day and takes accounts from day 29, which leaves a day for a failed run.
+`/privacy` says that personal profile data is kept for **30 days after the request** and then deleted by the next run, so start the deletion on the day the request arrives. The job runs on the 1st and the 15th of each month, so an account goes 30 to 47 days after the request.
 
 From the moment `deleted_at` is set, the public can't see the player: their profile page is gone, they are left out of starting lists, and a prize they won shows "Deleted player", as it will after the purge. Organizers still see them in their tournament's participants and winners until the purge, and platform admins see everything. Signing in before the purge brings the account back. An application for an organization that was withdrawn when the deletion started stays withdrawn.
 
@@ -39,17 +39,17 @@ Payment records are kept for at least 7 years, and `checkout_attempts.payer_user
 - Everything in the table above still goes, the player included.
 - The `users` row stays as an empty shell with `closed_at` set. Its email becomes `closed-<id>@account.invalid`, so the person can sign up again with the same address, as a new account.
 - Supabase Auth soft-deletes the login, which wipes the address, the password and the sessions but keeps the row. Nobody can sign in to it, and it can't be brought back.
-- Once its paid attempts no longer name it, the daily job deletes the shell. Nothing clears them yet: that comes with deleting payment records after 7 years, and an accountant still has to confirm how those years are counted ([business-rules.md](./business-rules.md#open-questions)).
+- Once its paid attempts no longer name it, the job deletes the shell. Nothing clears them yet: that comes with deleting payment records after 7 years, and an accountant still has to confirm how those years are counted ([business-rules.md](./business-rules.md#open-questions)).
 
-## The daily job
+## The job
 
-`account-purge.yml` calls `POST /api/v1/cron/accounts` daily at 04:00 UTC (`src/services/accounts/purge.ts`). For each account from `accounts_due_for_purge()`:
+`account-purge.yml` calls `POST /api/v1/cron/accounts` on the 1st and the 15th of each month at 04:00 UTC (`src/services/accounts/purge.ts`). For each account from `accounts_due_for_purge()`:
 
 1. It deletes the player's folders, `players/<player id>/` in `avatars` and `oku-documents`. If that fails, the account stays for the next run.
 2. `purge_account()` does the rest in one transaction. It checks again that the owner hasn't come back and that nothing is unsettled, then deletes or closes the account, and deletes its audit history last, because the delete writes audit rows too.
-3. For a closed account, it deletes the login through Supabase Auth. If that fails, the account is listed again the next day.
+3. For a closed account, it deletes the login through Supabase Auth. If that fails, the account is listed again in the next run.
 
-An account with something unsettled is skipped, reported to Sentry through `console.error` and tried again the next day. The run logs how many were deleted, closed, held back and failed.
+An account with something unsettled is skipped, reported to Sentry through `console.error` and tried again in the next run. The run logs how many were deleted, closed, held back and failed.
 
 ## 1. Check the request
 
@@ -84,12 +84,12 @@ The database refuses while something is unsettled, and names it. Settle it, then
 ## 3. Finish the request
 
 1. Production only: `DELETE FROM waitlist WHERE lower(email) = lower('<their email>');`. The table isn't in the migrations, so the job doesn't know it.
-2. Reply that the account will be deleted within 30 days, that signing in before then keeps it, and that payment records are kept for at least 7 years as the law requires.
+2. Reply that the account is kept for 30 days and then deleted by the next run, on the 1st or the 15th of the month, that signing in before then keeps it, and that payment records are kept for at least 7 years as the law requires.
 3. Record only the ticket and the date. Don't copy their personal details into the ticket or anywhere else.
 
 ## 4. If the job holds an account back
 
-Sentry shows `Account <id>: due for deletion but held back by …` or `… the next run tries again`. For the first, settle what it names, as in step 2. For the second, look at the error in the message. After fixing it, run the **Account purge** workflow by hand from the Actions tab, or leave it to the next day.
+Sentry shows `Account <id>: due for deletion but held back by …` or `… the next run tries again`. For the first, settle what it names, as in step 2. For the second, look at the error in the message. After fixing it, run the **Account purge** workflow by hand from the Actions tab. The next scheduled run can be two weeks away.
 
 To check that an account is gone:
 
@@ -106,7 +106,7 @@ WHERE table_name IN ('users', 'user_global_roles', 'organization_staff', 'player
 
 ## Deleting a dependent
 
-A guardian can ask for a dependent they look after to be deleted. The dependent has no account, so there is no auth user and no `users` row: the player row is the whole record. The daily job doesn't do this (#1039), so support does it by hand.
+A guardian can ask for a dependent they look after to be deleted. The dependent has no account, so there is no auth user and no `users` row: the player row is the whole record. The job doesn't do this (#1039), so support does it by hand.
 
 1. Confirm the request came from the guardian's own address, and that the guardianship is active.
 2. Check that nothing is unsettled. Every count should be 0:

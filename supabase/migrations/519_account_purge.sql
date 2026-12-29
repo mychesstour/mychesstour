@@ -2,7 +2,7 @@
 -- 519 — Deleting an account for good, 30 days after it was asked for (#1050)
 --
 -- Setting users.deleted_at starts a deletion. Until now support did the rest by
--- hand. A daily job (/api/v1/cron/accounts) now finishes it:
+-- hand. A job (/api/v1/cron/accounts) now finishes it:
 --
 --   - an account that never paid is deleted, with its player;
 --   - an account that has paid is closed. checkout_attempts.payer_user_id is
@@ -11,8 +11,8 @@
 --     everything else is deleted, and nobody can sign in to it. A free entry
 --     isn't a payment. Once its paid attempts are gone, the shell is deleted.
 --
--- The privacy policy promises 30 days from the request. The job runs once a
--- day, so it takes accounts from day 29.
+-- An account is kept for 30 days from the request, so that its owner can come
+-- back. The job runs every two weeks and takes the accounts past that.
 -- =============================================================================
 
 SET LOCAL lock_timeout = '10s';
@@ -92,8 +92,8 @@ GRANT EXECUTE ON FUNCTION account_deletion_blocker(uuid) TO service_role;
 
 -- When users.deleted_at is first set: refused while something is unsettled,
 -- and an application for an organization that was never approved is withdrawn.
--- Its documents then go 30 days later with the document purge, and the same
--- day as the account. Signing in again doesn't bring the application back.
+-- Its documents then go 30 days later with the document purge, before the
+-- account does. Signing in again doesn't bring the application back.
 CREATE FUNCTION start_account_deletion()
 RETURNS trigger
 LANGUAGE plpgsql
@@ -164,7 +164,7 @@ AS $$
   JOIN auth.users au ON au.id = u.id
   LEFT JOIN players p ON p.user_id = u.id
   CROSS JOIN LATERAL (SELECT account_deletion_blocker(u.id) AS blocked_by) b
-  WHERE u.deleted_at <= now() - interval '29 days'
+  WHERE u.deleted_at <= now() - interval '30 days'
     AND (u.closed_at IS NULL
          OR au.deleted_at IS NULL
          OR NOT EXISTS (SELECT 1 FROM checkout_attempts a
@@ -199,7 +199,7 @@ DECLARE
 BEGIN
   SELECT * INTO v_user FROM users WHERE id = p_user_id FOR UPDATE;
   IF NOT FOUND OR v_user.deleted_at IS NULL
-     OR v_user.deleted_at > now() - interval '29 days' THEN
+     OR v_user.deleted_at > now() - interval '30 days' THEN
     RAISE EXCEPTION 'ACCOUNT_NOT_DUE: the account is live, gone, or not yet due'
       USING ERRCODE = 'P0001';
   END IF;

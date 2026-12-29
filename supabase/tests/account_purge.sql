@@ -8,7 +8,7 @@
 --       pending payment, an unprocessed refund and an upcoming entry, and
 --       works once each is settled; other staff and a lapsed hold don't block
 --   B2  starting a deletion withdraws an application never approved
---   D1  only accounts asked for 29 days ago or more are due, and the purge
+--   D1  only accounts asked for 30 days ago or more are due, and the purge
 --       refuses any other
 --   P1  an account that never paid is deleted with its player; invitations to
 --       its address go; an unpaid and a free attempt stay without a payer; a
@@ -136,17 +136,17 @@ BEGIN
   RAISE NOTICE 'B2 PASS: an application goes with its applicant';
 
   -- ===== D1 ===============================================================
-  UPDATE users SET deleted_at = now() - interval '28 days' WHERE id IN (v_free, v_paid, v_later);
+  UPDATE users SET deleted_at = now() - interval '29 days' WHERE id IN (v_free, v_paid, v_later);
   IF EXISTS (SELECT 1 FROM accounts_due_for_purge(100)) THEN
-    RAISE EXCEPTION 'D1 FAIL: an account is due before day 29';
+    RAISE EXCEPTION 'D1 FAIL: an account is due before day 30';
   END IF;
   PERFORM pg_temp.refused(format('SELECT purge_account(%L)', v_free), 'ACCOUNT_NOT_DUE');
   PERFORM pg_temp.refused(format('SELECT purge_account(%L)', v_owner), 'ACCOUNT_NOT_DUE');
-  UPDATE users SET deleted_at = now() - interval '29 days' WHERE id IN (v_paid, v_later);
+  UPDATE users SET deleted_at = now() - interval '30 days' WHERE id IN (v_paid, v_later);
   UPDATE users SET deleted_at = now() - interval '31 days' WHERE id = v_free;
   SELECT count(*) INTO v_count FROM accounts_due_for_purge(100) WHERE blocked_by IS NULL;
   IF v_count <> 3 THEN RAISE EXCEPTION 'D1 FAIL: % of 3 accounts are due', v_count; END IF;
-  RAISE NOTICE 'D1 PASS: accounts are due from day 29';
+  RAISE NOTICE 'D1 PASS: accounts are due from day 30';
 
   -- ===== P1 ===============================================================
   v_text := purge_account(v_free);
@@ -222,7 +222,7 @@ BEGIN
   INSERT INTO refunds (registration_id, payment_id, reason) VALUES (v_reg, v_payment, 'tournament_cancelled');
   v_new := test.account('purge.ready@test.local', 'Rae', 'Ready');
   EXECUTE pg_temp.start(v_new);
-  UPDATE users SET deleted_at = now() - interval '29 days' WHERE id = v_new;
+  UPDATE users SET deleted_at = now() - interval '30 days' WHERE id = v_new;
   SELECT string_agg(COALESCE(blocked_by, 'ready'), ',') INTO v_text FROM accounts_due_for_purge(100);
   IF v_text IS DISTINCT FROM 'ready,ACCOUNT_HAS_PENDING_REFUND' THEN
     RAISE EXCEPTION 'P3 FAIL: the job would see %', v_text;
