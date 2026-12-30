@@ -7,6 +7,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from "@testing-library/react";
 import BasicInfoStep from "../steps/BasicInfoStep";
 import FormatStep from "../steps/FormatStep";
@@ -107,6 +108,45 @@ function NextButton({ step = 1 }: { step?: number }) {
 beforeEach(() => sessionStorage.clear());
 afterEach(cleanup);
 
+describe("format step layout", () => {
+  it("offers the time controls from slowest to fastest, and the format on its own", async () => {
+    renderStep(<FormatStep />, "published");
+    const options = (label: RegExp) =>
+      within(screen.getByLabelText(label))
+        .getAllByRole("option")
+        .slice(1)
+        .map((option) => option.textContent);
+    await screen.findByText(/format & schedule/i);
+    expect(options(/^time control/i)).toEqual(["Classical", "Rapid", "Blitz"]);
+    expect(options(/^format/i)).toEqual(["Swiss", "Round Robin", "Knockout"]);
+  });
+
+  it("groups the schedule with the dates, and capacity with the restrictions", async () => {
+    const { container } = renderStep(
+      <Hydrated>
+        <FormatStep />
+      </Hydrated>,
+      "published",
+    );
+    await screen.findByText(/format & schedule/i);
+    const text = container.textContent ?? "";
+    const order = [
+      "Number of Rounds",
+      "Base Time",
+      "Schedules",
+      "Registration Deadline",
+      "Add Schedule Item",
+      "Rating",
+      "Restrictions",
+      "Max Participants",
+      "Age Cutoff",
+      "Add Restriction",
+    ].map((label) => text.indexOf(label));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+});
+
 describe("wizard steps under the edit policy", () => {
   it("leaves every field editable on an unpaid listing", async () => {
     renderStep(<FormatStep />, "published");
@@ -124,6 +164,8 @@ describe("wizard steps under the edit policy", () => {
     expect(field(/start date/i).disabled).toBe(true);
     expect(field(/end date/i).disabled).toBe(true);
     expect(field(/base time/i).disabled).toBe(true);
+    expect(field(/^time control/i).disabled).toBe(true);
+    expect(field(/^format/i).disabled).toBe(true);
     expect(field(/fide rated/i).disabled).toBe(true);
     expect(
       isDisabled(screen.getByRole("button", { name: /add restriction/i })),

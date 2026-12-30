@@ -85,10 +85,10 @@ export function validatePublishable(
   }
 
   if (!t.time_control_category) {
-    errors.push(errorText("publishFormatRequired"));
+    errors.push(errorText("publishTimeControlRequired"));
   }
   if (!t.format) {
-    errors.push(errorText("publishSystemRequired"));
+    errors.push(errorText("publishFormatRequired"));
   }
   if (!t.rounds || t.rounds < 1) {
     errors.push(errorText("publishRoundsMin"));

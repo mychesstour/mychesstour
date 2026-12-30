@@ -167,7 +167,6 @@ export default function ReviewStep() {
     } as const
   )[formatData.system as "Swiss" | "Round Robin" | "Knockout"];
   const formatSummary = [
-    formatData.formatType ? formatLabel(formatData.formatType) : "",
     systemKey ? tChess(`systems.${systemKey}`) : formatData.system,
     formatData.rounds
       ? tChess("rounds", { count: Number(formatData.rounds) })
@@ -184,7 +183,14 @@ export default function ReviewStep() {
       parts.push(t("incrementSeconds", { seconds: formatData.increment }));
     if (formatData.delay)
       parts.push(t("delaySeconds", { seconds: formatData.delay }));
-    return parts.join(" + ") || "—";
+    return (
+      [
+        formatData.formatType ? formatLabel(formatData.formatType) : "",
+        parts.join(" + "),
+      ]
+        .filter(Boolean)
+        .join(" · ") || "—"
+    );
   })();
 
   const dates = (() => {
@@ -223,20 +229,14 @@ export default function ReviewStep() {
       t("rows.deadline"),
       fmtDateTime(formatData.registrationDeadline, timeZone, locale),
     ],
+    [t("schedule"), t("scheduleItems", { count: formatData.schedule?.length ?? 0 })],
+    [t("rows.rating"), ratingLabels],
     [
       t("rows.capacity"),
       formatData.maxParticipants
         ? t("players", { count: Number(formatData.maxParticipants) })
         : t("noLimit"),
     ],
-    [t("rows.rating"), ratingLabels],
-    [t("schedule"), t("scheduleItems", { count: formatData.schedule?.length ?? 0 })],
-    ...(restrictionsSummary
-      ? ([[t("rows.restrictions"), restrictionsSummary]] as [
-          string,
-          React.ReactNode,
-        ][])
-      : []),
     ...(hasAgeRule
       ? ([
           [
@@ -244,6 +244,12 @@ export default function ReviewStep() {
             tWizard(`format.ageCutoff.${formatData.ageCutoff}.label`),
           ],
         ] as [string, React.ReactNode][])
+      : []),
+    ...(restrictionsSummary
+      ? ([[t("rows.restrictions"), restrictionsSummary]] as [
+          string,
+          React.ReactNode,
+        ][])
       : []),
   ];
 

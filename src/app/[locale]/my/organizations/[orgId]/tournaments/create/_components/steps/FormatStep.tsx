@@ -25,8 +25,8 @@ import { errorAttributes } from "@/lib/forms/first-error";
 import { timeControlFitsCategory } from "@/lib/tournaments/format";
 import { timeZoneForRegion } from "@/lib/tournaments/venues";
 
-const FORMAT_TYPES = ["Rapid", "Blitz", "Classical"];
-const SYSTEMS = [
+const TIME_CONTROLS = ["Classical", "Rapid", "Blitz"];
+const FORMATS = [
   { value: "Swiss", label: "swiss" },
   { value: "Round Robin", label: "roundRobin" },
   { value: "Knockout", label: "knockout" },
@@ -65,8 +65,8 @@ function validate(
 ): FieldErrors {
   const errors: FieldErrors = {};
 
-  if (!data.formatType) errors.formatType = "formatTypeRequired";
-  if (!data.system) errors.system = "systemRequired";
+  if (!data.formatType) errors.formatType = "timeControlRequired";
+  if (!data.system) errors.system = "formatRequired";
 
   if (data.rounds === "") {
     errors.rounds = "roundsRequired";
@@ -289,109 +289,107 @@ export default function FormatStep() {
       </h2>
       <p className="font-lato text-text-muted mb-6 text-sm">{t("intro")}</p>
 
-      <LockedFieldset locked={isLocked("format")}>
-        {/* Format Type + System */}
-        <div className="input-row">
-          <div className="form-group">
-            <div className="label-row">
-              <label htmlFor={`${uid}-format-type`} className="input-label">
-                {t("formatType")}
-              </label>
-              <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-                *
-              </span>
-            </div>
-            <select
-              id={`${uid}-format-type`}
-              className={`input ${showErrors && errors.formatType ? "input-error" : ""}`}
-              {...errorAttributes(
-                `${uid}-format-type-error`,
-                errors.formatType,
-              )}
-              value={form.formatType}
-              onChange={(e) => field("formatType", e.target.value)}
-            >
-              <option value="">{t("selectFormat")}</option>
-              {FORMAT_TYPES.map((type) => (
-                <option key={type} value={type}>
-                  {formatLabel(type)}
-                </option>
-              ))}
-            </select>
-            {showErrors && errors.formatType && (
-              <p id={`${uid}-format-type-error`} className="input-hint error">
-                {errorText(errors.formatType)}
-              </p>
-            )}
+      <div className="input-row">
+        <div className="form-group">
+          <div className="label-row">
+            <label htmlFor={`${uid}-format`} className="input-label">
+              {t("format")}
+            </label>
+            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+              *
+            </span>
           </div>
+          <select
+            id={`${uid}-format`}
+            className={`input ${showErrors && errors.system ? "input-error" : ""}`}
+            {...errorAttributes(`${uid}-format-error`, errors.system)}
+            value={form.system}
+            disabled={isLocked("format")}
+            onChange={(e) => field("system", e.target.value)}
+          >
+            <option value="">{t("selectFormat")}</option>
+            {FORMATS.map((s) => (
+              <option key={s.value} value={s.value}>
+                {tChess(`systems.${s.label}`)}
+              </option>
+            ))}
+          </select>
+          {showErrors && errors.system && (
+            <p id={`${uid}-format-error`} className="input-hint error">
+              {errorText(errors.system)}
+            </p>
+          )}
+        </div>
 
-          <div className="form-group">
-            <div className="label-row">
-              <label htmlFor={`${uid}-system`} className="input-label">
-                {t("system")}
-              </label>
-              <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-                *
-              </span>
-            </div>
-            <select
-              id={`${uid}-system`}
-              className={`input ${showErrors && errors.system ? "input-error" : ""}`}
-              {...errorAttributes(`${uid}-system-error`, errors.system)}
-              value={form.system}
-              onChange={(e) => field("system", e.target.value)}
-            >
-              <option value="">{t("selectSystem")}</option>
-              {SYSTEMS.map((s) => (
-                <option key={s.value} value={s.value}>
-                  {tChess(`systems.${s.label}`)}
-                </option>
-              ))}
-            </select>
-            {showErrors && errors.system && (
-              <p id={`${uid}-system-error`} className="input-hint error">
-                {errorText(errors.system)}
-              </p>
-            )}
+        <div className="form-group">
+          <div className="label-row">
+            <label htmlFor={`${uid}-rounds`} className="input-label">
+              {t("rounds")}
+            </label>
+            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+              *
+            </span>
           </div>
+          <input
+            id={`${uid}-rounds`}
+            type="number"
+            disabled={isLocked("rounds")}
+            className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
+            {...errorAttributes(`${uid}-rounds-error`, errors.rounds)}
+            value={form.rounds === "" ? "" : String(form.rounds)}
+            min={1}
+            max={20}
+            onChange={(e) => {
+              const raw = e.target.value;
+              field("rounds", raw === "" ? "" : Number(raw));
+            }}
+          />
+          {showErrors && errors.rounds && (
+            <p id={`${uid}-rounds-error`} className="input-hint error">
+              {errorText(errors.rounds)}
+            </p>
+          )}
         </div>
-      </LockedFieldset>
-
-      {/* Number of Rounds */}
-      <div className="form-group">
-        <div className="label-row">
-          <label htmlFor={`${uid}-rounds`} className="input-label">
-            {t("rounds")}
-          </label>
-          <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-            *
-          </span>
-        </div>
-        <input
-          id={`${uid}-rounds`}
-          type="number"
-          disabled={isLocked("rounds")}
-          className={`input w-32 ${showErrors && errors.rounds ? "input-error" : ""}`}
-          {...errorAttributes(`${uid}-rounds-error`, errors.rounds)}
-          value={form.rounds === "" ? "" : String(form.rounds)}
-          min={1}
-          max={20}
-          onChange={(e) => {
-            const raw = e.target.value;
-            field("rounds", raw === "" ? "" : Number(raw));
-          }}
-        />
-        {showErrors && errors.rounds && (
-          <p id={`${uid}-rounds-error`} className="input-hint error">
-            {errorText(errors.rounds)}
-          </p>
-        )}
       </div>
 
       <SectionHeader>{t("timeControl")}</SectionHeader>
 
       <LockedFieldset locked={isLocked("time_control")}>
         <div className="input-row">
+          <div className="form-group">
+            <div className="label-row">
+              <label htmlFor={`${uid}-time-control`} className="input-label">
+                {t("timeControl")}
+              </label>
+              <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+                *
+              </span>
+            </div>
+            <select
+              id={`${uid}-time-control`}
+              className={`input ${showErrors && errors.formatType ? "input-error" : ""}`}
+              {...errorAttributes(
+                `${uid}-time-control-error`,
+                errors.formatType,
+              )}
+              value={form.formatType}
+              disabled={isLocked("format")}
+              onChange={(e) => field("formatType", e.target.value)}
+            >
+              <option value="">{t("selectTimeControl")}</option>
+              {TIME_CONTROLS.map((type) => (
+                <option key={type} value={type}>
+                  {formatLabel(type)}
+                </option>
+              ))}
+            </select>
+            {showErrors && errors.formatType && (
+              <p id={`${uid}-time-control-error`} className="input-hint error">
+                {errorText(errors.formatType)}
+              </p>
+            )}
+          </div>
+
           <div className="form-group">
             <div className="label-row">
               <label htmlFor={`${uid}-base-time`} className="input-label">
@@ -419,7 +417,9 @@ export default function FormatStep() {
               </p>
             )}
           </div>
+        </div>
 
+        <div className="input-row">
           <div className="form-group">
             <div className="label-row">
               <label htmlFor={`${uid}-increment`} className="input-label">
@@ -439,31 +439,30 @@ export default function FormatStep() {
               }}
             />
           </div>
-        </div>
 
-        <div className="form-group">
-          <div className="label-row">
-            <label htmlFor={`${uid}-delay`} className="input-label">
-              {t("delay")}
-            </label>
-            <span className="label-optional">{tWizard("optional")}</span>
+          <div className="form-group">
+            <div className="label-row">
+              <label htmlFor={`${uid}-delay`} className="input-label">
+                {t("delay")}
+              </label>
+              <span className="label-optional">{tWizard("optional")}</span>
+            </div>
+            <input
+              id={`${uid}-delay`}
+              type="number"
+              className="input w-32"
+              value={form.delay === "" ? "" : String(form.delay)}
+              min={0}
+              onChange={(e) => {
+                const raw = e.target.value;
+                field("delay", raw === "" ? "" : Number(raw));
+              }}
+            />
           </div>
-          <input
-            id={`${uid}-delay`}
-            type="number"
-            className="input w-32"
-            value={form.delay === "" ? "" : String(form.delay)}
-            min={0}
-            onChange={(e) => {
-              const raw = e.target.value;
-              field("delay", raw === "" ? "" : Number(raw));
-            }}
-          />
-          <p className="input-hint">{t("delayHint")}</p>
         </div>
       </LockedFieldset>
 
-      <SectionHeader>{t("scheduleCapacity")}</SectionHeader>
+      <SectionHeader>{t("schedules")}</SectionHeader>
 
       <div className="input-row">
         <div className="form-group">
@@ -517,74 +516,48 @@ export default function FormatStep() {
         </div>
       </div>
 
-      <div className="input-row">
-        <div className="form-group">
-          <div className="label-row">
-            <label htmlFor={`${uid}-reg-deadline`} className="input-label">
-              {t("registrationDeadline")}
-            </label>
-            <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
-              *
-            </span>
-          </div>
-          <input
-            id={`${uid}-reg-deadline`}
-            type="datetime-local"
-            className={`input ${showErrors && errors.registrationDeadline ? "input-error" : ""}`}
-            {...errorAttributes(
-              `${uid}-reg-deadline-error`,
-              errors.registrationDeadline,
-            )}
-            value={form.registrationDeadline}
-            min={deadlineFloor ?? undefined}
-            onChange={(e) => field("registrationDeadline", e.target.value)}
-            disabled={isLocked("registration_deadline")}
-          />
-          {showErrors && errors.registrationDeadline ? (
-            <p id={`${uid}-reg-deadline-error`} className="input-hint error">
-              {errorText(errors.registrationDeadline)}
-            </p>
-          ) : (
-            <p className="input-hint">
-              {t(deadlineFloor ? "deadlineHintPublished" : "deadlineHint")}
-            </p>
+      <div className="form-group">
+        <div className="label-row">
+          <label htmlFor={`${uid}-reg-deadline`} className="input-label">
+            {t("registrationDeadline")}
+          </label>
+          <span aria-hidden="true" className="text-danger ml-0.5 text-sm">
+            *
+          </span>
+        </div>
+        <input
+          id={`${uid}-reg-deadline`}
+          type="datetime-local"
+          className={`input ${showErrors && errors.registrationDeadline ? "input-error" : ""}`}
+          {...errorAttributes(
+            `${uid}-reg-deadline-error`,
+            errors.registrationDeadline,
           )}
-        </div>
-
-        <div className="form-group">
-          <div className="label-row">
-            <label htmlFor={`${uid}-max-participants`} className="input-label">
-              {t("maxParticipants")}
-            </label>
-          </div>
-          <input
-            id={`${uid}-max-participants`}
-            type="number"
-            aria-invalid={Boolean(errors.maxParticipants)}
-            aria-describedby={`${uid}-max-participants-hint`}
-            className={`input w-32 ${showErrors && errors.maxParticipants ? "input-error" : ""}`}
-            value={
-              form.maxParticipants === "" ? "" : String(form.maxParticipants)
-            }
-            min={capacityFloor ?? 2}
-            onChange={(e) => {
-              const raw = e.target.value;
-              field("maxParticipants", raw === "" ? "" : Number(raw));
-            }}
-            disabled={isLocked("max_participants")}
-          />
-          <p
-            id={`${uid}-max-participants-hint`}
-            className={`input-hint ${showErrors && errors.maxParticipants ? "error" : ""}`}
-          >
-            {showErrors && errors.maxParticipants
-              ? errorText(errors.maxParticipants)
-              : capacityFloor !== null
-                ? t("capacityFloor", { floor: capacityFloor })
-                : t("maxParticipantsHint")}
+          value={form.registrationDeadline}
+          min={deadlineFloor ?? undefined}
+          onChange={(e) => field("registrationDeadline", e.target.value)}
+          disabled={isLocked("registration_deadline")}
+        />
+        {showErrors && errors.registrationDeadline ? (
+          <p id={`${uid}-reg-deadline-error`} className="input-hint error">
+            {errorText(errors.registrationDeadline)}
           </p>
-        </div>
+        ) : (
+          <p className="input-hint">
+            {t(deadlineFloor ? "deadlineHintPublished" : "deadlineHint")}
+          </p>
+        )}
       </div>
+
+      <ScheduleEditor
+        rows={form.schedule}
+        onChange={(rows) => field("schedule", rows)}
+        startDate={form.startDate}
+        endDate={form.endDate}
+        timeZone={timeZone}
+        locked={scheduleLocked}
+        showErrors={showErrors}
+      />
 
       <SectionHeader>{t("rating")}</SectionHeader>
 
@@ -613,8 +586,92 @@ export default function FormatStep() {
 
       <SectionHeader>{t("restrictions")}</SectionHeader>
 
+      <div className="form-group">
+        <div className="label-row">
+          <label htmlFor={`${uid}-max-participants`} className="input-label">
+            {t("maxParticipants")}
+          </label>
+        </div>
+        <input
+          id={`${uid}-max-participants`}
+          type="number"
+          aria-invalid={Boolean(errors.maxParticipants)}
+          aria-describedby={`${uid}-max-participants-hint`}
+          className={`input w-32 ${showErrors && errors.maxParticipants ? "input-error" : ""}`}
+          value={
+            form.maxParticipants === "" ? "" : String(form.maxParticipants)
+          }
+          min={capacityFloor ?? 2}
+          onChange={(e) => {
+            const raw = e.target.value;
+            field("maxParticipants", raw === "" ? "" : Number(raw));
+          }}
+          disabled={isLocked("max_participants")}
+        />
+        <p
+          id={`${uid}-max-participants-hint`}
+          className={`input-hint ${showErrors && errors.maxParticipants ? "error" : ""}`}
+        >
+          {showErrors && errors.maxParticipants
+            ? errorText(errors.maxParticipants)
+            : capacityFloor !== null
+              ? t("capacityFloor", { floor: capacityFloor })
+              : t("maxParticipantsHint")}
+        </p>
+      </div>
+
       <LockedFieldset locked={isLocked("restrictions")}>
-        <p className="font-lato text-text-muted -mt-1 mb-3 text-xs">
+        <fieldset className="mb-5">
+          <legend className="font-lato text-text-secondary text-sm font-medium">
+            {t("ageCutoff.label")}
+          </legend>
+          <p className="font-lato text-text-muted mt-1 mb-3 text-xs">
+            {t("ageCutoff.hint")}
+          </p>
+          <div className="flex flex-col gap-3">
+            {AGE_CUTOFFS.map((cutoff) => (
+              <label
+                key={cutoff}
+                className="font-lato text-text-body flex cursor-pointer items-start gap-2 text-sm"
+              >
+                <input
+                  type="radio"
+                  name="age-cutoff"
+                  className="accent-gold-bright mt-0.5 h-4 w-4 cursor-pointer"
+                  checked={form.ageCutoff === cutoff}
+                  onChange={() => setForm((f) => ({ ...f, ageCutoff: cutoff }))}
+                />
+                <span>
+                  {t(`ageCutoff.${cutoff}.label`)}
+                  <span className="text-text-muted block text-xs">
+                    {t(`ageCutoff.${cutoff}.hint`, { age: exampleAge })}
+                    {form.startDate && (
+                      <>
+                        {" "}
+                        {t("ageCutoff.example", {
+                          age: exampleAge,
+                          date: formatCalendarDate(
+                            earliestBirthDate(
+                              exampleAge,
+                              ageCountingOf({
+                                age_cutoff: cutoff,
+                                start_date: form.startDate,
+                              }),
+                            ),
+                            undefined,
+                            locale,
+                          ),
+                        })}
+                      </>
+                    )}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <p className="font-lato text-text-muted mb-3 text-xs">
           {t("restrictionsHint")}
         </p>
 
@@ -719,69 +776,7 @@ export default function FormatStep() {
         >
           {t("addRestriction")}
         </button>
-
-        <fieldset className="mt-5">
-          <legend className="font-lato text-text-secondary text-sm font-medium">
-            {t("ageCutoff.label")}
-          </legend>
-          <p className="font-lato text-text-muted mt-1 mb-3 text-xs">
-            {t("ageCutoff.hint")}
-          </p>
-          <div className="flex flex-col gap-3">
-            {AGE_CUTOFFS.map((cutoff) => (
-              <label
-                key={cutoff}
-                className="font-lato text-text-body flex cursor-pointer items-start gap-2 text-sm"
-              >
-                <input
-                  type="radio"
-                  name="age-cutoff"
-                  className="accent-gold-bright mt-0.5 h-4 w-4 cursor-pointer"
-                  checked={form.ageCutoff === cutoff}
-                  onChange={() => setForm((f) => ({ ...f, ageCutoff: cutoff }))}
-                />
-                <span>
-                  {t(`ageCutoff.${cutoff}.label`)}
-                  <span className="text-text-muted block text-xs">
-                    {t(`ageCutoff.${cutoff}.hint`, { age: exampleAge })}
-                    {form.startDate && (
-                      <>
-                        {" "}
-                        {t("ageCutoff.example", {
-                          age: exampleAge,
-                          date: formatCalendarDate(
-                            earliestBirthDate(
-                              exampleAge,
-                              ageCountingOf({
-                                age_cutoff: cutoff,
-                                start_date: form.startDate,
-                              }),
-                            ),
-                            undefined,
-                            locale,
-                          ),
-                        })}
-                      </>
-                    )}
-                  </span>
-                </span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
       </LockedFieldset>
-
-      <SectionHeader>{t("scheduleTitle")}</SectionHeader>
-
-      <ScheduleEditor
-        rows={form.schedule}
-        onChange={(rows) => field("schedule", rows)}
-        startDate={form.startDate}
-        endDate={form.endDate}
-        timeZone={timeZone}
-        locked={scheduleLocked}
-        showErrors={showErrors}
-      />
     </div>
   );
 }

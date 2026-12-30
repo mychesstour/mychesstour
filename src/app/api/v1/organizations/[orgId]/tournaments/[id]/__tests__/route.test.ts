@@ -584,7 +584,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       );
       expect(res.status).toBe(400);
       expect((await res.json()).error.message).toMatch(
-        /doesn't fit its category/,
+        /don't fit the time control/,
       );
     });
 
