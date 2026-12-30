@@ -189,7 +189,7 @@ export function checkRestrictions(
       );
     }
     if (!nationalityMatches(restrictions.nationality, profile.nationality)) {
-      const label = countryName(restrictions.nationality);
+      const label = countryName(restrictions.nationality, apiLocale());
       return NextResponse.json(
         {
           error: {
@@ -346,7 +346,7 @@ export function checkFeeTierEligibility(
           error: {
             code: "INVALID_FEE_TIER",
             message: errorText("tierNationality", {
-              country: countryName(fee.nationality),
+              country: countryName(fee.nationality, apiLocale()),
             }),
           },
         },

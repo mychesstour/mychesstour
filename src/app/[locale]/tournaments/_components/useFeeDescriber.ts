@@ -45,7 +45,7 @@ export function useFeeDescriber(timezone: string): FeeDescriber {
         ageCondition(fee.min_age, fee.max_age),
         ratingCondition(fee.min_rating, fee.max_rating),
         fee.titles?.join(", ") ?? null,
-        countryName(fee.nationality),
+        countryName(fee.nationality, locale),
       ].filter((part): part is string => !!part),
     periodNotes: (fee, now) => {
       const notes: string[] = [];

@@ -88,6 +88,7 @@ function EditForm({
   onSaved: (updated: DependentView) => void;
   onCancel: () => void;
 }) {
+  const locale = useLocale();
   const t = useTranslations("Dependents");
   const tChess = useTranslations("Chess");
   const tIdentity = useTranslations("Identity");
@@ -288,7 +289,7 @@ function EditForm({
         ) : (
           <LockedValue
             label={t("nationality")}
-            value={countryName(dependent.nationality) ?? ""}
+            value={countryName(dependent.nationality, locale) ?? ""}
           />
         )}
       </div>
@@ -577,7 +578,7 @@ export default function DependentCard({
           <Detail label={t("gender")} value={genderLabel(dependent.gender)} />
           <Detail
             label={t("nationality")}
-            value={countryName(dependent.nationality) ?? ""}
+            value={countryName(dependent.nationality, locale) ?? ""}
           />
           <Detail
             label={tIdentity("document")}

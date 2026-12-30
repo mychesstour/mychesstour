@@ -5,12 +5,12 @@
 // Adapted from https://shadcn-country-dropdown.vercel.app
 
 import * as React from "react";
-import { countries } from "country-data-list";
 import { CircleFlag } from "react-circle-flags";
 import { CheckIcon, ChevronDown, Globe } from "lucide-react";
+import { useLocale, useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
-import type { Country } from "@/lib/reference/countries";
+import { countryOptions, type CountryOption } from "@/lib/reference/countries";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -28,8 +28,7 @@ import {
 
 interface CountryDropdownProps {
   id?: string;
-  options?: Country[];
-  onChange?: (country: Country) => void;
+  onChange?: (country: CountryOption) => void;
   defaultValue?: string;
   disabled?: boolean;
   placeholder?: string;
@@ -39,22 +38,20 @@ interface CountryDropdownProps {
   "aria-describedby"?: string;
 }
 
-const DEFAULT_OPTIONS: Country[] = (countries.all as Country[])
-  .filter((c) => c.status === "assigned" && c.alpha2 && c.name)
-  .sort((a, b) => a.name.localeCompare(b.name));
-
 export function CountryDropdown({
   id,
-  options = DEFAULT_OPTIONS,
   onChange,
   defaultValue,
   disabled = false,
-  placeholder = "Select a country",
+  placeholder,
   slim = false,
   className,
   "aria-invalid": ariaInvalid,
   "aria-describedby": ariaDescribedBy,
 }: CountryDropdownProps) {
+  const t = useTranslations("CountryDropdown");
+  const locale = useLocale();
+  const options = React.useMemo(() => countryOptions(locale), [locale]);
   const [open, setOpen] = React.useState(false);
   const [selectedCode, setSelectedCode] = React.useState(defaultValue);
 
@@ -68,7 +65,7 @@ export function CountryDropdown({
     ? options.find((c) => c.alpha2 === selectedCode)
     : undefined;
 
-  const handleSelect = (country: Country) => {
+  const handleSelect = (country: CountryOption) => {
     setSelectedCode(country.alpha2);
     onChange?.(country);
     setOpen(false);
@@ -108,7 +105,7 @@ export function CountryDropdown({
           ) : (
             <span className="flex items-center gap-2">
               <Globe className="size-4 opacity-60" />
-              {!slim && <span>{placeholder}</span>}
+              {!slim && <span>{placeholder ?? t("placeholder")}</span>}
             </span>
           )}
           <ChevronDown className="size-4 shrink-0 opacity-60" />
@@ -119,9 +116,9 @@ export function CountryDropdown({
         align="start"
       >
         <Command>
-          <CommandInput placeholder="Search country..." />
+          <CommandInput placeholder={t("search")} />
           <CommandList>
-            <CommandEmpty>No country found.</CommandEmpty>
+            <CommandEmpty>{t("empty")}</CommandEmpty>
             <CommandGroup>
               {options.map((country) => (
                 <CommandItem

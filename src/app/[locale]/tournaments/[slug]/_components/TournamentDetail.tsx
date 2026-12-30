@@ -405,7 +405,7 @@ export default function TournamentDetail({
                 <InfoRow
                   label={tr("nationality")}
                   value={
-                    countryName(t.restrictions.nationality)
+                    countryName(t.restrictions.nationality, locale)
                   }
                 />
               )}

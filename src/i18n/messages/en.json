@@ -85,6 +85,11 @@
     "termsOfService": "Terms of Service",
     "privacyPolicy": "Privacy Policy"
   },
+  "CountryDropdown": {
+    "placeholder": "Select a country",
+    "search": "Search country…",
+    "empty": "No country found."
+  },
   "Password": {
     "title": "Password must contain",
     "minLength": "8+ characters",
