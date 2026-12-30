@@ -835,6 +835,39 @@ describe("sendOrganizerApplicationReviewEmail", () => {
     );
   });
 
+  it.each([
+    ["en", "sports_body", false, "Sports body|", "is 5%, ", ""],
+    ["en", "standard", false, "Standard|", "is 7%, ", ""],
+    ["en", "standard", true, "Standard|", "is 7%, ", "You applied as a sports body"],
+    ["ms", "standard", true, "Standard|", "ialah 7%, ", "Anda memohon sebagai badan sukan"],
+  ] as const)(
+    "names the plan on approval (%s, %s, not verified: %s)",
+    async (locale, plan, sportsBodyNotVerified, name, commission, note) => {
+      mockLoadTemplate.mockReturnValue(
+        "{{planName}}|{{commissionLine}}|{{sportsBodyNote}}",
+      );
+      await sendOrganizerApplicationReviewEmail(
+        "a@example.com",
+        {
+          ...base,
+          approved: true,
+          pricing: {
+            plan,
+            terms: { rate: plan === "standard" ? 7 : 5, minCents: 200 },
+            sportsBodyNotVerified,
+          },
+        },
+        locale,
+      );
+      const [planName, line, sportsBody] = sent().html.split("|");
+      expect(`${planName}|`).toBe(name);
+      expect(line).toContain(commission);
+      expect(line).toMatch(/minimum RM\s2\.00/);
+      if (note) expect(sportsBody).toContain(note);
+      else expect(sportsBody).toBe("");
+    },
+  );
+
   it("uses the rejected template with the escaped reason and a link to reapply", async () => {
     await sendOrganizerApplicationReviewEmail("a@example.com", {
       ...base,

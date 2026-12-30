@@ -2363,7 +2363,9 @@
     },
     "applicationReview": {
       "subject": "{approved, select, yes {{org} telah diluluskan di MY Chess Tour} other {Permohonan anda untuk {org} telah ditolak}}",
-      "documentsNote": "Hantar semula sebelum {date} dan anda boleh mengekalkan dokumen yang telah dimuat naik. Dokumen itu akan dipadamkan pada tarikh tersebut, dan selepas itu anda perlu memuat naiknya sekali lagi."
+      "documentsNote": "Hantar semula sebelum {date} dan anda boleh mengekalkan dokumen yang telah dimuat naik. Dokumen itu akan dipadamkan pada tarikh tersebut, dan selepas itu anda perlu memuat naiknya sekali lagi.",
+      "commissionLine": "Komisen kami bagi setiap penyertaan berbayar ialah {terms}.",
+      "sportsBodyNote": "Anda memohon sebagai badan sukan, tetapi kami tidak dapat mengesahkan bahawa anda ialah badan peringkat kebangsaan atau negeri, jadi anda menggunakan pelan standard. Jika anda rasa ini tidak betul, hubungi {email}."
     },
     "memberRole": {
       "adminLabel": "pentadbir",
