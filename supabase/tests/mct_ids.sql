@@ -9,8 +9,7 @@
 --   M4  a deleted player's ID isn't given to anyone else
 --   M5  only the server reads the counters; anyone may read a player's ID
 --   M6  after a claim (#1038) the player has the old profile's ID, or the new
---       one's if the old profile had none. Skipped until approve_profile_claim
---       exists
+--       one's if the old profile had none
 --
 -- The migration's own numbering of existing players can't be replayed here: it
 -- ran before this suite.
@@ -112,27 +111,23 @@ BEGIN
   RAISE NOTICE 'M4 PASS — a deleted player''s ID stays unused';
 
   -- ===== M6 =================================================================
-  IF to_regprocedure('approve_profile_claim(uuid, uuid, text, text)') IS NULL THEN
-    RAISE NOTICE 'M6 SKIPPED — claiming an old profile (#1038) isn''t there yet';
-  ELSE
-    v_user := test.account('mct-2@test.local', 'Old', 'Known');
-    v_c := pg_temp.player('XA');
-    INSERT INTO profile_claim_requests (player_id, user_id) VALUES (v_c, v_user) RETURNING id INTO v_req;
-    EXECUTE 'SELECT approve_profile_claim($1, $2)' USING v_req, v_admin;
-    IF pg_temp.id_of(v_c) <> 'XA10000004' THEN
-      RAISE EXCEPTION 'M6 FAIL: the old profile should keep its ID, got %', pg_temp.id_of(v_c);
-    END IF;
-
-    v_user := test.account('mct-3@test.local', 'Old', 'Unknown');
-    v_own := pg_temp.id_of(test.player_of(v_user));
-    v_c := pg_temp.player(NULL);
-    INSERT INTO profile_claim_requests (player_id, user_id) VALUES (v_c, v_user) RETURNING id INTO v_req;
-    EXECUTE 'SELECT approve_profile_claim($1, $2)' USING v_req, v_admin;
-    IF v_own IS NULL OR pg_temp.id_of(v_c) IS DISTINCT FROM v_own THEN
-      RAISE EXCEPTION 'M6 FAIL: an old profile with no ID should take %, got %. approve_profile_claim must set mct_id = coalesce(v_old.mct_id, v_new.mct_id) where it sets the nationality', v_own, pg_temp.id_of(v_c);
-    END IF;
-    RAISE NOTICE 'M6 PASS — a claim keeps the old profile''s ID, or takes the new one''s';
+  v_user := test.account('mct-2@test.local', 'Old', 'Known');
+  v_c := pg_temp.player('XA');
+  INSERT INTO profile_claim_requests (player_id, user_id) VALUES (v_c, v_user) RETURNING id INTO v_req;
+  PERFORM approve_profile_claim(v_req, v_admin);
+  IF pg_temp.id_of(v_c) <> 'XA10000004' THEN
+    RAISE EXCEPTION 'M6 FAIL: the old profile should keep its ID, got %', pg_temp.id_of(v_c);
   END IF;
+
+  v_user := test.account('mct-3@test.local', 'Old', 'Unknown');
+  v_own := pg_temp.id_of(test.player_of(v_user));
+  v_c := pg_temp.player(NULL);
+  INSERT INTO profile_claim_requests (player_id, user_id) VALUES (v_c, v_user) RETURNING id INTO v_req;
+  PERFORM approve_profile_claim(v_req, v_admin);
+  IF v_own IS NULL OR pg_temp.id_of(v_c) IS DISTINCT FROM v_own THEN
+    RAISE EXCEPTION 'M6 FAIL: an old profile with no ID should take %, got %.', v_own, pg_temp.id_of(v_c);
+  END IF;
+  RAISE NOTICE 'M6 PASS — a claim keeps the old profile''s ID, or takes the new one''s';
 
   -- ===== M5 =================================================================
   SET LOCAL ROLE authenticated;
