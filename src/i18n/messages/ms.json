@@ -37,6 +37,7 @@
     "organizerAgreement": "Perjanjian Penganjur",
     "followUs": "Ikuti Kami",
     "copyright": "© {year} {company}. Hak cipta terpelihara.",
+    "registrationNumber": "No. SSM: {number}",
     "versionLabel": "Versi {version}: lihat perubahan"
   },
   "NotFound": {

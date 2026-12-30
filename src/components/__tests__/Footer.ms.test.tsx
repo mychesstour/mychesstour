@@ -29,11 +29,12 @@ describe("Footer in Bahasa Malaysia", () => {
     expect(html).toContain("Perjanjian Penganjur");
   });
 
-  it("puts the year in the Bahasa Malaysia copyright line", () => {
+  it("shows the copyright and SSM number in Bahasa Malaysia", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain(
-      `© ${new Date().getFullYear()} Abstrct Strat Ventures. Hak cipta terpelihara.`,
+    expect(html).toMatch(
+      /© [\d-]+ Abstrct Strat Ventures\. Hak cipta terpelihara\./,
     );
+    expect(html).toContain("No. SSM: 202603137384");
   });
 
   it("names the full changelog in Bahasa Malaysia", () => {

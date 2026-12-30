@@ -37,6 +37,7 @@
     "organizerAgreement": "Organizer Agreement",
     "followUs": "Follow Us",
     "copyright": "© {year} {company}. All rights reserved.",
+    "registrationNumber": "SSM No: {number}",
     "versionLabel": "Version {version}: see what changed"
   },
   "NotFound": {

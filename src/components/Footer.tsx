@@ -20,9 +20,15 @@ function releaseLabel(): { text: string; href: string } | null {
   };
 }
 
+const FIRST_YEAR = 2026;
+
+function copyrightYears(): string {
+  const year = new Date().getFullYear();
+  return year > FIRST_YEAR ? `${FIRST_YEAR}-${year}` : String(FIRST_YEAR);
+}
+
 export default function Footer() {
   const t = useTranslations("Footer");
-  const year = new Date().getFullYear();
   const release = releaseLabel();
 
   return (
@@ -33,8 +39,13 @@ export default function Footer() {
             <span className="text--brand">MY Chess Tour</span>
             <p className="text--meta mt-0.5">{t("tagline")}</p>
             <div className="text--meta mt-1 leading-snug italic">
-              <p>{t("copyright", { year, company: COMPANY_NAME })}</p>
-              <p>202603137384 (003854916-A)</p>
+              <p>
+                {t("copyright", {
+                  year: copyrightYears(),
+                  company: COMPANY_NAME,
+                })}
+              </p>
+              <p>{t("registrationNumber", { number: "202603137384" })}</p>
             </div>
             <p className="text--meta mt-1 flex flex-wrap gap-x-3">
               {release && (
