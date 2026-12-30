@@ -162,6 +162,7 @@ describe("loadRoster", () => {
           player: {
             first_name: "Alice",
             last_name: "Tan",
+            mct_id: "MY10000001",
             gender: "female",
             date_of_birth: "2008-03-14",
             nationality: "MY",
@@ -193,6 +194,7 @@ describe("loadRoster", () => {
           player: {
             first_name: "Bob",
             last_name: "Lim",
+            mct_id: null,
             fide_id: 35700001,
           },
         },
@@ -211,6 +213,7 @@ describe("loadRoster", () => {
           player_id: ALICE,
           first_name: "Alice",
           last_name: "Tan",
+          mct_id: "MY10000001",
           title: "WFM",
           gender: "female",
           date_of_birth: "2008-03-14",
@@ -235,6 +238,7 @@ describe("loadRoster", () => {
           player_id: BOB,
           first_name: "Bob",
           last_name: "Lim",
+          mct_id: null,
           title: null,
           gender: null,
           date_of_birth: null,

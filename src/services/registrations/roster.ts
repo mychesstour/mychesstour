@@ -14,6 +14,7 @@ export interface RosterEntry {
   player_id: string | null;
   first_name: string | null;
   last_name: string | null;
+  mct_id: string | null;
   title: string | null;
   gender: "male" | "female" | null;
   date_of_birth: string | null;
@@ -83,7 +84,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title, federation), mcf:current_mcf_rating(rating))",
+      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, mct_id, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title, federation), mcf:current_mcf_rating(rating))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -104,6 +105,7 @@ export async function loadRoster(
       player_id: reg.player_id,
       first_name: p?.first_name ?? null,
       last_name: p?.last_name ?? null,
+      mct_id: p?.mct_id ?? null,
       title: ratings.title,
       gender: p?.gender ?? null,
       date_of_birth: p?.date_of_birth ?? null,

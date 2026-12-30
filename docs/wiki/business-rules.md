@@ -105,6 +105,15 @@ See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md), [ADR 0040]
 - An unconfirmed ID can be corrected or removed, and stays until then. A confirmed one can't be changed.
 - Organizers see which of their participants have an unconfirmed ID. Public pages leave it out, and it never carries a rating or title.
 
+**MCT ID (#1260)**
+
+- Every player with a nationality has a MY Chess Tour ID, such as `MY10000001`: the country code of their nationality and a number. They get it when their nationality is first saved. Dependents get one too.
+- Each country has its own count, so always show and compare the whole ID.
+- It never changes, even when the nationality is corrected, and is never given to another player.
+- It's used in the participant export for a player with no national ID, because Swiss-Manager skips players without one. If two players in a file have the same unconfirmed national ID, each gets their MCT ID.
+- It's ours, not a federation's. Organizers should know that before they send results to MCF.
+- A player who adds a national ID later has a different ID in the next export, so organizers should do their final export after registration closes.
+
 ## Organizations and staff
 
 See [roles-and-permissions.md](./roles-and-permissions.md) for the full list of who can do what.
