@@ -26,6 +26,11 @@
   function refuses. When the reply is lost it repeats the call, which is a
   no-op for the same login, and never deletes the login on a guess: that
   would delete the player's record too.
+- Update (2026-12-29): a player with no account and no guardian can also be
+  linked to an account they already have (#1038). `approve_profile_claim`
+  (`518_claim_old_profile.sql`) moves what the account's newer player holds
+  onto the old one, deletes the newer one and sets `user_id` on the old one,
+  so the older player id is the one that stays.
 
 ## Context
 

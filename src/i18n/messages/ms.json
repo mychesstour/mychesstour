@@ -423,9 +423,11 @@
     "view": "Lihat →",
     "viewArchived": "Lihat kejohanan lama →"
   },
-  "ProfileNudge": {
-    "body": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
-    "cta": "Lengkapkan profil →",
+  "Nudge": {
+    "profileBody": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
+    "profileCta": "Lengkapkan profil →",
+    "claimBody": "Pernahkah orang lain mendaftarkan anda untuk kejohanan sebelum anda mempunyai akaun? Tuntut profil lama anda untuk mengekalkan penyertaan dan keputusannya.",
+    "claimCta": "Tuntut profil lama anda →",
     "dismiss": "Tutup"
   },
   "TournamentDetail": {
@@ -1097,6 +1099,32 @@
       "myKadBirthDate": "6 digit pertama nombor MyKad atau MyKid tidak sepadan dengan tarikh lahir.",
       "passportLength": "Masukkan nombor pasport seperti yang tercetak, 5 hingga 20 huruf dan digit."
     }
+  },
+  "ClaimProfile": {
+    "metaTitle": "Tuntut Profil Lama",
+    "metaDescription": "Dapatkan semula profil yang anda gunakan sebelum anda mempunyai akaun.",
+    "cardTitle": "Pernah bermain sebagai tanggungan?",
+    "cardBody": "Jika orang lain pernah mendaftarkan anda untuk kejohanan, tuntut profil lama anda untuk mengekalkan penyertaan dan keputusannya.",
+    "cardLink": "Tuntut profil lama anda",
+    "heading": "Tuntut Profil Lama",
+    "intro": "Jika ibu bapa, penjaga atau pembantu pernah mendaftarkan anda, sejarah kejohanan anda berada pada profil yang mereka uruskan. Beritahu kami nama dan dokumen pengenalan pada profil itu, dan kami akan menyemak sama ada anda boleh mengambil alihnya.",
+    "firstName": "Nama pertama",
+    "lastName": "Nama akhir",
+    "nameHint": "Masukkan nama seperti pada profil lama.",
+    "identityHint": "Kami membandingkannya dengan dokumen pada profil lama. Kami tidak menyimpan nombor itu.",
+    "nationalityHint": "Negara yang mengeluarkan pasport anda.",
+    "fixFields": "Semak medan yang ditanda di bawah.",
+    "nationality": "Kewarganegaraan",
+    "submit": "Hantar permintaan",
+    "sending": "Menghantar…",
+    "failed": "Kami tidak dapat menghantar permintaan anda. Sila cuba lagi.",
+    "network": "Kami tidak dapat menghubungi pelayan. Semak sambungan anda dan cuba lagi.",
+    "nationalityRequired": "Pilih kewarganegaraan.",
+    "firstNameRequired": "Masukkan nama pertama anda.",
+    "lastNameRequired": "Masukkan nama akhir anda.",
+    "receivedTitle": "Permintaan diterima",
+    "receivedBody": "Jika butirannya sepadan dengan profil lama, pasukan kami akan menyemak permintaan anda dan menghantar e-mel kepada anda. Jika anda tidak menerima jawapan dalam masa 7 hari, hubungi {email}.",
+    "back": "Kembali ke tetapan"
   },
   "RequiredDetails": {
     "date_of_birth": "tarikh lahir",
@@ -2049,7 +2077,7 @@
     "identitySetOnce": "Dokumen pengenalan hanya boleh ditetapkan sekali. Untuk membetulkannya, hubungi {email}.",
     "identityInUseAccount": "Dokumen pengenalan ini sudah dimiliki oleh pemain lain. Jika ia milik anda atau tanggungan anda, hubungi {email}.",
     "identityInUseManaged": "Pemain ini sudah diuruskan oleh akaun lain. Jika ini tidak betul, hubungi {email}.",
-    "identityInUseUnmanaged": "Dokumen pengenalan ini milik rekod pemain yang tidak lagi diuruskan oleh sesiapa. Untuk menuntut rekod itu, hubungi {email}.",
+    "identityInUseUnmanaged": "Dokumen pengenalan ini milik rekod pemain yang tidak lagi diuruskan oleh sesiapa. Jika ia milik anda, pergi ke Tetapan dan pilih \"Tuntut profil lama anda\". Jika tidak, hubungi {email}.",
     "dependentPaymentPending": "Tanggungan ini mempunyai pendaftaran yang menunggu bayaran. Selesaikan atau batalkan pembayaran itu sebelum membuangnya.",
     "dependentsMax": "Anda boleh bertindak untuk paling banyak {max} pemain pada satu masa. Buang seorang sebelum menambah yang lain.",
     "dependentsHelperBlocks": "Anda mempunyai pembantu pada akaun anda, jadi anda tidak boleh menambah tanggungan. Tamatkan hubungan pembantu itu dalam Tetapan terlebih dahulu.",
@@ -2471,6 +2499,10 @@
     },
     "rescheduleReview": {
       "subject": "{approved, select, yes {Permintaan anda untuk menjadualkan semula {tournament} telah diluluskan} other {Permintaan anda untuk menjadualkan semula {tournament} telah ditolak}}"
+    },
+    "profileClaim": {
+      "approved": "Profil lama anda kini dipautkan kepada akaun anda",
+      "rejected": "Kami tidak dapat meluluskan tuntutan profil anda"
     }
   },
   "ArchivedTournaments": {

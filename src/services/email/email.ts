@@ -1570,3 +1570,31 @@ export async function sendPricingPlanChangedEmail(
     throw new Error(`Failed to send pricing plan email: ${error.message}`);
   }
 }
+
+export async function sendProfileClaimReviewedEmail(
+  email: string,
+  params: { recipientName: string; reviewNote: string | null },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const decision = params.reviewNote === null ? "approved" : "rejected";
+  const html = loadTemplate(`profile-claim-${decision}.html`, locale)
+    .replace(/\{\{recipientName\}\}/g, () =>
+      escapeHtml(greeting(params.recipientName, t)),
+    )
+    .replace(/\{\{rejectionReason\}\}/g, () =>
+      escapeHtml(params.reviewNote ?? ""),
+    )
+    .replace(/\{\{profileUrl\}\}/g, pageUrl("/profile", locale))
+    .replace(/\{\{siteUrl\}\}/g, pageUrl("/", locale));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t(`profileClaim.${decision}`),
+    html,
+  });
+
+  if (error) {
+    throw new Error(`Failed to send profile claim email: ${error.message}`);
+  }
+}

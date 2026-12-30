@@ -108,7 +108,7 @@ WHERE table_name IN ('users', 'user_global_roles', 'organization_staff', 'player
 
 A guardian can ask for a dependent they look after to be deleted. The dependent has no account, so there is no auth user and no `users` row: the player row is the whole record. The job doesn't do this (#1039), so support does it by hand.
 
-1. Confirm the request came from the guardian's own address, and that the guardianship is active.
+1. Confirm the request came from the guardian's own address, and that the guardianship is active. If the dependent has a pending row in `profile_claim_requests`, review it at `/admin/profile-claims` first: they are asking for this record themselves (#1038).
 2. Check that nothing is unsettled. Every count should be 0:
 
    ```sql

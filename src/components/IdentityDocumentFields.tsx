@@ -36,6 +36,7 @@ interface Props {
   onChange: (value: IdentityFormValue) => void;
   problem?: IdentityProblem | null;
   optional?: boolean;
+  hint?: string;
 }
 
 export default function IdentityDocumentFields({
@@ -44,6 +45,7 @@ export default function IdentityDocumentFields({
   onChange,
   problem = null,
   optional = false,
+  hint,
 }: Props) {
   const t = useTranslations("Identity");
   const typeId = `${idPrefix}-id-type`;
@@ -112,7 +114,7 @@ export default function IdentityDocumentFields({
         </p>
       )}
       <p id={hintId} className="input-hint mb-4">
-        {t("hint")}
+        {hint ?? t("hint")}
       </p>
     </div>
   );

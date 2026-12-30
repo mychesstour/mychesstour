@@ -85,7 +85,7 @@ Constraints on `role_permissions`:
 | OKU verifications (card images) | read | `platform.oku.read` | RLS |
 | | approve / reject | `platform.oku.review` | route `PATCH /api/v1/admin/oku/[playerId]` |
 | Profile claim requests | read | `platform.profile_claim.read` | RLS |
-| | approve / reject | `platform.profile_claim.review` | not built yet |
+| | approve / reject | `platform.profile_claim.review` | `approve_profile_claim`, `reject_profile_claim` |
 | Tournament cancellation requests | read | `platform.tournament_cancellation.read` | RLS |
 | | approve / reject | `platform.tournament_cancellation.review` | `review_tournament_cancellation` |
 | Tournament reschedule requests | read | `platform.tournament_reschedule.read` | RLS |
@@ -497,6 +497,7 @@ Constraints on `profile_claim_requests`:
 - `chk_profile_claim_requests_reviewed_at`: `(status <> 'pending') = (reviewed_at IS NOT NULL)`
 - `chk_profile_claim_requests_reviewed_by`: `(reviewed_by IS NULL) OR (reviewed_at IS NOT NULL)`
 - `chk_profile_claim_requests_reviewed_after_created`: `(reviewed_at IS NULL) OR (reviewed_at >= created_at)`
+- Written only through `518_claim_old_profile.sql`: `request_profile_claim` adds a request when the name (case and spaces ignored) and the identity document match an adult player with no account and no active guardian, and says nothing when they don't; `approve_profile_claim` moves what the claimant's newer player holds onto the claimed one, deletes the newer one and links the account, in one transaction; `reject_profile_claim` needs a reason.
 
 
 ### helper_invitations

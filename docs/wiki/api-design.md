@@ -81,6 +81,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 | POST | `/profile/consents` | Signed in | Record a grant of health data consent (#451). Called before the OKU upload. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (upserts the `oku_verifications` row as `pending` and deletes a replaced card), or withdraw it, which deletes the row and the files. |
 | GET | `/me/registrations` | Signed in | The player's registrations with tournament, payment and live refund state. Runs the lazy payment-expiry sweep first. |
+| POST | `/me/profile-claims` | Signed in | Ask for an old profile from before the caller had an account (#1038): `first_name`, `last_name`, `id_type`, `id_number`, and `nationality` with a passport. Always 202 `{ received: true }`, whether or not a profile matches. A MyKad is checked against the caller's own date of birth. |
 | POST | `/me/invitations/:id/accept` | Signed in (invitee) | Accept one of your own organization invitations, by id. |
 | POST | `/me/invitations/:id/decline` | Signed in (invitee) | Decline one, by id. |
 
@@ -152,6 +153,7 @@ Each route checks the `platform.*` key of its action ([roles-and-permissions.md]
 | GET, PATCH | `/admin/applications/:id` | `platform.org_application.read` / `.review` | One application (last 4 of the account, signed document URLs, and the other organizations with its registration number), or approve/reject it. Approval creates the owner membership. 409 `REGISTRATION_NUMBER_TAKEN` names the approved organization that has the number (#1174). |
 | POST | `/admin/organizations/:id/pricing-plan` | `platform.org_pricing_plan.update` | Move an approved organization to another pricing plan, with a reason. 409 `PLAN_UNCHANGED` if it is already on it. The owner and admins are emailed (#1063). |
 | PATCH | `/admin/oku/:playerId` | `platform.oku.review` | Approve or reject a pending OKU verification. `document_path` is the card the admin saw; if the player has uploaded another since, the answer is 409 `OKU_DOCUMENT_CHANGED` and nothing is reviewed (#1053). |
+| PATCH | `/admin/profile-claims/:id` | `platform.profile_claim.review` | Approve or reject a claim on an old profile (#1038); a rejection needs `review_note`. Approval copies the claimant's photo and OKU card to the old profile's folder, then merges the two profiles. 409 `CLAIM_REVIEWED`, `CLAIM_NOT_ALLOWED` (it has an account or a guardian now), `CLAIM_SAME_TOURNAMENT` or `CLAIM_FILES_CHANGED` (approve again). |
 | PATCH | `/admin/tournament-cancellations/:id` | `platform.tournament_cancellation.review` | Approve (cancels, queues a refund per paid player) or reject a cancellation request. `409 TOURNAMENT_STARTED` once the tournament has started. |
 | GET | `/admin/refunds` | `platform.refund.read` | Refunds stuck in `pending`. |
 | POST | `/admin/refunds/:id/refire` | `platform.refund.refire` | Retry one, reconciling with CHIP first. |
@@ -245,6 +247,7 @@ The message is written for the user and the UI shows it as is.
 | `profileSave`          | `PATCH /profile`                                                                        | 10 min | 30       | —                   |
 | `organizationSave`     | `PATCH /organizations/:orgId`                                                           | 10 min | 30       | —                   |
 | `okuDocument`          | `POST /profile/oku`                                                                     | 1 day  | 5        | —                   |
+| `profileClaim`         | `POST /me/profile-claims`                                                               | 1 day  | 5        | 20                  |
 | `organizerApplication` | `POST /organizations/applications`                                                      | 1 day  | 5        | 10                  |
 | `feedback`             | `POST /feedback`                                                                        | 1 h    | 5        | 10 (3 signed out)   |
 

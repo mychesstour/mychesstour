@@ -113,7 +113,7 @@ through an organization role.
 | OKU verifications (card images) | read | `platform.oku.read` | RLS |
 | | approve / reject | `platform.oku.review` | route `PATCH /api/v1/admin/oku/[playerId]` |
 | Profile claim requests | read | `platform.profile_claim.read` | RLS |
-| | approve / reject | `platform.profile_claim.review` | not built yet |
+| | approve / reject | `platform.profile_claim.review` | `approve_profile_claim`, `reject_profile_claim` |
 | Tournament cancellation requests | read | `platform.tournament_cancellation.read` | RLS |
 | | approve / reject | `platform.tournament_cancellation.review` | `review_tournament_cancellation` |
 | Tournament reschedule requests | read | `platform.tournament_reschedule.read` | RLS |
@@ -411,7 +411,7 @@ staff or send invitations offer organization roles only.
   ([ADR 0037](../adr/0037-granular-roles-and-tournament-staff.md)); today
   `platform_admin` holds them all.
 - **Not built yet:** `org.ownership.transfer`, `tournament.delete` (deleting a
-  draft), `platform.profile_claim.review`, `platform.role.grant` and
+  draft), `platform.role.grant` and
   `platform.role.revoke` (granted and revoked by hand in SQL).
 - **The platform prize pool has no keys.** Organizers pay their winners, so the
   revised schema has no prize-award, prize-funding or funder-contact tables, and

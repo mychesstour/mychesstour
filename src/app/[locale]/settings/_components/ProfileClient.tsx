@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
+import { Link } from "@/i18n/navigation";
 import type { PlayerProfile, Gender } from "@/app/[locale]/profile/types";
 import IdentityDocumentFields, {
   EMPTY_IDENTITY,
@@ -117,6 +118,7 @@ export default function ProfileClient({ profile }: Props) {
   const tChess = useTranslations("Chess");
   const tCommon = useTranslations("Common");
   const tIdentity = useTranslations("Identity");
+  const tClaim = useTranslations("ClaimProfile");
   const identityLabel = useIdentityLabel();
   const locale = useLocale();
   const calendarDate = (date: string) =>
@@ -861,6 +863,20 @@ export default function ProfileClient({ profile }: Props) {
           />
 
           <HelpersCard />
+
+          {canEditIdentity && (
+            <SectionCard title={tClaim("cardTitle")}>
+              <p className="font-lato text-text-secondary mb-4 text-sm">
+                {tClaim("cardBody")}
+              </p>
+              <Link
+                href="/settings/claim-profile"
+                className="btn-secondary inline-flex"
+              >
+                {tClaim("cardLink")}
+              </Link>
+            </SectionCard>
+          )}
 
           {/* Chess Details */}
           <SectionCard title={t("chess")}>
