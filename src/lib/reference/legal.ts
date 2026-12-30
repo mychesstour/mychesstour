@@ -9,7 +9,7 @@ export interface LegalVersion {
 
 export const TERMS_HISTORY: readonly LegalVersion[] = [
   {
-    version: "2026-12-29",
+    version: "2026-12-30",
     changes: {
       en: [
         "Accounts you hold yourself are for people aged 18 and over. Someone under 18 takes part only as a dependent of a parent or legal guardian, who accepts these terms for them and is responsible for their use of the platform, including payments. An adult player may authorise a helper to act as their agent, and stays the party to these terms. A legally appointed guardian may act for an adult who lacks capacity. Your name must match your MyKad or passport — it is used for official tournament records and FIDE/MCF registration.",
