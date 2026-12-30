@@ -1,15 +1,22 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 
-interface RefundCandidate {
+interface CheckoutRefund {
   id: number;
   chip_refund_id: string | null;
   processed_at: string | null;
   last_fired_at: string | null;
   created_at: string;
-  payment: { gross_amount_cents: number };
+  refunds: { payment: { gross_amount_cents: number } }[];
 }
 
-function byLatestFire(a: RefundCandidate, b: RefundCandidate): number {
+function totalOf(refund: CheckoutRefund): number {
+  return refund.refunds.reduce(
+    (sum, r) => sum + r.payment.gross_amount_cents,
+    0,
+  );
+}
+
+function byLatestFire(a: CheckoutRefund, b: CheckoutRefund): number {
   if (a.last_fired_at !== b.last_fired_at) {
     if (!a.last_fired_at) return 1;
     if (!b.last_fired_at) return -1;
@@ -22,52 +29,33 @@ export async function findRefundForPurchase(
   purchaseId: string,
   chipRefundId: string | null,
   amountCents: number | null,
-): Promise<{ refundId: number | null } | { error: unknown }> {
-  const { data: attempt, error: attemptError } = await supabaseAdmin
-    .from("checkout_attempts")
-    .select("id")
-    .eq("chip_purchase_id", purchaseId)
-    .maybeSingle();
-  if (attemptError) return { error: attemptError };
-  if (!attempt) return { refundId: null };
-
-  const { data: lines, error: linesError } = await supabaseAdmin
-    .from("payments")
-    .select("id")
-    .eq("checkout_attempt_id", attempt.id);
-  if (linesError) return { error: linesError };
-  const lineIds = (lines ?? []).map((l) => l.id);
-  if (lineIds.length === 0) return { refundId: null };
-
-  const { data: refunds, error: refundsError } = await supabaseAdmin
-    .from("refunds")
+): Promise<{ checkoutRefundId: number | null } | { error: unknown }> {
+  const { data, error } = await supabaseAdmin
+    .from("checkout_refunds")
     .select(
-      "id, chip_refund_id, processed_at, last_fired_at, created_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
+      "id, chip_refund_id, processed_at, last_fired_at, created_at, checkout_attempt:checkout_attempts!checkout_attempt_id!inner(chip_purchase_id), refunds!checkout_refund_id(payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))",
     )
-    .in("payment_id", lineIds);
-  if (refundsError) return { error: refundsError };
-  const all: RefundCandidate[] = refunds ?? [];
+    .eq("checkout_attempt.chip_purchase_id", purchaseId);
+  if (error) return { error };
+  const all: CheckoutRefund[] = data ?? [];
 
   if (chipRefundId) {
     const known = all.find((r) => r.chip_refund_id === chipRefundId);
-    if (known) return { refundId: known.id };
+    if (known) return { checkoutRefundId: known.id };
   }
 
-  const open = all.filter((r) => !r.processed_at);
-  const sameAmount =
-    typeof amountCents === "number"
-      ? open.filter((r) => r.payment.gross_amount_cents === amountCents)
-      : [];
-  const candidates = (sameAmount.length > 0 ? sameAmount : open).sort(
-    byLatestFire,
-  );
-  if (candidates.length > 0) return { refundId: candidates[0].id };
+  const open = all
+    .filter(
+      (r) =>
+        !r.processed_at && (amountCents === null || totalOf(r) === amountCents),
+    )
+    .sort(byLatestFire);
+  if (open.length > 0) return { checkoutRefundId: open[0].id };
 
   const only = all.length === 1 ? all[0] : null;
-  const anotherRefund =
+  const sameRefund =
     only?.processed_at &&
-    chipRefundId &&
-    only.chip_refund_id &&
-    only.chip_refund_id !== chipRefundId;
-  return { refundId: only && !anotherRefund ? only.id : null };
+    (!chipRefundId || !only.chip_refund_id) &&
+    (amountCents === null || totalOf(only) === amountCents);
+  return { checkoutRefundId: only && sameRefund ? only.id : null };
 }

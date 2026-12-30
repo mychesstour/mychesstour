@@ -330,7 +330,7 @@ BEGIN
     VALUES ((v_res->'items'->1->>'registration_id')::uuid, (SELECT current_payment_id FROM registrations WHERE id = (v_res->'items'->1->>'registration_id')::uuid), 'tournament_cancelled')
     RETURNING id INTO v_refund;
 
-  v_res2 := claim_refund_fire(v_refund, interval '30 minutes');
+  v_res2 := claim_refund_fire(test.checkout_refund(v_refund), interval '30 minutes');
   IF NOT (v_res2->>'claimed')::boolean
      OR v_res2->>'original_chip_purchase_id' <> 'cart-purchase-c8'
      OR (v_res2->>'refund_amount_cents')::integer <> v_jun
@@ -338,7 +338,7 @@ BEGIN
      OR (v_res2->>'already_refunded_cents')::integer <> 0 THEN
     RAISE EXCEPTION 'C8 FAIL: claim returned %', v_res2;
   END IF;
-  PERFORM settle_refund(v_refund, 'cart-refund-1', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'cart-refund-1', true);
   IF pg_temp.statuses(v_t) <> 'confirmed,confirmed,confirmed'
      OR (SELECT count(*) FROM test.payment_lines WHERE checkout_attempt_id = v_attempt AND status = 'paid') <> 3
      OR (SELECT count(*) FROM ledger l JOIN refunds rf ON rf.id = l.refund_id
@@ -352,7 +352,7 @@ BEGIN
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES ((v_res->'items'->2->>'registration_id')::uuid, (SELECT current_payment_id FROM registrations WHERE id = (v_res->'items'->2->>'registration_id')::uuid), 'tournament_cancelled')
     RETURNING id INTO v_refund;
-  v_res2 := claim_refund_fire(v_refund, interval '30 minutes');
+  v_res2 := claim_refund_fire(test.checkout_refund(v_refund), interval '30 minutes');
   IF (v_res2->>'already_refunded_cents')::integer <> v_jun THEN
     RAISE EXCEPTION 'C8 FAIL: the second claim saw % already refunded (expected %)', v_res2->>'already_refunded_cents', v_jun;
   END IF;

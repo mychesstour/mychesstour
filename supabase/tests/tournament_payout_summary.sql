@@ -109,7 +109,7 @@ BEGIN
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled')
     RETURNING id INTO v_refund;
-  PERFORM settle_refund(v_refund, 'pv-refund-1', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'pv-refund-1', true);
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
   IF v_row.total_refunded_cents <> 10000 THEN
     RAISE EXCEPTION 'S3 FAIL: total_refunded_cents=% (expected 10000)', v_row.total_refunded_cents;

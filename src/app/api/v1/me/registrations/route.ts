@@ -53,8 +53,7 @@ type RefundRow = {
   payment_id: number;
   created_at: string;
   payment: { gross_amount_cents: number };
-  processed_at: string | null;
-  failed_at: string | null;
+  checkout_refund: { processed_at: string | null; failed_at: string | null };
 };
 
 type RegistrationRow = {
@@ -231,7 +230,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
-      refunds!refunds_registration_id_fkey (payment_id, created_at, processed_at, failed_at, payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
+      refunds!refunds_registration_id_fkey (payment_id, created_at, checkout_refund:checkout_refunds!checkout_refund_id(processed_at, failed_at), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
     )
     .in("player_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
@@ -315,12 +314,12 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
         (row.current_payment?.gross_amount_cents ?? 0) > 0 &&
           !chargedBack.ids.has(row.id),
       ),
-      refund: refund && (refund.processed_at || !chargedBack.ids.has(row.id))
+      refund: refund && (refund.checkout_refund.processed_at || !chargedBack.ids.has(row.id))
         ? {
-            state: refundState(refund),
+            state: refundState(refund.checkout_refund),
             amount_cents: refund.payment.gross_amount_cents,
             created_at: refund.created_at,
-            processed_at: refund.processed_at,
+            processed_at: refund.checkout_refund.processed_at,
           }
         : null,
     };

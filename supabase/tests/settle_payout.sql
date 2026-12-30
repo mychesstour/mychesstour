@@ -246,7 +246,7 @@ BEGIN
   SELECT r.id INTO v_reg FROM registrations r WHERE r.tournament_id = v_t;
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled') RETURNING id INTO v_refund;
-  PERFORM settle_refund(v_refund, 'chip-refund-po', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'chip-refund-po', true);
 
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_t;
   IF v_row.net_revenue_cents <> 0 THEN
@@ -735,7 +735,7 @@ BEGIN
   EXCEPTION WHEN raise_exception THEN
     IF SQLERRM NOT LIKE 'EARLY_PAYOUT_NOT_ALLOWED: refund_pending%' THEN RAISE; END IF;
   END;
-  PERFORM settle_refund(v_refund, 'chip-refund-rv', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'chip-refund-rv', true);
   BEGIN
     PERFORM review_payout_request(v_rq, v_reviewer, 'approve', NULL);
     RAISE EXCEPTION 'V3 FAIL: approved above the collapsed cap';

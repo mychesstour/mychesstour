@@ -402,6 +402,15 @@ BEGIN
 END;
 $$;
 
+-- The CHIP refund (checkout_refunds) a player's refund is part of (#1258).
+CREATE FUNCTION test.checkout_refund(p_refund_id integer)
+RETURNS integer
+LANGUAGE sql
+STABLE
+AS $$
+  SELECT checkout_refund_id FROM public.refunds WHERE id = p_refund_id;
+$$;
+
 -- Ends the hold of the checkout a registration is on: its attempt's due_at
 -- passes, as it would ten minutes after the checkout started.
 CREATE FUNCTION test.lapse_hold(p_registration_id uuid)

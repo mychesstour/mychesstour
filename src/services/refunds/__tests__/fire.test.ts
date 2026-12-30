@@ -60,7 +60,7 @@ describe("fireRefund", () => {
     await fireRefund(1);
 
     expect(mockRpc).toHaveBeenCalledWith("claim_refund_fire", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_min_age: REFUND_STUCK_AFTER_INTERVAL,
     });
     expect(mockRpc.mock.invocationCallOrder[0]).toBeLessThan(
@@ -73,7 +73,7 @@ describe("fireRefund", () => {
 
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-1");
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_chip_refund_id: "refund-pay-1",
       p_paid: true,
     });
@@ -86,7 +86,7 @@ describe("fireRefund", () => {
 
     await expect(fireRefund(1)).resolves.toBe("refunded");
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
     });
@@ -168,7 +168,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
 
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_chip_refund_id: "refund-pay-9",
       p_paid: true,
     });
@@ -295,7 +295,7 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_refund",
-      expect.objectContaining({ p_refund_id: 7, p_chip_refund_id: "refund-pay-kai" }),
+      expect.objectContaining({ p_checkout_refund_id: 7, p_chip_refund_id: "refund-pay-kai" }),
     );
   });
 

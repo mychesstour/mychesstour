@@ -39,7 +39,7 @@ async function handlePost(
   if (!ID_RE.test(id) || Number(id) > MAX_ID) {
     return errorResponse("VALIDATION_ERROR", "Invalid refund ID", 400);
   }
-  const refundId = Number(id);
+  const checkoutRefundId = Number(id);
 
   const claims = await getAuthClaims();
   if (!claims) {
@@ -60,14 +60,14 @@ async function handlePost(
     return errorResponse("FORBIDDEN", "Admin access required", 403);
   }
 
-  const outcome = await fireRefund(refundId, { reconcile: true });
-  console.info(`Admin refund re-fire: admin ${claims.id} re-fired refund ${refundId}: ${outcome}`);
+  const outcome = await fireRefund(checkoutRefundId, { reconcile: true });
+  console.info(`Admin refund re-fire: admin ${claims.id} re-fired checkout refund ${checkoutRefundId}: ${outcome}`);
 
   if (outcome === "not_found") {
     return errorResponse("NOT_FOUND", "Refund not found", 404);
   }
 
-  return NextResponse.json({ data: { refund_id: refundId, outcome } }, { status: 200 });
+  return NextResponse.json({ data: { checkout_refund_id: checkoutRefundId, outcome } }, { status: 200 });
 }
 
 export const POST = withAuditContext("admin.refund.refire", handlePost);

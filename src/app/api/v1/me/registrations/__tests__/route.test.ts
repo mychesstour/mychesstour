@@ -383,8 +383,10 @@ describe("GET /api/v1/me/registrations", () => {
         refunds: [
           {
             created_at: "2026-03-10T00:00:00Z",
-            processed_at: null,
-            failed_at: null,
+            checkout_refund: {
+              processed_at: null,
+              failed_at: null,
+            },
             payment_id: 71,
             payment: { gross_amount_cents: 4000 },
           },
@@ -442,8 +444,10 @@ describe("GET /api/v1/me/registrations", () => {
               payment_id: 70,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
-              processed_at: null,
-              failed_at: null,
+              checkout_refund: {
+                processed_at: null,
+                failed_at: null,
+              },
             },
           ],
         }),
@@ -463,8 +467,10 @@ describe("GET /api/v1/me/registrations", () => {
               payment_id: 71,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
-              processed_at: "2026-03-11T00:00:00Z",
-              failed_at: null,
+              checkout_refund: {
+                processed_at: "2026-03-11T00:00:00Z",
+                failed_at: null,
+              },
             },
           ],
         }),
@@ -491,8 +497,10 @@ describe("GET /api/v1/me/registrations", () => {
               payment_id: 71,
               payment: { gross_amount_cents: 5500 },
               created_at: "2026-03-10T00:00:00Z",
-              processed_at: null,
-              failed_at: failedAt,
+              checkout_refund: {
+                processed_at: null,
+                failed_at: failedAt,
+              },
             },
           ],
         }),

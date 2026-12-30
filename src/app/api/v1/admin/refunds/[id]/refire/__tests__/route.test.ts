@@ -81,7 +81,7 @@ describe("POST /api/v1/admin/refunds/[id]/refire", () => {
     const res = await refire();
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({
-      data: { refund_id: REFUND_ID, outcome: "reconciled" },
+      data: { checkout_refund_id: REFUND_ID, outcome: "reconciled" },
     });
     expect(mockFire).toHaveBeenCalledWith(REFUND_ID, { reconcile: true });
   });

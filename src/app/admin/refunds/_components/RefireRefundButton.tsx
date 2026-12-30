@@ -11,11 +11,11 @@ export interface RefireResult {
 
 // fireRefund's outcome, after a re-fire. `ok` decides the colour.
 const OUTCOMES: Record<string, RefireResult> = {
-  refunded: { ok: true, message: "Refunded. The player has been emailed." },
+  refunded: { ok: true, message: "Refunded. The payer has been emailed." },
   reconciled: {
     ok: true,
     message:
-      "CHIP had already refunded this purchase. It is now recorded as refunded and the player has been emailed.",
+      "CHIP had already refunded this purchase. It is now recorded as refunded and the payer has been emailed.",
   },
   processing: {
     ok: true,
@@ -60,10 +60,10 @@ const OUTCOMES: Record<string, RefireResult> = {
  * takes the refund off the stuck list on refresh, and this button with it.
  */
 export default function RefireRefundButton({
-  refundId,
+  checkoutRefundId,
   onResult,
 }: {
-  refundId: number;
+  checkoutRefundId: number;
   onResult: (result: RefireResult) => void;
 }) {
   const router = useRouter();
@@ -71,7 +71,7 @@ export default function RefireRefundButton({
 
   function refire() {
     startTransition(async () => {
-      const res = await fetch(`/api/v1/admin/refunds/${refundId}/refire`, {
+      const res = await fetch(`/api/v1/admin/refunds/${checkoutRefundId}/refire`, {
         method: "POST",
       });
       const json = await res.json().catch(() => ({}));

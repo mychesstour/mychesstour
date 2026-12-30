@@ -136,7 +136,7 @@ BEGIN
   RAISE NOTICE 'R1 PASS — approve queued full pending refunds for paid players only';
 
   -- ===== R2: settle_refund books the refund on the ledger ====================
-  v_res := settle_refund(v_refund_a, 'chip-refund-a', true);
+  v_res := settle_refund(test.checkout_refund(v_refund_a), 'chip-refund-a', true);
   IF (v_res->>'settled')::boolean IS NOT TRUE
      OR (v_res->>'newly_settled')::boolean IS NOT TRUE
      OR (v_res->>'newly_failed')::boolean IS NOT FALSE THEN
@@ -152,14 +152,14 @@ BEGIN
       v_src.gross_amount_cents, row_to_json(v_ledger);
   END IF;
 
-  IF (SELECT processed_at FROM refunds WHERE id = v_refund_a) IS NULL
-     OR (SELECT chip_refund_id FROM refunds WHERE id = v_refund_a) <> 'chip-refund-a' THEN
+  IF (SELECT processed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a)) IS NULL
+     OR (SELECT chip_refund_id FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a)) <> 'chip-refund-a' THEN
     RAISE EXCEPTION 'R2 FAIL: refund not stamped processed/chip_refund_id';
   END IF;
   RAISE NOTICE 'R2 PASS — settle booked the whole line back as a refund entry';
 
   -- ===== R3: settle_refund is idempotent (no duplicate ledger row) ==========
-  v_res := settle_refund(v_refund_a, 'chip-refund-a-DUP', true);
+  v_res := settle_refund(test.checkout_refund(v_refund_a), 'chip-refund-a-DUP', true);
   IF (v_res->>'already_processed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'R3 FAIL: expected already_processed=true, got %', v_res;
   END IF;
@@ -174,44 +174,44 @@ BEGIN
   RAISE NOTICE 'R3 PASS — duplicate settle is an idempotent no-op';
 
   -- ===== R4: a refund failure books no ledger row, stays pending ============
-  v_res := settle_refund(v_refund_b, 'chip-refund-b', false);
+  v_res := settle_refund(test.checkout_refund(v_refund_b), 'chip-refund-b', false);
   IF (v_res->>'settled')::boolean IS NOT FALSE
      OR (v_res->>'newly_settled')::boolean IS NOT FALSE
      OR (v_res->>'newly_failed')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'R4 FAIL: expected settled/newly_settled=false, newly_failed=true, got %', v_res;
   END IF;
-  SELECT failed_at INTO v_failed_at FROM refunds WHERE id = v_refund_b;
+  SELECT failed_at INTO v_failed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b);
   IF v_failed_at IS NULL THEN
     RAISE EXCEPTION 'R4 FAIL: failed_at not stamped on the first failure';
   END IF;
   IF EXISTS (SELECT 1 FROM ledger WHERE refund_id = v_refund_b) THEN
     RAISE EXCEPTION 'R4 FAIL: a failed refund must not book a ledger row';
   END IF;
-  IF (SELECT processed_at FROM refunds WHERE id = v_refund_b) IS NOT NULL THEN
+  IF (SELECT processed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) IS NOT NULL THEN
     RAISE EXCEPTION 'R4 FAIL: failed refund should stay unprocessed';
   END IF;
   RAISE NOTICE 'R4 PASS — refund failure left pending for retry';
 
   -- ===== R4b: a repeated failure is not "new" (no second failure email) ======
   -- e.g. CHIP redelivering purchase.refund_failure.
-  v_res := settle_refund(v_refund_b, NULL, false);
+  v_res := settle_refund(test.checkout_refund(v_refund_b), NULL, false);
   IF (v_res->>'newly_failed')::boolean IS NOT FALSE THEN
     RAISE EXCEPTION 'R4b FAIL: a repeated failure reported newly_failed, got %', v_res;
   END IF;
-  IF (SELECT failed_at FROM refunds WHERE id = v_refund_b) <> v_failed_at THEN
+  IF (SELECT failed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) <> v_failed_at THEN
     RAISE EXCEPTION 'R4b FAIL: failed_at moved on a repeated failure';
   END IF;
-  IF (SELECT chip_refund_id FROM refunds WHERE id = v_refund_b) <> 'chip-refund-b' THEN
+  IF (SELECT chip_refund_id FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) <> 'chip-refund-b' THEN
     RAISE EXCEPTION 'R4b FAIL: a failure without a CHIP id overwrote the recorded one';
   END IF;
   RAISE NOTICE 'R4b PASS — repeated failure is not reported as new';
 
   -- ===== R5: retry after failure settles; payout summary nets to zero ========
-  v_res := settle_refund(v_refund_b, 'chip-refund-b2', true);
+  v_res := settle_refund(test.checkout_refund(v_refund_b), 'chip-refund-b2', true);
   IF (v_res->>'newly_settled')::boolean IS NOT TRUE THEN
     RAISE EXCEPTION 'R5 FAIL: a retry that clears after a failure must report newly_settled, got %', v_res;
   END IF;
-  IF (SELECT failed_at FROM refunds WHERE id = v_refund_b) IS NULL THEN
+  IF (SELECT failed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) IS NULL THEN
     RAISE EXCEPTION 'R5 FAIL: failed_at should survive the successful retry as history';
   END IF;
   SELECT * INTO v_row FROM tournament_payout_summary WHERE tournament_id = v_tournament;

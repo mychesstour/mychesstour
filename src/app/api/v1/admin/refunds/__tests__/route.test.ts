@@ -27,8 +27,8 @@ import { GET } from "../route";
 import { REFUND_STUCK_AFTER_MINUTES } from "@/lib/refunds/stuck-after";
 
 const STUCK = {
-  refund_id: 1,
-  registration_id: "reg-1",
+  checkout_refund_id: 1,
+  player_names: ["Aina Tan", "Badrul Tan"],
   tournament_id: "t-1",
   tournament_name: "KL Open",
   payer_name: "Aina Tan",
