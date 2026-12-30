@@ -205,18 +205,13 @@ export default function TournamentDetail({
             <InfoRow
               label={tr("timeControl")}
               value={
-                [
-                  t.format?.type ? formatLabel(t.format.type) : "",
-                  t.time_control
-                    ? tChess("timeControl", {
-                        base: t.time_control.base_minutes,
-                        increment: t.time_control.increment_seconds,
-                        delay: t.time_control.delay_seconds,
-                      })
-                    : "",
-                ]
-                  .filter(Boolean)
-                  .join(" · ") || "—"
+                t.time_control
+                  ? tChess("timeControl", {
+                      base: t.time_control.base_minutes,
+                      increment: t.time_control.increment_seconds,
+                      delay: t.time_control.delay_seconds,
+                    })
+                  : "—"
               }
             />
             <InfoRow

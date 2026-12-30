@@ -166,7 +166,7 @@ export default function FilterBar({
         {/* Filter row */}
         <div className="mt-3 flex flex-wrap items-center gap-2.5">
           <MultiSelectDropdown
-            label={t("format")}
+            label={t("timeControl")}
             options={formatOptions}
             selected={formats}
             onChange={onFormatsChange}
