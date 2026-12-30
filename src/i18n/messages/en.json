@@ -2330,7 +2330,9 @@
     },
     "applicationReview": {
       "subject": "{approved, select, yes {{org} is approved on MY Chess Tour} other {Your application for {org} was declined}}",
-      "documentsNote": "Resubmit before {date} and you can keep the documents you uploaded. They are deleted on that date, and after that you would need to upload them again."
+      "documentsNote": "Resubmit before {date} and you can keep the documents you uploaded. They are deleted on that date, and after that you would need to upload them again.",
+      "commissionLine": "Our commission on each paid entry is {terms}.",
+      "sportsBodyNote": "You applied as a sports body, but we couldn't verify that you are a national or state one, so you are on the standard plan. If you think this is wrong, contact {email}."
     },
     "memberRole": {
       "adminLabel": "an admin",

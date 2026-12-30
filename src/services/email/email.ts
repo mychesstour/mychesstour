@@ -823,6 +823,11 @@ export async function sendOrganizerApplicationReviewEmail(
     approved: boolean;
     rejectionReason?: string;
     documentsDeletedAt?: string;
+    pricing?: {
+      plan: PricingPlan;
+      terms: { rate: number; minCents: number } | null;
+      sportsBodyNotVerified: boolean;
+    };
   },
   locale: Locale,
 ) {
@@ -842,6 +847,26 @@ export async function sendOrganizerApplicationReviewEmail(
     )
     .replace(/\{\{applicationsUrl\}\}/g, pageUrl("/my/organizations/applications", locale))
     .replace(/\{\{siteUrl\}\}/g, siteUrl);
+
+  if (params.pricing) {
+    const { plan, terms, sportsBodyNotVerified } = params.pricing;
+    html = html
+      .replace(/\{\{planName\}\}/g, t(`pricingPlan.${plan}`))
+      .replace(
+        /\{\{commissionLine\}\}/g,
+        terms
+          ? t("applicationReview.commissionLine", {
+              terms: formatCommissionTerms(terms, locale),
+            })
+          : t("pricingPlan.commissionUnknown"),
+      )
+      .replace(
+        /\{\{sportsBodyNote\}\}/g,
+        sportsBodyNotVerified
+          ? t("applicationReview.sportsBodyNote", { email: SUPPORT_EMAIL })
+          : "",
+      );
+  }
 
   if (!params.approved) {
     html = html

@@ -63,7 +63,12 @@ const ORG = "22222222-2222-2222-2222-222222222222";
 
 function givenOrg(
   overrides: Record<string, unknown> = {},
-  application: { status: string; review_note?: string | null; reviewed_at?: string | null } = {
+  application: {
+    status: string;
+    review_note?: string | null;
+    reviewed_at?: string | null;
+    entity_type?: string;
+  } = {
     status: "approved",
   },
 ) {
@@ -76,6 +81,9 @@ function givenOrg(
         applications: [
           { id: 1, status: "rejected", review_note: "An earlier rejection" },
           { id: 2, review_note: null, ...application },
+        ],
+        plans: [
+          { id: 1, plan: "standard", created_at: "2026-12-23T04:00:00+00:00" },
         ],
         applicant: { email: "aisha@example.com", first_name: "Aisha" },
         ...overrides,
@@ -91,10 +99,30 @@ beforeEach(() => {
   mockReview.mockResolvedValue(undefined);
   mockInvitation.mockResolvedValue(undefined);
   mockResponse.mockResolvedValue(undefined);
+  mockTerms.mockResolvedValue({ rate: 7, minCents: 200 });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
 describe("notifyApplicationReviewed", () => {
+  it.each([
+    ["a verified sports body", "sports_body", "sports_body", false],
+    ["an unverified sports body", "sports_body", "standard", true],
+    ["a company", "company", "standard", false],
+  ])("tells %s its plan", async (_who, entity_type, plan, notVerified) => {
+    givenOrg(
+      { plans: [{ id: 1, plan, created_at: "2026-12-23T04:00:00+00:00" }] },
+      { status: "approved", entity_type },
+    );
+    await notifyApplicationReviewed(ORG);
+
+    expect(mockTerms).toHaveBeenCalledWith(plan);
+    expect(mockReview.mock.calls[0][1].pricing).toEqual({
+      plan,
+      terms: { rate: 7, minCents: 200 },
+      sportsBodyNotVerified: notVerified,
+    });
+  });
+
   it("emails the applicant and the contact address on approval", async () => {
     givenOrg();
     await notifyApplicationReviewed(ORG);
@@ -106,6 +134,11 @@ describe("notifyApplicationReviewed", () => {
       orgId: ORG,
       approved: true,
       rejectionReason: undefined,
+      pricing: {
+        plan: "standard",
+        terms: { rate: 7, minCents: 200 },
+        sportsBodyNotVerified: false,
+      },
     }, "en");
     expect(mockReview).toHaveBeenCalledWith(
       "club@example.com",

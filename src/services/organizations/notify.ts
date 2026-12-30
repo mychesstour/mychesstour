@@ -17,7 +17,7 @@ import { latestApplication } from "./application";
 import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
 import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
-import type { PricingPlan } from "@/lib/reference/pricing-plan";
+import { latestPlan, type PricingPlan } from "@/lib/reference/pricing-plan";
 import { loadCommissionTerms } from "@/services/commission/schedule";
 
 export async function notifyApplicationReviewed(orgId: string): Promise<void> {
@@ -26,7 +26,8 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       .from("organizations")
       .select(
         `id, name, email,
-         applications:organization_applications(id, status, review_note, reviewed_at),
+         applications:organization_applications(id, status, review_note, reviewed_at, entity_type),
+         plans:organization_pricing_plans(id, plan, created_at),
          applicant:users!created_by(email, locale, ...players!user_id(first_name))`,
       )
       .eq("id", orgId)
@@ -62,6 +63,16 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
       return;
     }
 
+    const plan = latestPlan(org.plans);
+    const pricing = approved
+      ? {
+          plan,
+          terms: await loadCommissionTerms(plan),
+          sportsBodyNotVerified:
+            application.entity_type === "sports_body" && plan === "standard",
+        }
+      : undefined;
+
     await sendToAll(
       recipients,
       (r) =>
@@ -77,6 +88,7 @@ export async function notifyApplicationReviewed(orgId: string): Promise<void> {
               !approved && application.reviewed_at
                 ? rejectedDocumentsDeletedAt(application.reviewed_at)
                 : undefined,
+            pricing,
           },
           r.locale,
         ),
