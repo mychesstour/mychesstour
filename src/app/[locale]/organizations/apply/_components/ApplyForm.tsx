@@ -10,6 +10,7 @@ import {
   FORM_ERROR,
   useShowFirstError,
 } from "@/lib/forms/first-error";
+import { documentGuidance } from "@/lib/organizations/document-guidance";
 import { REJECTED_DOCUMENT_DAYS } from "@/lib/organizations/document-retention";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
 import {
@@ -207,8 +208,8 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     registrationRequired: needsRegistrationNumber(entityType),
     registeredNameLabel: t(`entity.${entityType}.registeredNameLabel`),
     registeredNameHint: t(`entity.${entityType}.registeredNameHint`),
-    docLabel: t(`entity.${entityType}.docLabel`),
   };
+  const guidance = documentGuidance(t, entityType);
 
   function addDocuments(files: FileList | null) {
     if (!files || files.length === 0) return;
@@ -272,7 +273,7 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
     if (documents.length + keptDocuments.length === 0) {
       return {
         field: "kyb_documents",
-        text: t("uploadDoc", { doc: entityConfig.docLabel }),
+        text: t("uploadDoc", { doc: guidance.required }),
       };
     }
     return null;
@@ -816,8 +817,13 @@ export default function ApplyForm({ amend }: { amend?: AmendApplication }) {
             />
             {fieldError("kyb_documents")}
             <p className="font-lato text-text-muted text-xs">
-              {t("docHint", { doc: entityConfig.docLabel })}
+              {t("docHint", { doc: guidance.required })}
             </p>
+            {guidance.helpful && (
+              <p className="font-lato text-text-muted text-xs">
+                {t("docHelpful", { docs: guidance.helpful })}
+              </p>
+            )}
           </div>
         </fieldset>
 

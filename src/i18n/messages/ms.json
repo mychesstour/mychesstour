@@ -1118,7 +1118,8 @@
         "registeredNameLabel": "Nama Berdaftar",
         "registeredNameHint": "Tepat seperti pada pendaftaran Pesuruhjaya Sukan anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
         "registeredNameRequired": "Sila masukkan nama berdaftar anda.",
-        "docLabel": "dokumen pendaftaran Pesuruhjaya Sukan"
+        "docLabel": "sijil pendaftaran daripada Pesuruhjaya Sukan (PJS)",
+        "helpfulDocs": "surat kebenaran, MyKad atau pasport pemohon"
       },
       "company": {
         "label": "Syarikat (Sdn Bhd / Enterprise)",
@@ -1129,7 +1130,8 @@
         "registeredNameLabel": "Nama Syarikat Berdaftar",
         "registeredNameHint": "Tepat seperti pada pendaftaran SSM anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
         "registeredNameRequired": "Sila masukkan nama syarikat berdaftar anda.",
-        "docLabel": "dokumen pendaftaran SSM"
+        "docLabel": "pendaftaran SSM (e-Info atau sijil Seksyen 17)",
+        "helpfulDocs": "surat kebenaran daripada pengarah, MyKad atau pasport pemohon"
       },
       "society": {
         "label": "Pertubuhan / Persatuan",
@@ -1138,7 +1140,8 @@
         "registeredNameLabel": "Nama Pertubuhan Berdaftar",
         "registeredNameHint": "Tepat seperti pada pendaftaran ROS anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
         "registeredNameRequired": "Sila masukkan nama pertubuhan berdaftar anda.",
-        "docLabel": "dokumen pendaftaran ROS"
+        "docLabel": "sijil pendaftaran ROS",
+        "helpfulDocs": "surat kebenaran daripada presiden atau setiausaha, MyKad atau pasport pemohon"
       },
       "institution": {
         "label": "Sekolah, universiti atau institusi lain",
@@ -1147,7 +1150,8 @@
         "registeredNameLabel": "Nama Institusi",
         "registeredNameHint": "Tepat seperti pada kepala surat atau dokumen rasmi anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
         "registeredNameRequired": "Sila masukkan nama institusi anda.",
-        "docLabel": "surat kebenaran berkepala surat institusi"
+        "docLabel": "surat daripada ketua institusi yang mengesahkan pemohon bertanggungjawab",
+        "helpfulDocs": "MyKad atau pasport pemohon"
       },
       "independent": {
         "label": "Penganjur bebas",
@@ -1156,7 +1160,7 @@
         "registeredNameLabel": "Nama Penuh",
         "registeredNameHint": "Tepat seperti pada dokumen pengenalan diri anda. Pembayaran hanya dibuat ke akaun bank atas nama ini.",
         "registeredNameRequired": "Sila masukkan nama penuh anda.",
-        "docLabel": "dokumen pengenalan diri atau surat kebenaran"
+        "docLabel": "MyKad atau pasport"
       }
     },
     "nameTaken": "Organisasi yang diluluskan sudah menggunakan nama ini. Sila pilih nama lain.",
@@ -1203,6 +1207,7 @@
     "uploadedDocument": "Dokumen yang dimuat naik",
     "removeFile": "Buang {file}",
     "docHint": "PDF atau imej, sehingga 5MB setiap satu. Diperlukan: {doc} anda.",
+    "docHelpful": "Juga membantu: {docs}.",
     "agreementAria": "Saya telah membaca dan menerima Perjanjian Penganjur",
     "agreement": "Saya telah membaca dan menerima <link>Perjanjian Penganjur</link> bagi pihak organisasi ini.",
     "agreementHint": "Ia merangkumi cara yuran penyertaan dikutip, cara dan bila pembayaran dibuat, serta apa yang berlaku jika kejohanan dibatalkan selepas anda dibayar.",
