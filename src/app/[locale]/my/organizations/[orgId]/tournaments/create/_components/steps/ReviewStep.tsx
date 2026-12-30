@@ -206,7 +206,7 @@ export default function ReviewStep() {
   const ratingLabels =
     [
       formatData.fideRated ? tChess("fideRated") : null,
-      formatData.mcfRated ? tChess("mcfRated") : null,
+      formatData.nationalRated ? tChess("nationalRated") : null,
     ]
       .filter(Boolean)
       .join(", ") || tChess("unrated");

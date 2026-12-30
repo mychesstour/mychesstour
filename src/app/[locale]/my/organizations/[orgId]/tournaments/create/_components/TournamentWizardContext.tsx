@@ -71,7 +71,7 @@ const initialFormatData: FormatData = {
   registrationDeadline: "",
   maxParticipants: "",
   fideRated: false,
-  mcfRated: false,
+  nationalRated: false,
   restrictions: [],
   ageCutoff: DEFAULT_AGE_CUTOFF,
   schedule: [],

@@ -576,11 +576,11 @@ export default function FormatStep() {
           <input
             type="checkbox"
             className="accent-gold-bright h-4 w-4 cursor-pointer"
-            checked={form.mcfRated}
-            onChange={(e) => field("mcfRated", e.target.checked)}
+            checked={form.nationalRated}
+            onChange={(e) => field("nationalRated", e.target.checked)}
             disabled={isLocked("is_national_rated")}
           />
-          {tChess("mcfRated")}
+          {tChess("nationalRated")}
         </label>
       </div>
 

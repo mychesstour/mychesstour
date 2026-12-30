@@ -38,7 +38,7 @@ const INITIAL: PersistedState = {
     registrationDeadline: "2099-08-25T23:59",
     maxParticipants: 64,
     fideRated: false,
-    mcfRated: true,
+    nationalRated: true,
     restrictions: [],
     ageCutoff: "january_1",
     schedule: Array.from({ length: 12 }, (_, i) => ({

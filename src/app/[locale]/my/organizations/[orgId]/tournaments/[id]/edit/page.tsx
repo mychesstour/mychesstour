@@ -160,7 +160,7 @@ function buildInitialData(t: TournamentForEdit): PersistedState {
       : "",
     maxParticipants: t.max_participants ?? ("" as const),
     fideRated: t.is_fide_rated,
-    mcfRated: t.is_national_rated,
+    nationalRated: t.is_national_rated,
     restrictions,
     ageCutoff: t.age_cutoff ?? DEFAULT_AGE_CUTOFF,
     schedule: toScheduleRows(t.schedule ?? []),

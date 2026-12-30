@@ -308,7 +308,7 @@ describe("generateMetadata", () => {
     });
   });
 
-  it("builds auto description with FIDE and MCF labels when both are rated", async () => {
+  it("builds auto description with FIDE and national labels when both are rated", async () => {
     mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
@@ -325,7 +325,7 @@ describe("generateMetadata", () => {
     });
 
     expect(result.description).toContain(" FIDE rated.");
-    expect(result.description).toContain(" MCF rated.");
+    expect(result.description).toContain(" National rated.");
   });
 
   it("builds auto description without rating labels when neither is rated", async () => {
@@ -345,7 +345,7 @@ describe("generateMetadata", () => {
     });
 
     expect(result.description).not.toContain("FIDE rated");
-    expect(result.description).not.toContain("MCF rated");
+    expect(result.description).not.toContain("National rated");
   });
 
   it("includes openGraph article type and twitter summary card when tournament exists", async () => {

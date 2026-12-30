@@ -157,12 +157,12 @@ describe("rating badges", () => {
     expect(html).toContain("FIDE");
   });
 
-  it("shows MCF badge when MCF rated", () => {
+  it("shows national badge when national rated", () => {
     const html = render({ is_fide_rated: false, is_national_rated: true });
-    expect(html).toContain("MCF");
+    expect(html).toContain("National Rated");
   });
 
-  it("shows Unrated badge when neither FIDE nor MCF rated", () => {
+  it("shows Unrated badge when neither FIDE nor national rated", () => {
     const html = render({ is_fide_rated: false, is_national_rated: false });
     expect(html).toContain("Unrated");
   });

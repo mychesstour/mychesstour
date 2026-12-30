@@ -260,7 +260,7 @@
   /* Format / rating badges */
   .badge-format,
   .badge-fide,
-  .badge-mcf,
+  .badge-national,
   .badge-unrated,
   .badge-open {
     @apply font-cinzel rounded-md px-2 py-1 text-xs font-bold tracking-widest uppercase;
@@ -271,7 +271,7 @@
   .badge-fide {
     @apply bg-info-bg text-info border-info-border;
   }
-  .badge-mcf {
+  .badge-national {
     @apply bg-purple-bg text-purple border-purple-border;
   }
   .badge-unrated {

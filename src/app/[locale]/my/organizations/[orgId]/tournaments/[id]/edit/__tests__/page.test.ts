@@ -296,7 +296,7 @@ describe("EditTournamentPage hydration", () => {
         registrationDeadline: "2099-12-01T00:00",
         maxParticipants: 64,
         fideRated: true,
-        mcfRated: false,
+        nationalRated: false,
       },
       prizesData: {
         categories: [

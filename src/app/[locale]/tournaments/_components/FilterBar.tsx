@@ -130,7 +130,7 @@ export default function FilterBar({
   }));
   const ratingOptions = [
     { value: "fide", label: tChess("fideRated") },
-    { value: "mcf", label: tChess("mcfRated") },
+    { value: "national", label: tChess("nationalRated") },
     { value: "unrated", label: tChess("unrated") },
   ];
   const stateOptions = allStates.map((s) => ({ value: s, label: s }));

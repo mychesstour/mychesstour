@@ -156,10 +156,10 @@ function filterTournaments(
 
     if (ratings.length > 0) {
       const matchFide = ratings.includes("fide") && t.is_fide_rated;
-      const matchMcf = ratings.includes("mcf") && t.is_national_rated;
+      const matchNational = ratings.includes("national") && t.is_national_rated;
       const matchUnrated =
         ratings.includes("unrated") && !t.is_fide_rated && !t.is_national_rated;
-      if (!matchFide && !matchMcf && !matchUnrated) return false;
+      if (!matchFide && !matchNational && !matchUnrated) return false;
     }
 
     if (dateFilter === "this-week") {
@@ -335,9 +335,9 @@ describe("rating filter", () => {
     is_fide_rated: true,
     is_national_rated: false,
   });
-  const mcf = makeTournament({
+  const national = makeTournament({
     id: "2",
-    name: "MCF",
+    name: "National",
     is_fide_rated: false,
     is_national_rated: true,
   });
@@ -353,16 +353,16 @@ describe("rating filter", () => {
     is_fide_rated: false,
     is_national_rated: false,
   });
-  const all = [fide, mcf, both, unrated];
+  const all = [fide, national, both, unrated];
 
   it("returns only FIDE-rated when 'fide' is selected", () => {
     const result = filterTournaments(all, { ratings: ["fide"] });
     expect(result.map((t) => t.name)).toEqual(["FIDE", "Both"]);
   });
 
-  it("returns only MCF-rated when 'mcf' is selected", () => {
-    const result = filterTournaments(all, { ratings: ["mcf"] });
-    expect(result.map((t) => t.name)).toEqual(["MCF", "Both"]);
+  it("returns only national-rated when 'national' is selected", () => {
+    const result = filterTournaments(all, { ratings: ["national"] });
+    expect(result.map((t) => t.name)).toEqual(["National", "Both"]);
   });
 
   it("returns only unrated tournaments when 'unrated' is selected", () => {
@@ -793,7 +793,7 @@ describe("combined filters", () => {
   it("applies format, rating, and date filters together", () => {
     const result = filterTournaments(tournaments, {
       formats: ["rapid"],
-      ratings: ["mcf"],
+      ratings: ["national"],
       dateFilter: "this-month",
       today: TODAY,
     });
@@ -893,9 +893,9 @@ describe("rating filter — component level", () => {
     is_fide_rated: true,
     is_national_rated: false,
   });
-  const mcf = makeTournament({
+  const national = makeTournament({
     id: "2",
-    name: "MCF Open",
+    name: "National Open",
     is_fide_rated: false,
     is_national_rated: true,
   });
@@ -912,9 +912,12 @@ describe("rating filter — component level", () => {
     expect(html).not.toContain("Unrated Open");
   });
 
-  it("shows MCF-rated tournament when 'mcf' is selected", () => {
-    const html = renderWithFilters({ ratings: ["mcf"] }, [mcf, unrated]);
-    expect(html).toContain("MCF Open");
+  it("shows national-rated tournament when 'national' is selected", () => {
+    const html = renderWithFilters({ ratings: ["national"] }, [
+      national,
+      unrated,
+    ]);
+    expect(html).toContain("National Open");
     expect(html).not.toContain("Unrated Open");
   });
 
@@ -929,14 +932,14 @@ describe("rating filter — component level", () => {
     expect(html).toContain("No tournaments match your current filters.");
   });
 
-  it("shows both FIDE and MCF tournaments when both ratings are selected", () => {
-    const html = renderWithFilters({ ratings: ["fide", "mcf"] }, [
+  it("shows both FIDE and national tournaments when both ratings are selected", () => {
+    const html = renderWithFilters({ ratings: ["fide", "national"] }, [
       fide,
-      mcf,
+      national,
       unrated,
     ]);
     expect(html).toContain("FIDE Open");
-    expect(html).toContain("MCF Open");
+    expect(html).toContain("National Open");
     expect(html).not.toContain("Unrated Open");
   });
 });
