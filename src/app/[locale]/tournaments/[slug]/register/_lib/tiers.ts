@@ -14,7 +14,7 @@ import {
 } from "@/app/[locale]/tournaments/utils";
 import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { missingRequiredDetails } from "@/lib/profile/required-details";
-import { countryName, nationalityMatches } from "@/lib/reference/countries";
+import { nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
 import type { CompletableField } from "./details";
 
@@ -24,6 +24,7 @@ type IneligibilityKey =
 export interface Ineligibility {
   key: IneligibilityKey;
   values?: Record<string, string | number>;
+  country?: string;
 }
 
 export interface TierOption {
@@ -63,11 +64,8 @@ export function checkHardEligibility(
     restrictions?.nationality != null &&
     profile?.nationality != null &&
     !nationalityMatches(restrictions.nationality, profile.nationality)
-  ) {
-    const label =
-      countryName(restrictions.nationality);
-    return { key: "tournamentNationality", values: { country: label } };
-  }
+  )
+    return { key: "tournamentNationality", country: restrictions.nationality };
 
   if (
     fee.titles?.length &&
@@ -90,7 +88,7 @@ export function checkHardEligibility(
   )
     return {
       key: "nationality",
-      values: { country: countryName(fee.nationality) },
+      country: fee.nationality,
     };
 
   if (fee.tier === "oku" && profile?.oku_verified !== true)

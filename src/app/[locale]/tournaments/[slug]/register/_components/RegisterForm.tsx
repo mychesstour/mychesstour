@@ -26,6 +26,7 @@ import DetailsForm, {
 } from "./DetailsForm";
 import type { CompletableField } from "../_lib/details";
 import { useFeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
+import { countryName } from "@/lib/reference/countries";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { ageCountingOf } from "@/lib/tournaments/age-cutoff";
 import OkuPrizeNote from "@/app/[locale]/tournaments/_components/OkuPrizeNote";
@@ -197,6 +198,7 @@ export default function RegisterForm({
         const eligibilityError = ineligibility
           ? tIneligible(ineligibility.key, {
               ...ineligibility.values,
+              country: countryName(ineligibility.country, locale) ?? "",
               date: formatCalendarDate(ageCounting.date, undefined, locale),
             })
           : null;

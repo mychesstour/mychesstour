@@ -1,9 +1,9 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
-import { countryByCode } from "@/lib/reference/countries";
+import { countryByCode, countryName } from "@/lib/reference/countries";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
 
 interface StatCardProps {
@@ -32,6 +32,7 @@ interface Props {
 export default function PublicProfile({ profile, isOwner }: Props) {
   const t = useTranslations("PublicProfile");
   const tChess = useTranslations("Chess");
+  const locale = useLocale();
   const initials =
     `${profile.first_name[0] ?? ""}${profile.last_name[0] ?? ""}`.toUpperCase() ||
     "?";
@@ -45,6 +46,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
 
   const country = countryByCode(profile.nationality);
   const countryCode = country?.alpha2.toLowerCase();
+  const countryLabel = countryName(country?.alpha2, locale) ?? undefined;
 
   return (
     <div className="mx-auto max-w-2xl px-6 py-8">
@@ -80,15 +82,15 @@ export default function PublicProfile({ profile, isOwner }: Props) {
             {country && countryCode && (
               <span
                 className="ml-2 inline-flex items-center align-middle"
-                title={country.name}
+                title={countryLabel}
               >
                 <CircleFlag
                   countryCode={countryCode}
                   height={18}
                   className="size-6"
-                  title={country.name}
+                  title={countryLabel}
                 />
-                <span className="sr-only">{country.name}</span>
+                <span className="sr-only">{countryLabel}</span>
               </span>
             )}
           </h1>

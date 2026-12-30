@@ -42,6 +42,7 @@ function fmtDateTime(local: string, timeZone: string, locale: Locale): string {
 function tierSubLabel(
   tier: FeeTier,
   t: ReturnType<typeof useTranslations<"Wizard.review">>,
+  locale: Locale,
 ): string {
   switch (tier.type) {
     case "titled_players":
@@ -57,7 +58,7 @@ function tierSubLabel(
       }
       return "";
     case "nationality":
-      return tier.nationality ? countryName(tier.nationality) : "";
+      return tier.nationality ? countryName(tier.nationality, locale) : "";
     case "oku":
       return "";
   }
@@ -265,7 +266,7 @@ export default function ReviewStep() {
     ...feesData.tiers.map((tier) => ({
       id: tier.id,
       label: tWizard(`tierTypes.${tier.type}`),
-      subLabel: tierSubLabel(tier, t),
+      subLabel: tierSubLabel(tier, t, locale),
       prices: pricesOf(feesData, tier),
     })),
   ];

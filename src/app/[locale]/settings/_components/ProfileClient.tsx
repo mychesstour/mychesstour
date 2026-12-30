@@ -674,7 +674,7 @@ export default function ProfileClient({ profile }: Props) {
             ) : (
               <LockedField
                 label={t("nationality")}
-                value={countryName(current.nationality) ?? ""}
+                value={countryName(current.nationality, locale) ?? ""}
               />
             )}
 
@@ -845,7 +845,7 @@ export default function ProfileClient({ profile }: Props) {
             />
             <ProfileField
               label={t("nationality")}
-              value={countryName(current.nationality) ?? ""}
+              value={countryName(current.nationality, locale) ?? ""}
             />
             <ProfileField
               label={tIdentity("document")}

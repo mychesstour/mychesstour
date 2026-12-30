@@ -1,7 +1,7 @@
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
-import { countryByCode } from "@/lib/reference/countries";
+import { countryByCode, countryName } from "@/lib/reference/countries";
 import type { StartingRankPlayer } from "../types";
 
 const SUBGRID = "col-span-full grid grid-cols-subgrid";
@@ -74,6 +74,7 @@ export default function StartingRankTab({
   isAuthenticated,
   isNationalRated,
 }: Props) {
+  const locale = useLocale();
   const t = useTranslations("StartingRank");
   if (!canViewStartingRank) {
     return (
@@ -120,6 +121,7 @@ export default function StartingRankTab({
           <div role="rowgroup" className={SUBGRID}>
             {startingRank.map((player) => {
               const country = countryByCode(player.nationality);
+              const countryLabel = countryName(country?.alpha2, locale) ?? undefined;
               return (
                 <div
                   key={player.player_id}
@@ -135,17 +137,17 @@ export default function StartingRankTab({
                     {country ? (
                       <span
                         className="inline-flex align-middle"
-                        title={country.name}
+                        title={countryLabel}
                       >
                         <CircleFlag
                           countryCode={country.alpha2.toLowerCase()}
                           height={18}
                           className="size-5"
-                          title={country.name}
+                          title={countryLabel}
                           alt=""
                           aria-hidden="true"
                         />
-                        <span className="sr-only">{country.name}</span>
+                        <span className="sr-only">{countryLabel}</span>
                       </span>
                     ) : player.nationality ? (
                       <span className="font-lato text-xs text-text-muted">
