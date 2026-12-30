@@ -25,6 +25,10 @@ export function prizeOptions(
   );
 }
 
+export function lastExportDay(endDate: string): string {
+  return addCalendarDays(endDate, RESULTS_CORRECTION_DAYS);
+}
+
 export type ResultsWindow =
   | { state: "not_finished"; opensOn: string }
   | { state: "open"; finalAfter: string }

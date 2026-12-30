@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest, NextResponse } from "next/server";
 
 const { tournamentBuilder, mockFrom, mockAuthorize, mockLoadRoster } =
@@ -50,6 +50,8 @@ const TOURNAMENT = {
   time_control_category: "rapid",
   rounds: 7,
   format: "swiss",
+  end_date: "2026-11-10",
+  timezone: "Asia/Kuala_Lumpur",
 };
 
 const ENTRIES = [
@@ -116,12 +118,37 @@ function sheetRows(workbook: string): string[][] {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-11-12T23:59:00+08:00"));
   mockAuthorize.mockResolvedValue({ ok: true, userId: "u-admin" });
   tournamentBuilder.result = { data: TOURNAMENT, error: null };
   mockLoadRoster.mockResolvedValue({ ok: true, entries: ENTRIES });
 });
 
+afterEach(() => vi.useRealTimers());
+
 describe("GET participants/export", () => {
+  it("is refused from the 3rd day after the tournament, without reading the players", async () => {
+    vi.setSystemTime(new Date("2026-11-13T00:00:00+08:00"));
+    const res = await call();
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toEqual({
+      code: "PARTICIPANT_EXPORT_CLOSED",
+      message:
+        "The participant list could be exported until 12 Nov 2026. The results are final now.",
+    });
+    expect(mockLoadRoster).not.toHaveBeenCalled();
+  });
+
+  it("goes by the tournament's time zone", async () => {
+    vi.setSystemTime(new Date("2026-11-13T00:00:00+08:00"));
+    tournamentBuilder.result = {
+      data: { ...TOURNAMENT, timezone: "Europe/London" },
+      error: null,
+    };
+    expect((await call()).status).toBe(200);
+  });
+
   it("downloads an Excel workbook, never cached", async () => {
     const res = await call();
 

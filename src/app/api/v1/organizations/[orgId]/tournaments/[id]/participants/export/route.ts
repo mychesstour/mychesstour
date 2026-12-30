@@ -6,7 +6,12 @@ import { swissManagerRows } from "@/lib/export/swiss-manager";
 import { slugify } from "@/lib/tournaments/slugs";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { NextRequest, NextResponse } from "next/server";
-import { errorText, withRequestLocale } from "@/i18n/api-locale";
+import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
+import {
+  formatCalendarDate,
+  getTodayInTimeZone,
+} from "@/lib/tournaments/datetime";
+import { lastExportDay, resultsWindow } from "@/lib/tournaments/winners";
 
 async function handleGet(
   _request: NextRequest,
@@ -25,7 +30,7 @@ async function handleGet(
   const supabase = await createClient();
   const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
-    .select("id, name, slug, time_control_category")
+    .select("id, name, slug, time_control_category, end_date, timezone")
     .eq("id", id)
     .eq("organization_id", orgId)
     .single();
@@ -45,6 +50,28 @@ async function handleGet(
     return internalErrorResponse(
       "GET /api/v1/organizations/[orgId]/tournaments/[id]/participants/export: tErr",
       tErr,
+    );
+  }
+
+  const { end_date: endDate, timezone } = tournament;
+  if (
+    endDate &&
+    resultsWindow(endDate, getTodayInTimeZone(timezone)).state === "final"
+  ) {
+    return NextResponse.json(
+      {
+        error: {
+          code: "PARTICIPANT_EXPORT_CLOSED",
+          message: errorText("participantExportClosed", {
+            date: formatCalendarDate(
+              lastExportDay(endDate),
+              undefined,
+              apiLocale(),
+            ),
+          }),
+        },
+      },
+      { status: 403 },
     );
   }
 
