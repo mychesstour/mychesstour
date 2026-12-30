@@ -18,8 +18,7 @@ import { nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
 import type { CompletableField, IdField } from "./details";
 
-type IneligibilityKey =
-  keyof (typeof messages)["Register"]["ineligible"];
+type IneligibilityKey = keyof (typeof messages)["Register"]["ineligible"];
 
 export interface Ineligibility {
   key: IneligibilityKey;
@@ -162,8 +161,8 @@ export function getOptionalProfileFields(
   tournament: Pick<TournamentDetail, "is_national_rated">,
   profile: PlayerProfile | null,
 ): IdField[] {
-  return tournament.is_national_rated && profile?.national_id == null
-    ? ["national_id"]
+  return tournament.is_national_rated && profile?.national_rating_id == null
+    ? ["national_rating_id"]
     : [];
 }
 

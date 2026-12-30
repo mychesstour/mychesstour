@@ -13,9 +13,9 @@ import type {
 import { errorText } from "@/i18n/api-locale";
 import { ratingColumnsOf, type RatedProfile } from "@/lib/fide/rating";
 import {
-  nationalIdsOf,
-  type NationalId,
-  type NationalIdRow,
+  nationalRatingIdsOf,
+  type NationalRatingId,
+  type NationalRatingIdRow,
 } from "@/lib/national-ratings/ids";
 import type { IdentityOnFile } from "@/lib/identity/document";
 import {
@@ -37,7 +37,7 @@ interface DependentProfile extends IdentityOnFile {
   fide_id: number | null;
   fide_rating_verified: boolean;
   title: ChessTitle | null;
-  national_ids: NationalId[];
+  national_rating_ids: NationalRatingId[];
   oku_status: OkuStatus;
   oku_review_note: string | null;
   oku_prize_consent: boolean;
@@ -66,7 +66,7 @@ interface DependentRow {
     | (Omit<
         DependentProfile,
         | "title"
-        | "national_ids"
+        | "national_rating_ids"
         | "oku_status"
         | "oku_review_note"
         | "oku_prize_consent"
@@ -74,7 +74,7 @@ interface DependentRow {
         RatedProfile & {
           oku: OkuVerificationRow | null;
           consents: OkuConsentRow[];
-          national_ids: NationalIdRow[];
+          national_rating_ids: NationalRatingIdRow[];
           id: string;
           first_name: string;
           last_name: string;
@@ -87,7 +87,7 @@ interface DependentRow {
 const DEPENDENT_SELECT = `id, relationship, basis, authorisation_method,
   created_at,
   dependent:players!dependent_player_id(id, first_name, last_name, user_id,
-    ...player_details(contact_email, date_of_birth, id_type, id_last4), gender, nationality, fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), oku:oku_verifications(status, review_note), consents:sensitive_data_consents(id, version, withdrawn_at),
+    ...player_details(contact_email, date_of_birth, id_type, id_last4), gender, nationality, fide_id, fide_rating_verified, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), oku:oku_verifications(status, review_note), consents:sensitive_data_consents(id, version, withdrawn_at),
     fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title))`;
 
 function toDependentView(row: DependentRow): DependentView | null {
@@ -113,7 +113,7 @@ function toDependentView(row: DependentRow): DependentView | null {
     fide_id: profile.fide_id ?? null,
     fide_rating_verified: profile.fide_rating_verified,
     title: ratings.title,
-    national_ids: nationalIdsOf(profile.national_ids),
+    national_rating_ids: nationalRatingIdsOf(profile.national_rating_ids),
     oku_status: okuStatusOf(profile.oku),
     oku_review_note: okuReviewNoteOf(profile.oku),
     oku_prize_consent: okuPrizeConsentOf(profile.consents),

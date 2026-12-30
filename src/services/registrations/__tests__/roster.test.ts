@@ -169,10 +169,10 @@ describe("loadRoster", () => {
             oku_verified: true,
             fide_id: 5701234,
             fide_rating_verified: true,
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 1234,
+                national_rating_id: 1234,
                 verified: true,
                 current: { rating: 1690 },
               },
@@ -228,8 +228,8 @@ describe("loadRoster", () => {
           fide_rating_verified: true,
           fide_federation: "FID",
           fide_rating: 1750,
-          national_id: 1234,
-          national_id_verified: true,
+          national_rating_id: 1234,
+          national_rating_verified: true,
           national_rating: 1690,
           tier: "standard",
           status: "confirmed",
@@ -253,8 +253,8 @@ describe("loadRoster", () => {
           fide_rating_verified: false,
           fide_federation: null,
           fide_rating: null,
-          national_id: null,
-          national_id_verified: false,
+          national_rating_id: null,
+          national_rating_verified: false,
           national_rating: null,
           tier: "age_based",
           status: "pending_payment",
@@ -295,7 +295,7 @@ describe("loadRoster", () => {
     });
   });
 
-  it("reads the national ID of the tournament's country only", async () => {
+  it("reads the national rating ID of the tournament's country only", async () => {
     builders.registrations.result = {
       data: [
         {
@@ -307,10 +307,10 @@ describe("loadRoster", () => {
           player: {
             first_name: "Alice",
             last_name: "Tan",
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 1234,
+                national_rating_id: 1234,
                 verified: true,
                 current: { rating: 1690 },
               },
@@ -323,8 +323,8 @@ describe("loadRoster", () => {
     expect(await loadRoster(TOUR_ID, "rapid", "SG")).toMatchObject({
       entries: [
         {
-          national_id: null,
-          national_id_verified: false,
+          national_rating_id: null,
+          national_rating_verified: false,
           national_rating: null,
         },
       ],

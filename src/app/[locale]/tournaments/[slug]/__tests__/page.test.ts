@@ -491,10 +491,10 @@ describe("fetchStartingRank coverage", () => {
             fide_id: 111,
             fide_rating: { rapid: 1800, standard: 1850 },
             nationality: "Malaysia",
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 9001,
+                national_rating_id: 9001,
                 verified: true,
                 current: { rating: null },
               },
@@ -529,7 +529,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: { blitz: 1600 },
             nationality: null,
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
         ],
@@ -560,10 +560,10 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: "Singapore",
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 9002,
+                national_rating_id: 9002,
                 verified: true,
                 current: { rating: 1200 },
               },
@@ -596,7 +596,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: { rapid: 1500 },
             nationality: "Malaysia",
-            national_ids: [],
+            national_rating_ids: [],
             gender: "male",
           },
           {
@@ -605,7 +605,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: null,
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -614,7 +614,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: 99,
             fide_rating: { rapid: 2600 },
             nationality: "Russia",
-            national_ids: [],
+            national_rating_ids: [],
             gender: "male",
           },
         ],
@@ -645,7 +645,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: 5551234,
             fide_rating: { standard: 2250 },
             nationality: "Malaysia",
-            national_ids: [],
+            national_rating_ids: [],
             gender: "female",
           },
         ],
@@ -670,7 +670,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: null,
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -679,10 +679,10 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: "Malaysia",
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 9999,
+                national_rating_id: 9999,
                 verified: true,
                 current: { rating: 1400 },
               },
@@ -717,7 +717,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: 111,
             fide_rating: { rapid: 1800 },
             nationality: "Malaysia",
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -726,7 +726,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: null,
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -735,10 +735,10 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: "Malaysia",
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 8888,
+                national_rating_id: 8888,
                 verified: true,
                 current: { rating: 1300 },
               },
@@ -769,7 +769,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: null,
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -778,7 +778,7 @@ describe("fetchStartingRank coverage", () => {
             fide_id: null,
             fide_rating: null,
             nationality: null,
-            national_ids: [],
+            national_rating_ids: [],
             gender: null,
           },
         ],

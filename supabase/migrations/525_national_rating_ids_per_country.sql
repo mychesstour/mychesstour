@@ -1,60 +1,61 @@
 -- =============================================================================
--- 525 — One national ID per country (#1247)
+-- 525 — One national rating ID per country (#1247)
 --
 -- A player can belong to several national federations, each with its own id and
 -- rating. The one id on players becomes a row per country in
--- player_national_ids. A national-rated tournament uses the player's id and
--- rating of its venue's country.
+-- player_national_rating_ids. A national-rated tournament uses the player's id
+-- and rating of its venue's country.
 --
 -- MCF is one federation among others, so current_mcf_rating and the policy on
--- national_ratings get the general name.
+-- national_ratings get the general name. It's called a national rating id
+-- throughout, because "national id" can be read as an identity card number.
 -- =============================================================================
 
 SET LOCAL lock_timeout = '10s';
 
 -- updated_at is when the id was last changed or verified. Of two players with
--- the same unverified id, the older row gets it (verify_national_ids).
-CREATE TABLE player_national_ids (
-  player_id   uuid NOT NULL,
-  country     char(2) NOT NULL,
-  national_id integer NOT NULL,
-  verified    boolean NOT NULL DEFAULT false,
-  updated_at  timestamptz NOT NULL DEFAULT now(),
+-- the same unverified id, the older row gets it (verify_national_rating_ids).
+CREATE TABLE player_national_rating_ids (
+  player_id          uuid NOT NULL,
+  country            char(2) NOT NULL,
+  national_rating_id integer NOT NULL,
+  verified           boolean NOT NULL DEFAULT false,
+  updated_at         timestamptz NOT NULL DEFAULT now(),
 
-  CONSTRAINT player_national_ids_pkey PRIMARY KEY (player_id, country),
-  CONSTRAINT player_national_ids_player_id_fkey FOREIGN KEY (player_id)
+  CONSTRAINT player_national_rating_ids_pkey PRIMARY KEY (player_id, country),
+  CONSTRAINT player_national_rating_ids_player_id_fkey FOREIGN KEY (player_id)
     REFERENCES players(id) ON DELETE CASCADE,
-  CONSTRAINT chk_player_national_ids_country_iso CHECK (country ~ '^[A-Z]{2}$'),
-  CONSTRAINT chk_player_national_ids_national_id_positive CHECK (national_id > 0)
+  CONSTRAINT chk_player_national_rating_ids_country_iso CHECK (country ~ '^[A-Z]{2}$'),
+  CONSTRAINT chk_player_national_rating_ids_national_rating_id_positive CHECK (national_rating_id > 0)
 );
 
 -- An id is unique in its country once verified: a mistyped number must not stop
 -- its real owner from adding it (503).
-CREATE UNIQUE INDEX uq_player_national_ids_verified
-  ON player_national_ids (country, national_id)
+CREATE UNIQUE INDEX uq_player_national_rating_ids_verified
+  ON player_national_rating_ids (country, national_rating_id)
   WHERE verified;
 
 -- Until now the player added first got the id, so their date is kept.
-INSERT INTO player_national_ids (player_id, country, national_id, verified, updated_at)
+INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified, updated_at)
 SELECT id, national_rating_country, national_rating_id, national_rating_verified, created_at
 FROM players
 WHERE national_rating_id IS NOT NULL;
 
 CREATE TRIGGER set_updated_at
-  BEFORE UPDATE ON player_national_ids
+  BEFORE UPDATE ON player_national_rating_ids
   FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 CREATE TRIGGER audit_trail
-  AFTER INSERT OR UPDATE OR DELETE ON player_national_ids
+  AFTER INSERT OR UPDATE OR DELETE ON player_national_rating_ids
   FOR EACH ROW EXECUTE FUNCTION audit_trigger_func('player_id');
 
-ALTER TABLE player_national_ids ENABLE ROW LEVEL SECURITY;
+ALTER TABLE player_national_rating_ids ENABLE ROW LEVEL SECURITY;
 
 -- Part of the public profile, so it follows players: hidden when the account is
 -- soft-deleted. The subquery runs under the caller's own access.
-CREATE POLICY "Viewers of a player can view their national ids"
-ON player_national_ids FOR SELECT
-USING (EXISTS (SELECT 1 FROM players p WHERE p.id = player_national_ids.player_id));
+CREATE POLICY "Viewers of a player can view their national rating ids"
+ON player_national_rating_ids FOR SELECT
+USING (EXISTS (SELECT 1 FROM players p WHERE p.id = player_national_rating_ids.player_id));
 
 ALTER POLICY "Anyone can view MCF ratings" ON national_ratings
   RENAME TO "Anyone can view national ratings";
@@ -63,14 +64,14 @@ ALTER POLICY "Anyone can view MCF ratings" ON national_ratings
 ALTER POLICY "Users can view own account audit logs" ON audit_logs
 USING (
   (table_name = 'users' AND record_id = (SELECT auth.uid())::text)
-  OR (table_name IN ('players', 'player_details', 'player_national_ids')
+  OR (table_name IN ('players', 'player_details', 'player_national_rating_ids')
       AND record_id = app_player_id()::text)
 );
 
--- The latest rating of one national id, as a PostgREST computed relationship:
--- `player_national_ids(..., current:current_national_rating(rating))`. An
+-- The latest rating of one national rating id, as a PostgREST computed relationship:
+-- `player_national_rating_ids(..., current:current_national_rating(rating))`. An
 -- unverified id has none: it may be listed, but as somebody else.
-CREATE FUNCTION current_national_rating(player_national_ids)
+CREATE FUNCTION current_national_rating(player_national_rating_ids)
 RETURNS SETOF national_ratings
 LANGUAGE sql
 STABLE
@@ -80,18 +81,20 @@ AS $$
   SELECT r.*
   FROM national_ratings r
   WHERE $1.verified
-    AND r.id = $1.national_id
+    AND r.id = $1.national_rating_id
     AND r.country = $1.country
   ORDER BY r.month DESC
   LIMIT 1;
 $$;
+
+ALTER FUNCTION verify_national_ids(text, jsonb) RENAME TO verify_national_rating_ids;
 
 -- Marks the given players' ids as verified and returns how many it marked.
 -- p_claims: [{"player_id": "...", "id": 261200098}, ...], those whose name the
 -- app has matched against the list. An id changed since then is left alone, and
 -- so is one another player has verified. Of two players with the same id and a
 -- matching name, the one who added it first gets it.
-CREATE OR REPLACE FUNCTION verify_national_ids(p_country text, p_claims jsonb)
+CREATE OR REPLACE FUNCTION verify_national_rating_ids(p_country text, p_claims jsonb)
 RETURNS integer
 LANGUAGE plpgsql
 SET search_path = public
@@ -99,20 +102,20 @@ AS $$
 DECLARE
   v_verified integer;
 BEGIN
-  UPDATE player_national_ids n
+  UPDATE player_national_rating_ids n
   SET verified = true
   FROM (
     SELECT DISTINCT ON (c.id) f.player_id
     FROM jsonb_to_recordset(p_claims) AS c(player_id uuid, id integer)
-    JOIN player_national_ids f ON f.player_id = c.player_id AND f.country = p_country
-    WHERE f.national_id = c.id
+    JOIN player_national_rating_ids f ON f.player_id = c.player_id AND f.country = p_country
+    WHERE f.national_rating_id = c.id
       AND NOT f.verified
       AND EXISTS (
         SELECT 1 FROM national_players l WHERE l.id = c.id AND l.country = p_country
       )
       AND NOT EXISTS (
-        SELECT 1 FROM player_national_ids o
-        WHERE o.national_id = c.id AND o.country = p_country AND o.verified
+        SELECT 1 FROM player_national_rating_ids o
+        WHERE o.national_rating_id = c.id AND o.country = p_country AND o.verified
       )
     ORDER BY c.id, f.updated_at, f.player_id
   ) due
@@ -330,7 +333,7 @@ BEGIN
       END IF;
       IF v_rating IS NULL AND NOT v_t.is_fide_rated THEN
         SELECT r.rating INTO v_rating
-        FROM player_national_ids n, current_national_rating(n) r
+        FROM player_national_rating_ids n, current_national_rating(n) r
         WHERE n.player_id = v_player_id AND n.country = v_t.venue_country;
       END IF;
     END IF;
@@ -423,7 +426,7 @@ BEGIN
 END;
 $$;
 
--- As in 523 (#1258), and a player's national ids go with the account.
+-- As in 523 (#1258), and a player's national rating ids go with the account.
 CREATE OR REPLACE FUNCTION purge_account_audit_logs(p_user_id uuid)
 RETURNS TABLE (rows_deleted integer, rows_anonymised integer, changed_by_cleared integer)
 LANGUAGE plpgsql
@@ -480,7 +483,7 @@ BEGIN
   DELETE FROM audit_logs a
   WHERE (a.table_name IN ('users', 'user_global_roles', 'organization_staff')
          AND a.record_id = p_user_id::text)
-     OR (a.table_name IN ('players', 'player_details', 'player_national_ids', 'oku_verifications')
+     OR (a.table_name IN ('players', 'player_details', 'player_national_rating_ids', 'oku_verifications')
          AND a.record_id = ANY (v_players))
      OR (a.table_name IN ('guardianships', 'account_handover')
          AND (   p_user_id::text IN (a.old_data ->> 'guardian_user_id', a.new_data ->> 'guardian_user_id',
@@ -540,7 +543,7 @@ DECLARE
   v_card     oku_verifications;
   v_terms    terms_acceptances[];
   v_consents sensitive_data_consents[];
-  v_national player_national_ids[];
+  v_national player_national_rating_ids[];
 BEGIN
   PERFORM assert_global_permission(p_admin_id, 'platform.profile_claim.review');
 
@@ -622,7 +625,7 @@ BEGIN
   FROM sensitive_data_consents c WHERE c.player_id = v_new.id;
 
   SELECT array_agg(n) INTO v_national
-  FROM player_national_ids n WHERE n.player_id = v_new.id;
+  FROM player_national_rating_ids n WHERE n.player_id = v_new.id;
 
   DELETE FROM players WHERE id = v_new.id;
 
@@ -643,8 +646,8 @@ BEGIN
        SET fide_id = v_new.fide_id, fide_rating_verified = v_new.fide_rating_verified
      WHERE id = v_old.id;
   END IF;
-  INSERT INTO player_national_ids (player_id, country, national_id, verified, updated_at)
-  SELECT v_old.id, n.country, n.national_id, n.verified, n.updated_at
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified, updated_at)
+  SELECT v_old.id, n.country, n.national_rating_id, n.verified, n.updated_at
   FROM unnest(v_national) n
   ON CONFLICT (player_id, country) DO NOTHING;
 

@@ -12,7 +12,7 @@
 --   R4  clients can read the tables and views but not write them
 --   R5  players carries no rating columns, no stored FIDE name check (the
 --       readers match the name against fide_players, #1082) and no national
---       id, which is in player_national_ids (#1247); and nothing in the
+--       id, which is in player_national_rating_ids (#1247); and nothing in the
 --       database is named after one federation
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
@@ -62,7 +62,7 @@ DECLARE
   v_player  players;
   v_this    date := date_trunc('month', current_date::timestamp)::date;
   v_next    date := (date_trunc('month', current_date::timestamp) + interval '1 month')::date;
-  v_id      player_national_ids;
+  v_id      player_national_rating_ids;
   v_row     fide_ratings;
   v_failed  boolean;
 BEGIN
@@ -104,7 +104,7 @@ BEGIN
   UPDATE players SET fide_id = 900001, fide_rating_verified = true
    WHERE user_id = v_user
     RETURNING * INTO v_player;
-  INSERT INTO player_national_ids (player_id, country, national_id, verified)
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
   VALUES (v_player.id, 'MY', 700001, true)
     RETURNING * INTO v_id;
   IF (SELECT standard FROM current_fide_rating(v_player)) <> 1540
@@ -115,7 +115,7 @@ BEGIN
   UPDATE players SET fide_id = NULL, fide_rating_verified = false
    WHERE id = v_player.id
     RETURNING * INTO v_player;
-  UPDATE player_national_ids SET country = 'SG' WHERE player_id = v_player.id RETURNING * INTO v_id;
+  UPDATE player_national_rating_ids SET country = 'SG' WHERE player_id = v_player.id RETURNING * INTO v_id;
   IF EXISTS (SELECT 1 FROM current_fide_rating(v_player)) OR EXISTS (SELECT 1 FROM current_national_rating(v_id)) THEN
     RAISE EXCEPTION 'R2 FAIL: a profile with no FIDE id, or the same number in another country, has a rating';
   END IF;
@@ -136,11 +136,11 @@ BEGIN
     format('INSERT INTO fide_ratings (id, month) VALUES (900002, %L)', v_this + 3));
   PERFORM pg_temp.expect_check('R3 zero FIDE rating', 'chk_fide_ratings_positive',
     format('INSERT INTO fide_ratings (id, month, blitz) VALUES (900002, %L, 0)', v_this));
-  PERFORM pg_temp.expect_check('R3 zero national id', 'chk_national_players_id_positive',
+  PERFORM pg_temp.expect_check('R3 zero national rating id', 'chk_national_players_id_positive',
     'INSERT INTO national_players (id, country, name) VALUES (0, ''MY'', ''Zero'')');
   BEGIN
     INSERT INTO national_ratings (id, country, month) VALUES (700003, 'MY', v_this);
-    RAISE EXCEPTION 'R3 FAIL: a rating was stored for a national id with no national_players row';
+    RAISE EXCEPTION 'R3 FAIL: a rating was stored for a national rating id with no national_players row';
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
   PERFORM pg_temp.expect_check('R3 national mid-month', 'chk_national_ratings_month_first_day',

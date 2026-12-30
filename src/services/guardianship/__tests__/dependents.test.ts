@@ -38,8 +38,8 @@ const ROW = {
     gender: "female",
     nationality: "MY",
     fide_id: null,
-    national_ids: [
-      { country: "MY", national_id: 7, verified: true, current: null },
+    national_rating_ids: [
+      { country: "MY", national_rating_id: 7, verified: true, current: null },
     ],
     title: null,
     oku: { status: "approved", review_note: null },
@@ -82,8 +82,13 @@ describe("listDependents", () => {
           id_type: null,
           id_last4: null,
           fide_id: null,
-          national_ids: [
-            { country: "MY", national_id: 7, verified: true, rating: null },
+          national_rating_ids: [
+            {
+              country: "MY",
+              national_rating_id: 7,
+              verified: true,
+              rating: null,
+            },
           ],
           title: null,
           oku_status: "verified",

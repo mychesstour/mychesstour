@@ -40,7 +40,7 @@ import { restrictionsOf } from "@/lib/tournaments/restrictions";
 import { formatRmExact } from "@/app/[locale]/tournaments/utils";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, ...player_details(date_of_birth, id_last4), gender, oku_verified, fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)";
+  "id, user_id, first_name, last_name, ...player_details(date_of_birth, id_last4), gender, oku_verified, fide_id, fide_rating_verified, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)";
 
 const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 
@@ -230,7 +230,7 @@ async function loadParticipants(
       ({
         fide,
         fide_player,
-        national_ids,
+        national_rating_ids,
         ...p
       }): [
         string,
@@ -245,7 +245,7 @@ async function loadParticipants(
         {
           ...p,
           ...ratingColumnsOf({ ...p, fide, fide_player }),
-          ...nationalColumnsFor(national_ids, ratingCountry),
+          ...nationalColumnsFor(national_rating_ids, ratingCountry),
         },
       ],
     ),

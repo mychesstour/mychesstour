@@ -1,7 +1,7 @@
 import { createAnonClient } from "@/services/supabase/anon";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
 import { fideRatingOf, ratingColumnsOf } from "@/lib/fide/rating";
-import { nationalIdsOf } from "@/lib/national-ratings/ids";
+import { nationalRatingIdsOf } from "@/lib/national-ratings/ids";
 import { avatarUrl } from "@/lib/storage/avatar";
 
 export async function getPublicProfile(
@@ -13,7 +13,7 @@ export async function getPublicProfile(
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, gender, nationality, fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)",
+          "id, first_name, last_name, gender, nationality, fide_id, fide_rating_verified, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), avatar_path, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)",
         )
         .eq("id", playerId)
         .maybeSingle(),
@@ -36,9 +36,9 @@ export async function getPublicProfile(
     fide_id: profileData.fide_rating_verified ? profileData.fide_id : null,
     fide_rating: fideRatingOf(ratings),
     title: ratings.title,
-    national_ids: nationalIdsOf(profileData.national_ids).filter(
-      ({ verified }) => verified,
-    ),
+    national_rating_ids: nationalRatingIdsOf(
+      profileData.national_rating_ids,
+    ).filter(({ verified }) => verified),
     tournaments_joined: facts?.tournaments_joined ?? 0,
   };
 }

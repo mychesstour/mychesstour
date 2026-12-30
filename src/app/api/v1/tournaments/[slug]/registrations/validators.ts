@@ -30,7 +30,7 @@ export interface EligibilityProfile {
   fide_blitz_rating: number | null;
   national_rating: number | null;
   fide_id: number | null;
-  national_id: number | null;
+  national_rating_id: number | null;
   nationality: string | null;
   id_last4: string | null;
 }

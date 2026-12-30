@@ -16,7 +16,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: 2100,
     national_rating: null,
     nationality: "MY",
-    national_id: 10001,
+    national_rating_id: 10001,
     gender: "female",
   },
   {
@@ -28,7 +28,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: 1500,
     nationality: "SG",
-    national_id: null,
+    national_rating_id: null,
     gender: "male",
   },
   {
@@ -40,7 +40,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: null,
     nationality: null,
-    national_id: null,
+    national_rating_id: null,
     gender: null,
   },
 ];
@@ -201,7 +201,7 @@ describe("player table", () => {
     expect(alice.indexOf(">2100<")).toBeLessThan(alice.indexOf(">10001<"));
   });
 
-  it("leaves national IDs and ratings out when the tournament isn't national-rated", () => {
+  it("leaves national rating IDs and ratings out when the tournament isn't national-rated", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -282,7 +282,7 @@ describe("player table", () => {
     expect(html).not.toContain("123456");
   });
 
-  it("renders national ID when present", () => {
+  it("renders national rating ID when present", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -338,7 +338,7 @@ describe("player table", () => {
     const t = malayTranslator("StartingRank");
     expect(t("fideId")).toBe("ID FIDE");
     expect(t("fideRating")).toBe("RTG FIDE");
-    expect(t("nationalId")).toBe("ID NAT");
+    expect(t("nationalRatingId")).toBe("ID NAT");
     expect(t("nationalRating")).toBe("RTG NAT");
   });
 

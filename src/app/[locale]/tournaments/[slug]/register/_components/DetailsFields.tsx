@@ -91,7 +91,7 @@ export default function DetailsFields({
         {fieldError(field)}
         {isOptional(field) && (
           <p className="font-lato text-text-muted -mt-2 text-xs">
-            {t("nationalIdOptional")}
+            {t("nationalRatingIdOptional")}
           </p>
         )}
       </>
@@ -170,7 +170,7 @@ export default function DetailsFields({
       )}
 
       {idInput("fide_id", t("fideId"), "5834567")}
-      {needs("national_id") && (
+      {needs("national_rating_id") && (
         <dl className="flex flex-col gap-1 text-sm">
           <dt className="font-lato text-text-secondary">
             {t("nationalCountry")}
@@ -180,7 +180,7 @@ export default function DetailsFields({
           </dd>
         </dl>
       )}
-      {idInput("national_id", t("nationalId"), "12345")}
+      {idInput("national_rating_id", t("nationalRatingId"), "12345")}
     </>
   );
 }

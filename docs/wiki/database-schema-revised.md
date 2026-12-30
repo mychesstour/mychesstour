@@ -15,7 +15,7 @@ The `public` schema that `supabase/migrations/` creates. It was designed in the 
 ## Contents
 
 - **Accounts and roles:** [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [users](#users), [user_global_roles](#user_global_roles), [terms_acceptances](#terms_acceptances)
-- **Players:** [players](#players), [mct_id_counters](#mct_id_counters), [player_details](#player_details), [player_national_ids](#player_national_ids), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
+- **Players:** [players](#players), [mct_id_counters](#mct_id_counters), [player_details](#player_details), [player_national_rating_ids](#player_national_rating_ids), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
 - **Organizations:** [organizations](#organizations), [organizer_agreement_acceptances](#organizer_agreement_acceptances), [organization_applications](#organization_applications), [organization_pricing_plans](#organization_pricing_plans), [organization_bank_accounts](#organization_bank_accounts), [organization_documents](#organization_documents), [organization_staff](#organization_staff), [organization_invitations](#organization_invitations)
 - **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_request_reminders](#tournament_request_reminders), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
 - **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [checkout_refunds](#checkout_refunds), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
@@ -222,7 +222,7 @@ Constraints on `terms_acceptances`:
 
 ### players
 
-A person who plays (#1000): an account holder's player record, or a dependent with no account. Holds only what a public profile shows, so anyone may read it: public pages read it with the session client, not the admin client. Everything private about the player is elsewhere: personal details in [player_details](#player_details) and the OKU card in [oku_verifications](#oku_verifications). National federation ids, one per country, are in [player_national_ids](#player_national_ids) (#1247).
+A person who plays (#1000): an account holder's player record, or a dependent with no account. Holds only what a public profile shows, so anyone may read it: public pages read it with the session client, not the admin client. Everything private about the player is elsewhere: personal details in [player_details](#player_details) and the OKU card in [oku_verifications](#oku_verifications). National federation ids, one per country, are in [player_national_rating_ids](#player_national_rating_ids) (#1247).
 
 | column                    | data_type      | required / optional                   | usage / purpose                                                                                           | visibility |
 | ------------------------- | -------------- | ------------------------------------- | --------------------------------------------------------------------------------------------------------- | --- |
@@ -232,7 +232,7 @@ A person who plays (#1000): an account holder's player record, or a dependent wi
 | `last_name`               | `varchar(255)` | required                              | Family name.                                                                                              | public |
 | `gender`                  | `gender`       | optional                              | Gender, for gender-restricted categories.                                                                 | public |
 | `nationality`             | `char(2)`      | optional                              | ISO 3166-1 alpha-2 country code, upper case. Player's nationality.                                        | public |
-| `mct_id`                  | `varchar(10)`  | optional                              | MY Chess Tour ID, e.g. `MY10000001` (#1260): the nationality's country code and a number counted per country. Assigned by a trigger when the nationality is first saved, then fixed, so its letters can differ from a corrected nationality. Used in the Swiss-Manager export for a player with no national id for the tournament's country. | public |
+| `mct_id`                  | `varchar(10)`  | optional                              | MY Chess Tour ID, e.g. `MY10000001` (#1260): the nationality's country code and a number counted per country. Assigned by a trigger when the nationality is first saved, then fixed, so its letters can differ from a corrected nationality. Used in the Swiss-Manager export for a player with no national rating id for the tournament's country. | public |
 | `fide_id`                 | `integer`      | optional                              | The player's FIDE id (record in `fide_players`, ratings in `fide_ratings`).                               | public |
 | `fide_rating_verified`    | `boolean`      | required, default `false`             | Whether FIDE lists the id under the player's name (#1193). Set by the profile routes and by the monthly sync (`cron/fide-ratings`). An unverified id has no rating or title, can still be changed, and is left out of public pages. | public |
 | `avatar_path`             | `varchar(255)` | optional                              | Object path of the avatar in the `avatars` bucket, inside the player's own folder; responses build the URL. | public |
@@ -297,26 +297,26 @@ Constraints on `player_details`:
 - `chk_player_details_id_hash_hex`: `id_hash ~ '^[0-9a-f]{64}$'`
 - Not a CHECK (it needs to read `players`): `contact_email` is set only for a dependent (`players.user_id IS NULL`); enforced by a trigger
 
-### player_national_ids
+### player_national_rating_ids
 
-A player's ids with national chess federations, at most one per country (#1247, [ADR 0045](../adr/0045-one-national-id-per-country.md)). A national-rated tournament uses the id and rating of its `venue_country`. Public like `players`, and written only by the service role.
+A player's ids with national chess federations, at most one per country (#1247, [ADR 0045](../adr/0045-one-national-rating-id-per-country.md)). A national-rated tournament uses the id and rating of its `venue_country`. Public like `players`, and written only by the service role.
 
 | column        | data_type     | required / optional       | usage / purpose                                                                                     | visibility |
 | ------------- | ------------- | ------------------------- | --------------------------------------------------------------------------------------------------- | --- |
 | `player_id`   | `uuid`        | required                  | Player id.                                                                                          | public |
 | `country`     | `char(2)`     | required                  | ISO 3166-1 alpha-2 country of the federation, upper case.                                           | public |
-| `national_id` | `integer`     | required                  | The federation's player id. Its record is in `national_players` and its ratings in `national_ratings` once it's verified. | public |
-| `verified`    | `boolean`     | required, default `false` | Whether the federation lists the id under the player's name (#1192). Set by the profile routes and by the monthly import (`verify_national_ids`). An unverified id has no rating, can still be changed, and is left out of public pages. Ids from a country whose list isn't imported stay unverified. | public |
+| `national_rating_id` | `integer`     | required                  | The federation's player id. Its record is in `national_players` and its ratings in `national_ratings` once it's verified. | public |
+| `verified`    | `boolean`     | required, default `false` | Whether the federation lists the id under the player's name (#1192). Set by the profile routes and by the monthly import (`verify_national_rating_ids`). An unverified id has no rating, can still be changed, and is left out of public pages. Ids from a country whose list isn't imported stay unverified. | public |
 | `updated_at`  | `timestamptz` | required, default `now()` | When the id was last changed or verified. Of two players with the same unverified id and a matching name, the older row gets it. | public |
 
-Constraints on `player_national_ids`:
+Constraints on `player_national_rating_ids`:
 
 - Primary key: `(player_id, country)`
 - Foreign key `player_id` → `players(id)`, on delete cascade
-- No foreign key from `(national_id, country)` to `national_players`: an unverified id may not be listed yet
-- Unique `(country, national_id)` where `verified` (index `uq_player_national_ids_verified`): a verified id is unique within its federation. An unverified one isn't, so a mistyped number can't block its real owner
-- `chk_player_national_ids_country_iso`: `country ~ '^[A-Z]{2}$'`
-- `chk_player_national_ids_national_id_positive`: `national_id > 0`
+- No foreign key from `(national_rating_id, country)` to `national_players`: an unverified id may not be listed yet
+- Unique `(country, national_rating_id)` where `verified` (index `uq_player_national_rating_ids_verified`): a verified id is unique within its federation. An unverified one isn't, so a mistyped number can't block its real owner
+- `chk_player_national_rating_ids_country_iso`: `country ~ '^[A-Z]{2}$'`
+- `chk_player_national_rating_ids_national_rating_id_positive`: `national_rating_id > 0`
 
 ### oku_verifications
 
@@ -390,7 +390,7 @@ Constraints on `fide_ratings`:
 
 ### national_players
 
-A national federation's record for each of its player ids, one row per `(id, country)`, kept when a player deletes their account and filled by the monthly rating-list import (#1007, [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). MCF publishes its list as an Excel file; only `id_no` and `name` are kept from it, plus the rating in `national_ratings` (the FIDE columns come from Lichess instead, and the rest is already on `players` or unused). Public data, written only by the service role, and not audited. It is the parent of `national_ratings.(id, country)`. The import never deletes a row; one goes only with its player's account (#1050). An id in [player_national_ids](#player_national_ids) is verified only if it has a row here under the player's name.
+A national federation's record for each of its player ids, one row per `(id, country)`, kept when a player deletes their account and filled by the monthly rating-list import (#1007, [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md)). MCF publishes its list as an Excel file; only `id_no` and `name` are kept from it, plus the rating in `national_ratings` (the FIDE columns come from Lichess instead, and the rest is already on `players` or unused). Public data, written only by the service role, and not audited. It is the parent of `national_ratings.(id, country)`. The import never deletes a row; one goes only with its player's account (#1050). An id in [player_national_rating_ids](#player_national_rating_ids) is verified only if it has a row here under the player's name.
 
 | column       | data_type             | required / optional          | usage / purpose                                                                                         | visibility |
 | ------------ | --------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------- | --- |
@@ -529,7 +529,7 @@ Constraints on `profile_claim_requests`:
 - `chk_profile_claim_requests_reviewed_at`: `(status <> 'pending') = (reviewed_at IS NOT NULL)`
 - `chk_profile_claim_requests_reviewed_by`: `(reviewed_by IS NULL) OR (reviewed_at IS NOT NULL)`
 - `chk_profile_claim_requests_reviewed_after_created`: `(reviewed_at IS NULL) OR (reviewed_at >= created_at)`
-- Written only through three functions: `request_profile_claim` adds a request when the name (case and spaces ignored) and the identity document match an adult player with no account and no active guardian, and says nothing when they don't; `approve_profile_claim` moves what the claimant's newer player holds onto the claimed one (a national id only for a country the claimed one has none for, #1247), deletes the newer one and links the account, in one transaction; `reject_profile_claim` needs a reason.
+- Written only through three functions: `request_profile_claim` adds a request when the name (case and spaces ignored) and the identity document match an adult player with no account and no active guardian, and says nothing when they don't; `approve_profile_claim` moves what the claimant's newer player holds onto the claimed one (a national rating id only for a country the claimed one has none for, #1247), deletes the newer one and links the account, in one transaction; `reject_profile_claim` needs a reason.
 
 
 ### helper_invitations
@@ -1578,9 +1578,9 @@ Constraints on `winner_entry_reminders`:
 
 Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots, written by the `audit_trail` trigger (`audit_trigger_func`).
 
-- **Audited: a table where someone can change a row in a way the platform may have to explain later**, to a regulator, a payment dispute or the person whose data it is. That is editable personal data, money records that change state, who may act for whom, and admin decisions about someone's rights or money. 32 tables:
+- **Audited: a table where someone can change a row in a way the platform may have to explain later**, to a regulator, a payment dispute or the person whose data it is. That is editable personal data, money records that change state, who may act for whom, and admin decisions about someone's rights or money. 33 tables:
   - Accounts and authority: `users`, `user_global_roles`, `organization_staff`, `organization_invitations`
-  - Players and guardianship: `players`, `player_details`, `player_national_ids`, `oku_verifications`, `guardianships`, `helper_invitations`, `account_handover`, `profile_claim_requests`
+  - Players and guardianship: `players`, `player_details`, `player_national_rating_ids`, `oku_verifications`, `guardianships`, `helper_invitations`, `account_handover`, `profile_claim_requests`
   - Organizations: `organizations`, `organization_applications`, `organization_pricing_plans`, `organization_bank_accounts`, `organization_documents`
   - Tournaments: `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses`, `registrations`
   - Money: `checkout_attempts`, `payments`, `refunds`, `checkout_refunds`, `early_payout_requests`, `payouts`, `chargebacks`
@@ -1721,7 +1721,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `users` | `idx_users_email_active` | replace with `uq_users_email` | One account per address; a deactivated account keeps its address until it is purged, so its owner can sign in to bring it back (#1051) |
 | `users` | `idx_users_email_canonical_active` | replace with `uq_users_email_canonical` | One account per mailbox (#286), deactivated accounts included |
 | `player_profiles` → `players` / `player_details` | `player_profiles_fide_id_key` | replace with `uq_players_fide_id` | `fide_id` moves to `players`; a plain unique constraint already lets any number of rows leave it NULL, so the partial index isn't needed |
-| `player_profiles` → `players` / `player_details` | `player_profiles_mcf_id_key` | replace with `uq_player_national_ids_verified` | `mcf_id` becomes a row per country in `player_national_ids`: a verified national id is unique within its federation |
+| `player_profiles` → `players` / `player_details` | `player_profiles_mcf_id_key` | replace with `uq_player_national_rating_ids_verified` | `mcf_id` becomes a row per country in `player_national_rating_ids`: a verified national rating id is unique within its federation |
 | `guardianships` | `idx_guardianships_dependent` | drop | `uq_guardianships_one_active` finds a player's active guardianship and `uq_guardianships_pair` serves the acts-for check; revoked rows are read rarely |
 | `guardianships` | `uq_guardianships_one_active_helper` | replace with `uq_guardianships_one_active` | Widens from one active helper to one active guardianship of any method (#1037) |
 | `helper_invitations` | `idx_helper_invitations_pending` | keep as `uq_helper_invitations_one_pending` | One pending invitation per player and mailbox; now on `canonical_email(target_email)`, so two spellings of one address count as one |
@@ -1824,7 +1824,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `user_global_roles` | `has_global_permission` | `003_functions_triggers.sql` | Whether the caller holds a platform permission; used in policies | rewrite | Calls `app_user_id`, which is dropped: passes `(select auth.uid())` and the key to `has_global_permission_for_user`, which is kept; the key is an argument, so the new single-action keys need no change here |
 | `user_global_roles` | `list_global_permission_holders` | `003_functions_triggers.sql` | Every live account holding a platform permission, to alert when something needs an admin | rewrite | `player_profiles` is now `players` / `player_details` |
 | `fide_ratings` | `current_fide_rating` | `003_functions_triggers.sql` | A player's latest FIDE rating month, as a PostgREST computed relationship | rewrite | `player_profiles` is now `players` / `player_details`; `fide_ratings` loses `fide_id` |
-| `player_national_ids` | `current_mcf_rating` → `current_national_rating` | `003_functions_triggers.sql` | The latest rating month of a player's verified national id, as a PostgREST computed relationship | rewrite | Takes a `player_national_ids` row (#1247); `mcf_ratings` is now `national_ratings` / `national_players` |
+| `player_national_rating_ids` | `current_mcf_rating` → `current_national_rating` | `003_functions_triggers.sql` | The latest rating month of a player's verified national rating id, as a PostgREST computed relationship | rewrite | Takes a `player_national_rating_ids` row (#1247); `mcf_ratings` is now `national_ratings` / `national_players` |
 | `players` | `player_account_is_deleted` | — | Whether the account behind a player is soft-deleted; used by the `players` policy, since visitors can't read `users` | new | Only platform admins see the player of a soft-deleted account |
 | `players` | `public_player_facts` | – | A player's age and how many tournaments they have joined, for their public profile | new | Added in #966, for `anon` too: `player_details` and `registrations` are private. No row for a deleted account |
 | `players` | `assign_mct_id` | – | Trigger: gives a player their MCT ID when their nationality is first saved, and keeps it fixed | new | Added in #1260. SECURITY DEFINER: whoever saves the nationality can't read `mct_id_counters` |
@@ -2050,8 +2050,8 @@ Constraint triggers (`trg_`) are listed with each table's constraints, not here,
 | `player_profiles` → `players` / `player_details` | `set_updated_at` | `update_updated_at_column` | rewrite | Goes on `players` and `player_details`, which both have `updated_at` |
 | `players` | `assign_mct_id` | `assign_mct_id` | new | Added in #1260 |
 | `player_profiles` → `players` / `player_details` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `players` and `player_details` |
-| `player_national_ids` | `set_updated_at` | `update_updated_at_column` | new | Has `updated_at` |
-| `player_national_ids` | `audit_trail` | `audit_trigger_func` | new | Editable personal data |
+| `player_national_rating_ids` | `set_updated_at` | `update_updated_at_column` | new | Has `updated_at` |
+| `player_national_rating_ids` | `audit_trail` | `audit_trigger_func` | new | Editable personal data |
 | `player_details` | `guard_contact_email` | `guard_player_details_contact_email` | new | Notification address of a player with no login |
 | `oku_verifications` | `audit_trail` | `audit_trigger_func` | new | Sensitive health data and an admin decision |
 | `sensitive_data_consents` | `guard_consent_immutable` | `guard_consent_immutable` | keep | Same table; only `guard_consent_immutable` is rewritten |
@@ -2143,7 +2143,7 @@ Row level security is enabled on every table. Tables that are kept or renamed ge
 | `mcf_ratings` → `national_ratings` | rewrite | Enabled on `national_ratings` and `national_players` |
 | `player_profiles` → `players` / `player_details` | rewrite | Enabled on `players` and `player_details` |
 | `mct_id_counters` | new | Added in #1260. No policy: only the server reads it |
-| `player_national_ids` | new | New table |
+| `player_national_rating_ids` | new | New table |
 | `terms_acceptances` | new | New table |
 | `oku_verifications` | new | New table |
 | `sensitive_data_consents` | keep | The table stays |
@@ -2208,7 +2208,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `national_ratings` | public | Anyone can view national ratings | SELECT | anyone | rewrite | `mcf_ratings` is now `national_ratings` / `national_players` |
 | `players` | public | Public can view players | SELECT | anyone, unless the player's account is soft-deleted (`player_account_is_deleted`) | new | `players` holds only what a public profile shows; public pages read it with the session client. A player with no account (a dependent) is always visible |
 | `players` | public | Platform admins can view players | SELECT | `platform_admin` (`platform.user.read`) | new | Includes players of soft-deleted accounts |
-| `player_national_ids` | public | Viewers of a player can view their national ids | SELECT | anyone who can see the player | new | Part of the public profile |
+| `player_national_rating_ids` | public | Viewers of a player can view their national rating ids | SELECT | anyone who can see the player | new | Part of the public profile |
 | `player_details` | private | Players can view own profile | SELECT | the player, guardian or helper (`can_act_for`) | rewrite | `player_profiles` is now `players` / `player_details`; `players` is public, so this covers `player_details`: the player and whoever acts for them (`can_act_for`) |
 | `player_details` | private | Platform admins can view player profiles | SELECT | `platform_admin` (`platform.user.read`) | rewrite | `players` is public, so this covers `player_details`; checks `platform.manage`, now `platform.user.read` |
 | `player_profiles` → `players` / `player_details` | — | Org members can view player profiles | — | — | drop | It let any organization's staff read every profile. `players` is public, and `player_details` has no organizer policy: organizers get a registrant's date of birth through the roster function |

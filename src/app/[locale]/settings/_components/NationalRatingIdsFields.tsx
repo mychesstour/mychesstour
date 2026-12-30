@@ -7,10 +7,10 @@ import { errorAttributes } from "@/lib/forms/first-error";
 import {
   changeKey,
   draftsOf,
-  readNationalIds,
-  type NationalIdDraft,
+  readNationalRatingIds,
+  type NationalRatingIdDraft,
 } from "@/lib/national-ratings/drafts";
-import type { NationalId } from "@/lib/national-ratings/ids";
+import type { NationalRatingId } from "@/lib/national-ratings/ids";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
 import { importsRatingList } from "@/lib/reference/national-ratings";
@@ -18,13 +18,13 @@ import { importsRatingList } from "@/lib/reference/national-ratings";
 const PROBLEM_TEXT = {
   country: "countryRequired",
   duplicate: "countryTaken",
-  national_id: "digits",
+  national_rating_id: "digits",
 } as const;
 
-export function useNationalIds(saved: NationalId[]) {
+export function useNationalRatingIds(saved: NationalRatingId[]) {
   const [drafts, setDrafts] = useState(() => draftsOf(saved));
   const [unlisted, setUnlisted] = useState<string[]>([]);
-  const { changes, problem } = readNationalIds(saved, drafts, unlisted);
+  const { changes, problem } = readNationalRatingIds(saved, drafts, unlisted);
   return {
     saved,
     drafts,
@@ -37,30 +37,30 @@ export function useNationalIds(saved: NationalId[]) {
         ...prev,
         ...changes.filter((each) => each.country === country).map(changeKey),
       ]),
-    reset: (next: NationalId[]) => {
+    reset: (next: NationalRatingId[]) => {
       setDrafts(draftsOf(next));
       setUnlisted([]);
     },
   };
 }
 
-type NationalIdsState = ReturnType<typeof useNationalIds>;
+type NationalRatingIdsState = ReturnType<typeof useNationalRatingIds>;
 
 interface Props {
   idPrefix: string;
-  state: NationalIdsState;
+  state: NationalRatingIdsState;
   showProblem: boolean;
 }
 
-export default function NationalIdsFields({
+export default function NationalRatingIdsFields({
   idPrefix,
   state: { saved, drafts, setDrafts, problem },
   showProblem,
 }: Props) {
-  const t = useTranslations("NationalIds");
+  const t = useTranslations("NationalRatingIds");
   const tChess = useTranslations("Chess");
   const locale = useLocale();
-  const change = (key: number, changes: Partial<NationalIdDraft>) =>
+  const change = (key: number, changes: Partial<NationalRatingIdDraft>) =>
     setDrafts((prev) =>
       prev.map((draft) =>
         draft.key === key ? { ...draft, ...changes } : draft,
@@ -73,7 +73,7 @@ export default function NationalIdsFields({
       {
         key: Math.max(-1, ...prev.map(({ key }) => key)) + 1,
         country: "",
-        national_id: "",
+        national_rating_id: "",
         added: true,
       },
     ]);
@@ -86,7 +86,7 @@ export default function NationalIdsFields({
 
       {saved
         .filter(({ verified }) => verified)
-        .map(({ country, national_id }) => (
+        .map(({ country, national_rating_id }) => (
           <div
             key={country}
             className="bg-bg-sunken border-border mb-4 rounded-md border px-4 py-3"
@@ -95,7 +95,7 @@ export default function NationalIdsFields({
               {t("idOf", { country: countryName(country, locale) })}
             </p>
             <p className="font-lato text-text-secondary text-sm">
-              {national_id}
+              {national_rating_id}
             </p>
             <p className="font-lato text-text-muted mt-1 text-xs">
               {t("contactToChange", { email: SUPPORT_EMAIL })}
@@ -138,18 +138,20 @@ export default function NationalIdsFields({
             </label>
             <input
               id={id}
-              className={`input ${found === "national_id" ? "input-error" : ""}`}
+              className={`input ${found === "national_rating_id" ? "input-error" : ""}`}
               type="text"
               inputMode="numeric"
-              value={draft.national_id}
+              value={draft.national_rating_id}
               onChange={(e) =>
                 change(draft.key, {
-                  national_id: e.target.value.replace(/\D/g, "").slice(0, 10),
+                  national_rating_id: e.target.value
+                    .replace(/\D/g, "")
+                    .slice(0, 10),
                 })
               }
               {...errorAttributes(
                 `${id}-error`,
-                found === "national_id",
+                found === "national_rating_id",
                 draft.added ? undefined : `${id}-hint`,
               )}
             />
@@ -162,8 +164,8 @@ export default function NationalIdsFields({
               <p id={`${id}-hint`} className="input-hint">
                 {tChess(
                   importsRatingList(draft.country)
-                    ? "nationalIdUnconfirmedHint"
-                    : "nationalIdUncheckedHint",
+                    ? "nationalRatingIdUnconfirmedHint"
+                    : "nationalRatingIdUncheckedHint",
                 )}
               </p>
             )}

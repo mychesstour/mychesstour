@@ -33,7 +33,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
   const t = useTranslations("PublicProfile");
   const tChess = useTranslations("Chess");
   const locale = useLocale();
-  const tNational = useTranslations("NationalIds");
+  const tNational = useTranslations("NationalRatingIds");
   const initials =
     `${profile.first_name[0] ?? ""}${profile.last_name[0] ?? ""}`.toUpperCase() ||
     "?";
@@ -97,7 +97,7 @@ export default function PublicProfile({ profile, isOwner }: Props) {
           </h1>
           {(profile.age != null ||
             profile.fide_id != null ||
-            profile.national_ids.length > 0) && (
+            profile.national_rating_ids.length > 0) && (
             <p className="font-lato text-text-muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm">
               {profile.age != null && (
                 <span>{t("age", { age: profile.age })}</span>
@@ -115,14 +115,16 @@ export default function PublicProfile({ profile, isOwner }: Props) {
                   </Link>
                 </span>
               )}
-              {profile.national_ids.map(({ country, national_id }) => (
-                <span key={country}>
-                  {t("nationalId", {
-                    country: countryName(country, locale),
-                    id: String(national_id),
-                  })}
-                </span>
-              ))}
+              {profile.national_rating_ids.map(
+                ({ country, national_rating_id }) => (
+                  <span key={country}>
+                    {t("nationalRatingId", {
+                      country: countryName(country, locale),
+                      id: String(national_rating_id),
+                    })}
+                  </span>
+                ),
+              )}
             </p>
           )}
           {profile.title && (
@@ -152,10 +154,10 @@ export default function PublicProfile({ profile, isOwner }: Props) {
         <StatCard label={t("fideStandard")} value={fmt(fide?.standard)} />
         <StatCard label={t("fideRapid")} value={fmt(fide?.rapid)} />
         <StatCard label={t("fideBlitz")} value={fmt(fide?.blitz)} />
-        {profile.national_ids.length === 0 && (
+        {profile.national_rating_ids.length === 0 && (
           <StatCard label={t("nationalRating")} value={fmt(null)} />
         )}
-        {profile.national_ids.map(({ country, rating }) => (
+        {profile.national_rating_ids.map(({ country, rating }) => (
           <StatCard
             key={country}
             label={tNational("ratingOf", {

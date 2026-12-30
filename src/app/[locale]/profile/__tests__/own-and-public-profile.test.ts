@@ -70,22 +70,32 @@ describe("getPublicProfile", () => {
     expect(select.mock.calls.flat().join()).not.toMatch(/oku/i);
   });
 
-  it("shows each country's national ID and rating, once confirmed", async () => {
+  it("shows each country's national rating ID and rating, once confirmed", async () => {
     const malaysian = {
       country: "MY",
-      national_id: 261200098,
+      national_rating_id: 261200098,
       verified: true,
       current: { rating: 1500 },
     };
     player.data = {
       ...ROW,
-      national_ids: [
-        { ...malaysian, country: "SG", national_id: 77, verified: false },
+      national_rating_ids: [
+        {
+          ...malaysian,
+          country: "SG",
+          national_rating_id: 77,
+          verified: false,
+        },
         malaysian,
       ],
     };
-    expect((await getPublicProfile("player-1"))?.national_ids).toEqual([
-      { country: "MY", national_id: 261200098, verified: true, rating: 1500 },
+    expect((await getPublicProfile("player-1"))?.national_rating_ids).toEqual([
+      {
+        country: "MY",
+        national_rating_id: 261200098,
+        verified: true,
+        rating: 1500,
+      },
     ]);
   });
 

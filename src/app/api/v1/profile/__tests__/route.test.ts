@@ -8,8 +8,8 @@ const {
   mockNeq,
   mockTaken,
   mockTakenFilter,
-  mockNationalIds,
-  mockRemoveNationalIds,
+  mockNationalRatingIds,
+  mockRemoveNationalRatingIds,
   mockMaybeSingle,
   mockSingle,
   mockFrom,
@@ -35,9 +35,9 @@ const {
     limit: mockTaken,
   };
   const mockNeq = vi.fn(() => taken);
-  const mockNationalIds = vi.fn();
-  const mockRemoveNationalIds = vi.fn();
-  const removal = { eq: vi.fn(() => removal), in: mockRemoveNationalIds };
+  const mockNationalRatingIds = vi.fn();
+  const mockRemoveNationalRatingIds = vi.fn();
+  const removal = { eq: vi.fn(() => removal), in: mockRemoveNationalRatingIds };
   const mockMaybeSingle = vi.fn();
   const mockSingle = vi.fn();
   const eq: ReturnType<typeof vi.fn> = vi.fn(() => ({
@@ -55,7 +55,10 @@ const {
   const mockFrom = vi.fn((table: string) => ({
     select,
     update: table === "players" ? saveProfile : mockUpdate,
-    upsert: table === "player_national_ids" ? mockNationalIds : mockUpsert,
+    upsert:
+      table === "player_national_rating_ids"
+        ? mockNationalRatingIds
+        : mockUpsert,
     delete: () => removal,
   }));
   return {
@@ -67,8 +70,8 @@ const {
     mockNeq,
     mockTaken,
     mockTakenFilter,
-    mockNationalIds,
-    mockRemoveNationalIds,
+    mockNationalRatingIds,
+    mockRemoveNationalRatingIds,
     mockMaybeSingle,
     mockSingle,
     mockFrom,
@@ -123,7 +126,9 @@ const CARLSEN: FidePlayer = {
   title: "GM",
 };
 
-const MY_4242 = { national_ids: [{ country: "MY", national_id: 4242 }] };
+const MY_4242 = {
+  national_rating_ids: [{ country: "MY", national_rating_id: 4242 }],
+};
 
 function makeReq(body: object) {
   return new NextRequest("http://localhost/api/v1/profile", {
@@ -475,16 +480,16 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
     mockTaken.mockResolvedValue({ data: [], error: null });
     mockFetchFidePlayer.mockResolvedValue(CARLSEN);
     mockUpsert.mockResolvedValue({ error: null });
-    mockNationalIds.mockResolvedValue({ error: null });
+    mockNationalRatingIds.mockResolvedValue({ error: null });
   });
 
   it("looks for the new IDs on every other player, by country", async () => {
     const res = await PATCH(
       makeReq({
         fide_id: 1503014,
-        national_ids: [
-          { country: "MY", national_id: 4242 },
-          { country: "SG", national_id: 77 },
+        national_rating_ids: [
+          { country: "MY", national_rating_id: 4242 },
+          { country: "SG", national_rating_id: 77 },
         ],
       }),
     );
@@ -498,7 +503,7 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
       ["fide_rating_verified", true],
       ["verified", true],
       [
-        "and(country.eq.MY,national_id.eq.4242),and(country.eq.SG,national_id.eq.77)",
+        "and(country.eq.MY,national_rating_id.eq.4242),and(country.eq.SG,national_rating_id.eq.77)",
       ],
     ]);
   });
@@ -515,18 +520,18 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
     expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 
-  it("409s a national ID another player holds, saving nothing", async () => {
+  it("409s a national rating ID another player holds, saving nothing", async () => {
     mockTaken.mockResolvedValue({
-      data: [{ country: "MY", national_id: 4242 }],
+      data: [{ country: "MY", national_rating_id: 4242 }],
       error: null,
     });
     const res = await PATCH(makeReq({ ...MY_4242, gender: "male" }));
     expect(res.status).toBe(409);
     expect((await res.json()).error.message).toContain(
-      "National ID 4242 (Malaysia)",
+      "National rating ID 4242 (Malaysia)",
     );
     expect(mockSaveProfile).not.toHaveBeenCalled();
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 
   it("doesn't look up IDs that aren't changing", async () => {
@@ -534,7 +539,9 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
       data: {
         ...PLAYER_ROW,
         fide_id: 1503014,
-        national_ids: [{ country: "MY", national_id: 4242, verified: false }],
+        national_rating_ids: [
+          { country: "MY", national_rating_id: 4242, verified: false },
+        ],
       },
       error: null,
     });
@@ -550,14 +557,16 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
     const res = await PATCH(makeReq(MY_4242));
     expect(res.status).toBe(500);
     expect(JSON.stringify(await res.json())).not.toContain("db down");
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 
   it("409s when a unique index catches an ID taken since the check", async () => {
-    mockNationalIds.mockResolvedValue({ error: { code: "23505" } });
+    mockNationalRatingIds.mockResolvedValue({ error: { code: "23505" } });
     const national = await PATCH(makeReq(MY_4242));
     expect(national.status).toBe(409);
-    expect((await national.json()).error.message).toContain("National ID 4242");
+    expect((await national.json()).error.message).toContain(
+      "National rating ID 4242",
+    );
 
     mockSaveProfile.mockResolvedValue({
       error: { code: "23505", message: '"uq_players_fide_id"' },
@@ -568,7 +577,7 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
   });
 
   it("still 500s on any other save error", async () => {
-    mockNationalIds.mockResolvedValue({ error: { code: "57014" } });
+    mockNationalRatingIds.mockResolvedValue({ error: { code: "57014" } });
     expect((await PATCH(makeReq(MY_4242))).status).toBe(500);
     mockSaveProfile.mockResolvedValue({
       error: { code: "23505", message: "players_pkey" },
@@ -577,20 +586,20 @@ describe("PATCH /api/v1/profile — IDs held by another player", () => {
   });
 });
 
-describe("PATCH /api/v1/profile — national IDs", () => {
+describe("PATCH /api/v1/profile — national rating IDs", () => {
   const list = { onConflict: "player_id,country" };
   const row = (changes: object = {}) => ({
     player_id: PLAYER_ROW.id,
     country: "MY",
-    national_id: 4242,
+    national_rating_id: 4242,
     verified: true,
     ...changes,
   });
-  const playerWith = (national_id: number, verified = false) =>
+  const playerWith = (national_rating_id: number, verified = false) =>
     mockMaybeSingle.mockResolvedValueOnce({
       data: {
         ...PLAYER_ROW,
-        national_ids: [{ country: "MY", national_id, verified }],
+        national_rating_ids: [{ country: "MY", national_rating_id, verified }],
       },
       error: null,
     });
@@ -606,26 +615,31 @@ describe("PATCH /api/v1/profile — national IDs", () => {
     });
     mockMaybeSingle.mockResolvedValue({ data: PLAYER_ROW, error: null });
     mockTaken.mockResolvedValue({ data: [], error: null });
-    mockNationalIds.mockResolvedValue({ error: null });
-    mockRemoveNationalIds.mockResolvedValue({ error: null });
+    mockNationalRatingIds.mockResolvedValue({ error: null });
+    mockRemoveNationalRatingIds.mockResolvedValue({ error: null });
   });
 
   it("confirms an ID listed under the player's name", async () => {
     const res = await PATCH(makeReq(MY_4242));
     expect(res.status).toBe(200);
     expect(mockFrom).toHaveBeenCalledWith("national_players");
-    expect(mockNationalIds).toHaveBeenCalledExactlyOnceWith([row()], list);
+    expect(mockNationalRatingIds).toHaveBeenCalledExactlyOnceWith(
+      [row()],
+      list,
+    );
     expect(mockSaveProfile).not.toHaveBeenCalled();
   });
 
   it("saves an ID from a country without an imported list, unconfirmed", async () => {
     const res = await PATCH(
-      makeReq({ national_ids: [{ country: "sg", national_id: 77 }] }),
+      makeReq({
+        national_rating_ids: [{ country: "sg", national_rating_id: 77 }],
+      }),
     );
     expect(res.status).toBe(200);
     expect(mockFrom).not.toHaveBeenCalledWith("national_players");
-    expect(mockNationalIds).toHaveBeenCalledExactlyOnceWith(
-      [row({ country: "SG", national_id: 77, verified: false })],
+    expect(mockNationalRatingIds).toHaveBeenCalledExactlyOnceWith(
+      [row({ country: "SG", national_rating_id: 77, verified: false })],
       list,
     );
   });
@@ -637,23 +651,23 @@ describe("PATCH /api/v1/profile — national IDs", () => {
     expect(res.status).toBe(409);
     const { error } = await res.json();
     expect(error).toMatchObject({
-      code: "NATIONAL_ID_UNLISTED",
+      code: "NATIONAL_RATING_ID_UNLISTED",
       country: "MY",
     });
     expect(error.message).toContain("4242");
     expect(mockSaveProfile).not.toHaveBeenCalled();
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 
   it("saves an unlisted ID as unconfirmed once the player accepts it", async () => {
     playerWith(4241);
     listed(null);
-    const [change] = MY_4242.national_ids;
+    const [change] = MY_4242.national_rating_ids;
     const res = await PATCH(
-      makeReq({ national_ids: [{ ...change, accept_unlisted: true }] }),
+      makeReq({ national_rating_ids: [{ ...change, accept_unlisted: true }] }),
     );
     expect(res.status).toBe(200);
-    expect(mockNationalIds).toHaveBeenCalledExactlyOnceWith(
+    expect(mockNationalRatingIds).toHaveBeenCalledExactlyOnceWith(
       [row({ verified: false })],
       list,
     );
@@ -664,19 +678,22 @@ describe("PATCH /api/v1/profile — national IDs", () => {
     listed(null);
     const res = await PATCH(makeReq(MY_4242));
     expect(res.status).toBe(200);
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 
   it("removes an unconfirmed ID", async () => {
     playerWith(4241);
     const res = await PATCH(
-      makeReq({ national_ids: [{ country: "MY", national_id: null }] }),
+      makeReq({
+        national_rating_ids: [{ country: "MY", national_rating_id: null }],
+      }),
     );
     expect(res.status).toBe(200);
-    expect(mockRemoveNationalIds).toHaveBeenCalledExactlyOnceWith("country", [
-      "MY",
-    ]);
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockRemoveNationalRatingIds).toHaveBeenCalledExactlyOnceWith(
+      "country",
+      ["MY"],
+    );
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 
   it("refuses an ID listed under another name, saving nothing", async () => {
@@ -687,41 +704,43 @@ describe("PATCH /api/v1/profile — national IDs", () => {
     const { error } = await res.json();
     expect(error.code).toBe("NATIONAL_NAME_MISMATCH");
     expect(error.message).toContain("CONTOH SATU");
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 
   it.each([4242, null])(
     "refuses to change a confirmed ID to %s",
-    async (national_id) => {
+    async (national_rating_id) => {
       playerWith(4241, true);
       const res = await PATCH(
         makeReq({
-          national_ids: [{ country: "MY", national_id, accept_unlisted: true }],
+          national_rating_ids: [
+            { country: "MY", national_rating_id, accept_unlisted: true },
+          ],
         }),
       );
       expect(res.status).toBe(400);
-      expect(mockNationalIds).not.toHaveBeenCalled();
-      expect(mockRemoveNationalIds).not.toHaveBeenCalled();
+      expect(mockNationalRatingIds).not.toHaveBeenCalled();
+      expect(mockRemoveNationalRatingIds).not.toHaveBeenCalled();
     },
   );
 
   it.each([
-    ["something other than a list", { country: "MY", national_id: 1 }],
-    ["an unknown country", [{ country: "Malaysia", national_id: 1 }]],
-    ["an ID of zero", [{ country: "MY", national_id: 0 }]],
-    ["an ID that isn't a number", [{ country: "MY", national_id: "1" }]],
+    ["something other than a list", { country: "MY", national_rating_id: 1 }],
+    ["an unknown country", [{ country: "Malaysia", national_rating_id: 1 }]],
+    ["an ID of zero", [{ country: "MY", national_rating_id: 0 }]],
+    ["an ID that isn't a number", [{ country: "MY", national_rating_id: "1" }]],
     ["an entry that isn't an object", [null]],
     [
       "one country twice",
       [
-        { country: "MY", national_id: 1 },
-        { country: "MY", national_id: 2 },
+        { country: "MY", national_rating_id: 1 },
+        { country: "MY", national_rating_id: 2 },
       ],
     ],
-  ])("refuses %s", async (_, national_ids) => {
-    const res = await PATCH(makeReq({ national_ids }));
+  ])("refuses %s", async (_, national_rating_ids) => {
+    const res = await PATCH(makeReq({ national_rating_ids }));
     expect(res.status).toBe(400);
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
   });
 });
 

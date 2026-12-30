@@ -10,7 +10,7 @@
 --   X1  a live account (deleted_at NULL) is refused with USER_NOT_DELETED, and
 --       so is a live player
 --   X2  after a soft delete, every users, players, player_details,
---       player_national_ids, oku_verifications, organization_staff and user_global_roles audit row
+--       player_national_rating_ids, oku_verifications, organization_staff and user_global_roles audit row
 --       of the person is gone
 --   X3  a registration never confirmed loses its history; a confirmed one
 --       keeps it, as do its payment and checkout attempt; the attempt's
@@ -94,7 +94,7 @@ BEGIN
   v_a := test.account('purge-me@test.local', 'Zzaisyah', 'Rahmanova', gen_random_uuid());
   v_pa := test.pid(v_a);
   UPDATE player_details SET date_of_birth = '2000-05-17' WHERE player_id = v_pa;
-  INSERT INTO player_national_ids (player_id, country, national_id) VALUES (v_pa, 'SG', 930000002);
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id) VALUES (v_pa, 'SG', 930000002);
   INSERT INTO oku_verifications (player_id, status, document_path, submitted_by, submitted_at, reviewed_at, review_note)
     VALUES (v_pa, 'rejected', 'players/' || v_pa || '/oku/card.pdf', v_a, now(), now(),
             'Card shows a diagnosis of zzcondition');
@@ -133,7 +133,7 @@ BEGIN
       RAISE EXCEPTION 'fixture FAIL: user A has no % history', v_table;
     END IF;
   END LOOP;
-  FOREACH v_table IN ARRAY ARRAY['players', 'player_details', 'player_national_ids', 'oku_verifications'] LOOP
+  FOREACH v_table IN ARRAY ARRAY['players', 'player_details', 'player_national_rating_ids', 'oku_verifications'] LOOP
     IF pg_temp.history(v_table, v_pa::text) = 0 THEN
       RAISE EXCEPTION 'fixture FAIL: user A''s player has no % history', v_table;
     END IF;
@@ -170,7 +170,7 @@ BEGIN
   UPDATE users SET deleted_at = now() WHERE id = v_a;
   SELECT count(*) INTO v_count FROM audit_logs
     WHERE (table_name IN ('users', 'organization_staff', 'user_global_roles') AND record_id = v_a::text)
-       OR (table_name IN ('players', 'player_details', 'player_national_ids', 'oku_verifications') AND record_id = v_pa::text)
+       OR (table_name IN ('players', 'player_details', 'player_national_rating_ids', 'oku_verifications') AND record_id = v_pa::text)
        OR (table_name = 'registrations' AND record_id = v_unpaid_reg::text);
   SELECT * INTO v_run FROM purge_account_audit_logs(v_a);
   IF v_run.rows_deleted <> v_count THEN
@@ -180,7 +180,7 @@ BEGIN
     SELECT 1 FROM audit_logs a
     WHERE concat(a.old_data::text, a.new_data::text) ~* 'purge-me@|zzaisyah|rahmanova|2000-05-17|zzcondition'
        OR (a.table_name IN ('users', 'organization_staff', 'user_global_roles') AND a.record_id = v_a::text)
-       OR (a.table_name IN ('players', 'player_details', 'player_national_ids', 'oku_verifications') AND a.record_id = v_pa::text)
+       OR (a.table_name IN ('players', 'player_details', 'player_national_rating_ids', 'oku_verifications') AND a.record_id = v_pa::text)
   ) THEN
     RAISE EXCEPTION 'X2 FAIL: some of user A''s history survives';
   END IF;

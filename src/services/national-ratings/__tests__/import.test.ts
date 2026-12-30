@@ -39,7 +39,7 @@ const RAN_AT = "2026-12-31T22:00:00Z";
 
 const player = (id: number, first_name: string, last_name: string) => ({
   player_id: `player-${id}`,
-  national_id: id,
+  national_rating_id: id,
   player: { first_name, last_name },
 });
 

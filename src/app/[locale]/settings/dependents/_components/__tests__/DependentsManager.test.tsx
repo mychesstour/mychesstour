@@ -36,8 +36,13 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     id_last4: null,
     fide_id: null,
     fide_rating_verified: false,
-    national_ids: [
-      { country: "MY", national_id: 12345, verified: true, rating: null },
+    national_rating_ids: [
+      {
+        country: "MY",
+        national_rating_id: 12345,
+        verified: true,
+        rating: null,
+      },
     ],
     title: null,
     oku_status: "none",
@@ -460,7 +465,9 @@ describe("DependentsManager", () => {
       fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
 
       expect(screen.queryByLabelText("Gender")).toBeNull();
-      expect(screen.queryByLabelText("National ID (Malaysia)")).toBeNull();
+      expect(
+        screen.queryByLabelText("National rating ID (Malaysia)"),
+      ).toBeNull();
       expect(screen.getAllByText("Contact support to change.")).toHaveLength(1);
       expect(
         screen.getByText(/^Confirmed\. Contact .* to change it\.$/),
@@ -535,13 +542,13 @@ describe("DependentsManager", () => {
       );
     });
 
-    it("keeps an unconfirmed national ID editable, and saves an unlisted one when confirmed", async () => {
+    it("keeps an unconfirmed national rating ID editable, and saves an unlisted one when confirmed", async () => {
       await renderWith([
         dependent({
-          national_ids: [
+          national_rating_ids: [
             {
               country: "MY",
-              national_id: 261200098,
+              national_rating_id: 261200098,
               verified: false,
               rating: null,
             },
@@ -551,14 +558,14 @@ describe("DependentsManager", () => {
       expect(screen.getByText("261200098 (not confirmed yet)")).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
       const input = screen.getByLabelText(
-        "National ID (Malaysia)",
+        "National rating ID (Malaysia)",
       ) as HTMLInputElement;
       expect(input.value).toBe("261200098");
       fireEvent.change(input, { target: { value: "261200099" } });
       mockFetch.mockImplementationOnce(() =>
         reply(409, {
           error: {
-            code: "NATIONAL_ID_UNLISTED",
+            code: "NATIONAL_RATING_ID_UNLISTED",
             message: "Please check it.",
             country: "MY",
           },
@@ -569,16 +576,16 @@ describe("DependentsManager", () => {
         name: "The number is right, save it",
       });
       expect(lastCall("PATCH").body).toEqual({
-        national_ids: [{ country: "MY", national_id: 261200099 }],
+        national_rating_ids: [{ country: "MY", national_rating_id: 261200099 }],
       });
 
       mockFetch.mockImplementationOnce(() =>
         reply(200, {
           data: dependent({
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 261200099,
+                national_rating_id: 261200099,
                 verified: false,
                 rating: null,
               },
@@ -591,8 +598,12 @@ describe("DependentsManager", () => {
         await screen.findByText("261200099 (not confirmed yet)"),
       ).toBeDefined();
       expect(lastCall("PATCH").body).toEqual({
-        national_ids: [
-          { country: "MY", national_id: 261200099, accept_unlisted: true },
+        national_rating_ids: [
+          {
+            country: "MY",
+            national_rating_id: 261200099,
+            accept_unlisted: true,
+          },
         ],
       });
     });

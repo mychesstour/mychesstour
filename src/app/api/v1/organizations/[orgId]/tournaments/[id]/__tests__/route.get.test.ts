@@ -421,10 +421,10 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Lee, Bob", title: null },
-            national_ids: [
+            national_rating_ids: [
               {
                 country: "MY",
-                national_id: 9001,
+                national_rating_id: 9001,
                 verified: true,
                 current: { rating: 1400 },
               },

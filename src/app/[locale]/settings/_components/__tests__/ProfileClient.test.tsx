@@ -51,7 +51,7 @@ const PROFILE = {
   fide_name_verified: null,
   fide_name: null,
   title: null,
-  national_ids: [],
+  national_rating_ids: [],
 } as unknown as PlayerProfile;
 
 const KEEP = "The number is right, save it";
@@ -61,11 +61,11 @@ const typeId = (label: string) => (value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const MALAYSIAN = {
   country: "MY",
-  national_id: 261200098,
+  national_rating_id: 261200098,
   verified: false,
   rating: null,
 };
-const typeMalaysianId = typeId("National ID (Malaysia)");
+const typeMalaysianId = typeId("National rating ID (Malaysia)");
 const typeFideId = typeId("FIDE ID");
 const reply = (ok: boolean, body: unknown) =>
   mockFetch.mockResolvedValueOnce({ ok, json: () => Promise.resolve(body) });
@@ -81,12 +81,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("ProfileClient national IDs", () => {
+describe("ProfileClient national rating IDs", () => {
   it("adds an ID for a country, and saves an unlisted one once the player says it's right", async () => {
     render(<ProfileClient profile={PROFILE} />);
     click(/edit/i);
-    click("Add a national ID");
-    typeId("National ID")("261200098");
+    click("Add a national rating ID");
+    typeId("National rating ID")("261200098");
     click("Save Changes");
     expect(
       screen.getByText("Select the country this ID is from."),
@@ -99,7 +99,7 @@ describe("ProfileClient national IDs", () => {
     click("Save Changes");
     reply(false, {
       error: {
-        code: "NATIONAL_ID_UNLISTED",
+        code: "NATIONAL_RATING_ID_UNLISTED",
         message: "Please check the number.",
         country: "MY",
       },
@@ -115,10 +115,10 @@ describe("ProfileClient national IDs", () => {
     expect(
       await screen.findByText("261200098 (not confirmed yet)"),
     ).toBeDefined();
-    const change = { country: "MY", national_id: 261200098 };
+    const change = { country: "MY", national_rating_id: 261200098 };
     expect(sentBodies()).toEqual([
-      { national_ids: [change] },
-      { national_ids: [{ ...change, accept_unlisted: true }] },
+      { national_rating_ids: [change] },
+      { national_rating_ids: [{ ...change, accept_unlisted: true }] },
     ]);
 
     click(/edit/i);
@@ -127,7 +127,9 @@ describe("ProfileClient national IDs", () => {
 
   it("leaves an unchanged unconfirmed ID out, and clears a removed one", async () => {
     render(
-      <ProfileClient profile={{ ...PROFILE, national_ids: [MALAYSIAN] }} />,
+      <ProfileClient
+        profile={{ ...PROFILE, national_rating_ids: [MALAYSIAN] }}
+      />,
     );
     click(/edit/i);
     reply(true, { success: true });
@@ -144,7 +146,7 @@ describe("ProfileClient national IDs", () => {
     expect(screen.queryByText(/not confirmed yet/)).toBeNull();
     expect(sentBodies()).toEqual([
       {},
-      { national_ids: [{ country: "MY", national_id: null }] },
+      { national_rating_ids: [{ country: "MY", national_rating_id: null }] },
     ]);
   });
 
@@ -153,9 +155,9 @@ describe("ProfileClient national IDs", () => {
       <ProfileClient
         profile={{
           ...PROFILE,
-          national_ids: [
+          national_rating_ids: [
             { ...MALAYSIAN, verified: true, rating: 1500 },
-            { ...MALAYSIAN, country: "SG", national_id: 77 },
+            { ...MALAYSIAN, country: "SG", national_rating_id: 77 },
           ],
         }}
       />,
@@ -163,8 +165,10 @@ describe("ProfileClient national IDs", () => {
     expect(screen.getByText("National Rating (Malaysia)")).toBeDefined();
     expect(screen.queryByText("National Rating (Singapore)")).toBeNull();
     click(/edit/i);
-    expect(screen.queryByLabelText("National ID (Malaysia)")).toBeNull();
-    expect(screen.getByLabelText("National ID (Singapore)")).toBeDefined();
+    expect(screen.queryByLabelText("National rating ID (Malaysia)")).toBeNull();
+    expect(
+      screen.getByLabelText("National rating ID (Singapore)"),
+    ).toBeDefined();
     expect(screen.getByText(/can't check IDs from this country/)).toBeDefined();
   });
 });
@@ -225,7 +229,9 @@ describe("ProfileClient FIDE ID", () => {
     ...PROFILE,
     fide_id: null,
     fide_rating_verified: false,
-    national_ids: [{ ...MALAYSIAN, national_id: 4242, verified: true }],
+    national_rating_ids: [
+      { ...MALAYSIAN, national_rating_id: 4242, verified: true },
+    ],
   };
   const UNCONFIRMED = { ...NO_ID, fide_id: 35700001 };
 

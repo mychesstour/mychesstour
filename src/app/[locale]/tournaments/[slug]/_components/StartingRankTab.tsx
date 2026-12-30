@@ -112,7 +112,7 @@ export default function StartingRankTab({
               <div role="columnheader" className="text-right">{t("fideRating")}</div>
               {isNationalRated && (
                 <>
-                  <div role="columnheader" className="text-right">{t("nationalId")}</div>
+                  <div role="columnheader" className="text-right">{t("nationalRatingId")}</div>
                   <div role="columnheader" className="text-right">{t("nationalRating")}</div>
                 </>
               )}
@@ -196,9 +196,9 @@ export default function StartingRankTab({
                   {isNationalRated && (
                     <>
                       <div role="cell" className="text-right">
-                        {player.national_id != null ? (
+                        {player.national_rating_id != null ? (
                           <span className="font-lato text-xs text-text-body">
-                            {player.national_id}
+                            {player.national_rating_id}
                           </span>
                         ) : (
                           <span className="text-text-disabled">—</span>

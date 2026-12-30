@@ -99,7 +99,7 @@ const MALE_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  national_id: null,
+  national_rating_id: null,
   nationality: "MY",
   id_last4: "0001",
 };
@@ -113,7 +113,7 @@ const GM_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  national_id: null,
+  national_rating_id: null,
   nationality: "MY",
   id_last4: "0001",
 };
@@ -128,7 +128,7 @@ const YOUNG_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  national_id: null,
+  national_rating_id: null,
   nationality: "MY",
   id_last4: "0001",
 };
@@ -145,7 +145,7 @@ const NO_DOB_PROFILE: PlayerProfile = {
   fide_blitz_rating: null,
   national_rating: null,
   fide_id: null,
-  national_id: null,
+  national_rating_id: null,
   nationality: "MY",
   id_last4: "0001",
 };
@@ -1373,7 +1373,7 @@ describe("RegisterForm", () => {
       ).toBeNull();
     });
 
-    it("lets a player without a national ID check out of a national-rated tournament", async () => {
+    it("lets a player without a national rating ID check out of a national-rated tournament", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         json: vi.fn().mockResolvedValue({ error: { message: "stop here" } }),
@@ -1385,14 +1385,16 @@ describe("RegisterForm", () => {
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(screen.getByLabelText("National rating ID (optional)")).toBeDefined();
+      expect(
+        screen.getByLabelText("National rating ID (optional)"),
+      ).toBeDefined();
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Confirm & Pay" }));
       });
       expect(mockFetch.mock.calls[0][0]).toMatch(/checkout$/);
     });
 
-    it("doesn't check out with a national ID typed but not saved", async () => {
+    it("doesn't check out with a national rating ID typed but not saved", async () => {
       render(
         <RegisterForm
           tournament={{ ...makeTournament(), is_national_rated: true }}
@@ -1433,7 +1435,9 @@ describe("RegisterForm", () => {
         />,
       );
       expect(screen.getByLabelText("FIDE ID")).toBeDefined();
-      expect(screen.getByLabelText("National rating ID (optional)")).toBeDefined();
+      expect(
+        screen.getByLabelText("National rating ID (optional)"),
+      ).toBeDefined();
       expect(screen.getByText("National rating country")).toBeDefined();
       expect(screen.getByText("Malaysia")).toBeDefined();
       expect(

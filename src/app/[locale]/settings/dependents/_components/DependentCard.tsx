@@ -18,13 +18,13 @@ import {
 } from "@/lib/forms/first-error";
 import { countryName } from "@/lib/reference/countries";
 import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
-import { NATIONAL_ID_UNLISTED } from "@/lib/reference/national-ratings";
+import { NATIONAL_RATING_ID_UNLISTED } from "@/lib/reference/national-ratings";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
 import type { DependentView } from "@/services/guardianship/dependents";
-import NationalIdsFields, {
-  useNationalIds,
-} from "@/app/[locale]/settings/_components/NationalIdsFields";
+import NationalRatingIdsFields, {
+  useNationalRatingIds,
+} from "@/app/[locale]/settings/_components/NationalRatingIdsFields";
 import OkuVerificationCard from "@/app/[locale]/settings/_components/OkuVerificationCard";
 import {
   revokeDependent,
@@ -111,8 +111,8 @@ function EditForm({
   const [unlistedFideId, setUnlistedFideId] = useState<string | null>(null);
   const acceptUnlistedFideId =
     fideId.trim() !== "" && fideId === unlistedFideId;
-  const nationalIds = useNationalIds(dependent.national_ids);
-  const [nationalIdProblem, setNationalIdProblem] = useState(false);
+  const nationalRatingIds = useNationalRatingIds(dependent.national_rating_ids);
+  const [nationalRatingIdProblem, setNationalRatingIdProblem] = useState(false);
   const [contactEmail, setContactEmail] = useState(
     dependent.contact_email ?? "",
   );
@@ -157,11 +157,12 @@ function EditForm({
       if (fideId.trim() !== unconfirmedFideId) body.fide_id = parsed;
     }
     if (acceptUnlistedFideId) body.accept_unlisted_fide_id = true;
-    if (nationalIds.problem) {
-      setNationalIdProblem(true);
+    if (nationalRatingIds.problem) {
+      setNationalRatingIdProblem(true);
       return null;
     }
-    if (nationalIds.changes.length > 0) body.national_ids = nationalIds.changes;
+    if (nationalRatingIds.changes.length > 0)
+      body.national_rating_ids = nationalRatingIds.changes;
     if (adultWithoutLogin) {
       const email = contactEmail.trim().toLowerCase();
       if (email && !CONTACT_EMAIL_RE.test(email)) {
@@ -180,7 +181,7 @@ function EditForm({
     if (saving) return;
     setIdentityProblem(null);
     setFieldProblem(null);
-    setNationalIdProblem(false);
+    setNationalRatingIdProblem(false);
     setError(null);
     const body = buildBody();
     if (!body) {
@@ -197,8 +198,8 @@ function EditForm({
     if (result.ok) onSaved(result.data);
     else {
       if (result.code === FIDE_ID_UNLISTED) setUnlistedFideId(fideId);
-      if (result.code === NATIONAL_ID_UNLISTED)
-        nationalIds.markUnlisted(result.country);
+      if (result.code === NATIONAL_RATING_ID_UNLISTED)
+        nationalRatingIds.markUnlisted(result.country);
       setError(apiErrorText(result));
       showFirstError();
     }
@@ -330,10 +331,10 @@ function EditForm({
         )}
       </div>
 
-      <NationalIdsFields
+      <NationalRatingIdsFields
         idPrefix={idPrefix}
-        state={nationalIds}
-        showProblem={nationalIdProblem}
+        state={nationalRatingIds}
+        showProblem={nationalRatingIdProblem}
       />
 
       {adultWithoutLogin && (
@@ -380,7 +381,7 @@ function EditForm({
         >
           {saving
             ? t("saving")
-            : acceptUnlistedFideId || nationalIds.acceptsUnlisted
+            : acceptUnlistedFideId || nationalRatingIds.acceptsUnlisted
               ? tChess("idKeepUnlisted")
               : t("save")}
         </button>
@@ -466,7 +467,7 @@ export default function DependentCard({
   const t = useTranslations("Dependents");
   const tChess = useTranslations("Chess");
   const tIdentity = useTranslations("Identity");
-  const tNational = useTranslations("NationalIds");
+  const tNational = useTranslations("NationalRatingIds");
   const identityLabel = useIdentityLabel();
   const locale = useLocale();
   const genderLabel = useGenderLabel();
@@ -554,22 +555,26 @@ export default function DependentCard({
                 : String(dependent.fide_id ?? "")
             }
           />
-          {dependent.national_ids.length === 0 && (
+          {dependent.national_rating_ids.length === 0 && (
             <Detail label={tNational("title")} value="" />
           )}
-          {dependent.national_ids.map(({ country, national_id, verified }) => (
-            <Detail
-              key={country}
-              label={tNational("idOf", {
-                country: countryName(country, locale),
-              })}
-              value={
-                verified
-                  ? String(national_id)
-                  : tChess("idUnconfirmed", { id: String(national_id) })
-              }
-            />
-          ))}
+          {dependent.national_rating_ids.map(
+            ({ country, national_rating_id, verified }) => (
+              <Detail
+                key={country}
+                label={tNational("idOf", {
+                  country: countryName(country, locale),
+                })}
+                value={
+                  verified
+                    ? String(national_rating_id)
+                    : tChess("idUnconfirmed", {
+                        id: String(national_rating_id),
+                      })
+                }
+              />
+            ),
+          )}
           {!isMinor && (
             <Detail
               label={t("theirEmail")}

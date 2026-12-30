@@ -71,7 +71,7 @@ async function fetchStartingRank(
   const { data: profiles, error } = await supabase
     .rpc("tournament_starting_list", { p_tournament_id: tournamentId })
     .select(
-      "id, first_name, last_name, fide_id, fide_rating_verified, nationality, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)",
+      "id, first_name, last_name, fide_id, fide_rating_verified, nationality, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)",
     );
 
   if (error) {
@@ -84,7 +84,10 @@ async function fetchStartingRank(
 
   const players = profiles.map((profile) => {
     const ratings = ratingColumnsOf(profile);
-    const national = nationalColumnsFor(profile.national_ids, ratingCountry);
+    const national = nationalColumnsFor(
+      profile.national_rating_ids,
+      ratingCountry,
+    );
     const standard = ratings.fide_standard_rating;
     const rapid = ratings.fide_rapid_rating;
     const blitz = ratings.fide_blitz_rating;
@@ -103,7 +106,9 @@ async function fetchStartingRank(
       fide_rating,
       national_rating: national.national_rating,
       nationality: profile?.nationality ?? null,
-      national_id: national.national_id_verified ? national.national_id : null,
+      national_rating_id: national.national_rating_verified
+        ? national.national_rating_id
+        : null,
       gender: profile?.gender ?? null,
     };
   });

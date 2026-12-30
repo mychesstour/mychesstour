@@ -57,7 +57,7 @@ function makeProfile(
     fide_blitz_rating: null,
     national_rating: null,
     fide_id: null,
-    national_id: null,
+    national_rating_id: null,
     nationality: null,
     id_last4: null,
     ...overrides,
@@ -1062,9 +1062,9 @@ describe("naming the player when a guardian registers them (#714)", () => {
   });
 });
 
-describe("an unconfirmed national ID and a maximum rating", () => {
+describe("an unconfirmed national rating ID and a maximum rating", () => {
   it("counts the player as unrated, so the limit lets them in", () => {
-    const profile = makeProfile({ national_id: 12345 });
+    const profile = makeProfile({ national_rating_id: 12345 });
     const nationalRated = {
       formatType: "rapid",
       isFideRated: false,

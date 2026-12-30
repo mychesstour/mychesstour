@@ -1,36 +1,36 @@
-export interface NationalIdRow {
+export interface NationalRatingIdRow {
   country: string;
-  national_id: number;
+  national_rating_id: number;
   verified: boolean;
   current?: { rating?: number | null } | null;
 }
 
-export interface NationalId {
+export interface NationalRatingId {
   country: string;
-  national_id: number;
+  national_rating_id: number;
   verified: boolean;
   rating: number | null;
 }
 
-export interface NationalIdChange {
+export interface NationalRatingIdChange {
   country: string;
-  national_id: number | null;
+  national_rating_id: number | null;
   accept_unlisted?: boolean;
 }
 
 export interface NationalColumns {
-  national_id: number | null;
-  national_id_verified: boolean;
+  national_rating_id: number | null;
+  national_rating_verified: boolean;
   national_rating: number | null;
 }
 
-export function nationalIdsOf(
-  rows: NationalIdRow[] | null | undefined,
-): NationalId[] {
+export function nationalRatingIdsOf(
+  rows: NationalRatingIdRow[] | null | undefined,
+): NationalRatingId[] {
   return (rows ?? [])
-    .map(({ country, national_id, verified, current }) => ({
+    .map(({ country, national_rating_id, verified, current }) => ({
       country,
-      national_id,
+      national_rating_id,
       verified,
       rating: current?.rating ?? null,
     }))
@@ -38,13 +38,13 @@ export function nationalIdsOf(
 }
 
 export function nationalColumnsFor(
-  rows: NationalIdRow[] | null | undefined,
+  rows: NationalRatingIdRow[] | null | undefined,
   country: string,
 ): NationalColumns {
   const row = rows?.find((each) => each.country === country);
   return {
-    national_id: row?.national_id ?? null,
-    national_id_verified: row?.verified ?? false,
+    national_rating_id: row?.national_rating_id ?? null,
+    national_rating_verified: row?.verified ?? false,
     national_rating: row?.current?.rating ?? null,
   };
 }

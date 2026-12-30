@@ -15,11 +15,11 @@ import { matchesFideName, matchesNationalName } from "@/lib/fide/name";
 import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
 import {
   importsRatingList,
-  NATIONAL_ID_UNLISTED,
+  NATIONAL_RATING_ID_UNLISTED,
 } from "@/lib/reference/national-ratings";
 import type {
-  NationalIdChange,
-  NationalIdRow,
+  NationalRatingIdChange,
+  NationalRatingIdRow,
 } from "@/lib/national-ratings/ids";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
@@ -32,10 +32,10 @@ const VALID_GENDERS = new Set<string>(["male", "female"]);
 
 const MAX_DB_INTEGER = 2147483647;
 
-const MAX_NATIONAL_ID_CHANGES = 20;
+const MAX_NATIONAL_RATING_ID_CHANGES = 20;
 
 export const PROFILE_FIELDS_SELECT =
-  "gender, nationality, fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified), ...player_details(date_of_birth, id_type)";
+  "gender, nationality, fide_id, fide_rating_verified, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified), ...player_details(date_of_birth, id_type)";
 
 export interface ExistingProfileFields {
   date_of_birth: string | null;
@@ -44,7 +44,7 @@ export interface ExistingProfileFields {
   nationality: string | null;
   fide_id: number | null;
   fide_rating_verified: boolean;
-  national_ids: NationalIdRow[];
+  national_rating_ids: NationalRatingIdRow[];
 }
 
 export interface ProfileFieldsResult {
@@ -100,47 +100,51 @@ function readFideId(
   }
 }
 
-function readNationalIds(
+function readNationalRatingIds(
   value: unknown,
-  existing: NationalIdRow[],
+  existing: NationalRatingIdRow[],
   update: UpdateProfilePayload,
   errors: string[],
 ): void {
-  if (!Array.isArray(value) || value.length > MAX_NATIONAL_ID_CHANGES) {
+  if (!Array.isArray(value) || value.length > MAX_NATIONAL_RATING_ID_CHANGES) {
     errors.push(
-      `national_ids must be a list of up to ${MAX_NATIONAL_ID_CHANGES} IDs`,
+      `national_rating_ids must be a list of up to ${MAX_NATIONAL_RATING_ID_CHANGES} IDs`,
     );
     return;
   }
-  const changes: NationalIdChange[] = [];
+  const changes: NationalRatingIdChange[] = [];
   for (const item of value as unknown[]) {
     const entry = (item ?? {}) as Record<string, unknown>;
     const country = normalizeCountryCode(entry.country);
-    const id = entry.national_id;
+    const id = entry.national_rating_id;
     if (!country) {
-      errors.push("national_ids: country must be an ISO 3166-1 alpha-2 code");
+      errors.push(
+        "national_rating_ids: country must be an ISO 3166-1 alpha-2 code",
+      );
     } else if (changes.some((change) => change.country === country)) {
-      errors.push(`national_ids: ${country} is listed twice`);
+      errors.push(`national_rating_ids: ${country} is listed twice`);
     } else if (id !== null && !isPositiveInteger(id)) {
       errors.push(
-        `national_ids: national_id must be a positive integer no greater than ${MAX_DB_INTEGER} or null`,
+        `national_rating_ids: national_rating_id must be a positive integer no greater than ${MAX_DB_INTEGER} or null`,
       );
     } else if (
       existing.some(
         (row) =>
-          row.country === country && row.verified && row.national_id !== id,
+          row.country === country &&
+          row.verified &&
+          row.national_rating_id !== id,
       )
     ) {
-      errors.push(setOnceError("national_id"));
+      errors.push(setOnceError("national_rating_id"));
     } else {
       changes.push({
         country,
-        national_id: id,
+        national_rating_id: id,
         ...(entry.accept_unlisted === true && { accept_unlisted: true }),
       });
     }
   }
-  if (changes.length > 0) update.national_ids = changes;
+  if (changes.length > 0) update.national_rating_ids = changes;
 }
 
 export function validateProfileFields(
@@ -182,10 +186,10 @@ export function validateProfileFields(
       errors,
     );
   }
-  if ("national_ids" in body) {
-    readNationalIds(
-      body.national_ids,
-      existing?.national_ids ?? [],
+  if ("national_rating_ids" in body) {
+    readNationalRatingIds(
+      body.national_rating_ids,
+      existing?.national_rating_ids ?? [],
       update,
       errors,
     );
@@ -366,18 +370,18 @@ export function splitProfileUpdate(
   };
 }
 
-export type NationalIdsResult =
-  | { ok: true; changes: ResolvedNationalId[] }
+export type NationalRatingIdsResult =
+  | { ok: true; changes: ResolvedNationalRatingId[] }
   | { ok: false; response: NextResponse };
 
-export interface ResolvedNationalId {
+export interface ResolvedNationalRatingId {
   country: string;
-  national_id: number | null;
+  national_rating_id: number | null;
   verified: boolean;
 }
 
-async function resolveNationalId(
-  { country, national_id: id, accept_unlisted }: NationalIdChange,
+async function resolveNationalRatingId(
+  { country, national_rating_id: id, accept_unlisted }: NationalRatingIdChange,
   existing: NamedProfile,
   context: string,
 ): Promise<PlayerIdResult> {
@@ -394,15 +398,15 @@ async function resolveNationalId(
     return {
       ok: false,
       response: internalErrorResponse(
-        `${context}: national id check failed`,
+        `${context}: national rating id check failed`,
         error,
       ),
     };
   }
   const known = { id, country: countryName(country, apiLocale()) };
   if (!data) {
-    const unchanged = existing.national_ids?.some(
-      (row) => row.country === country && row.national_id === id,
+    const unchanged = existing.national_rating_ids?.some(
+      (row) => row.country === country && row.national_rating_id === id,
     );
     if (unchanged || accept_unlisted) return { ok: true, verified: false };
     return {
@@ -410,9 +414,9 @@ async function resolveNationalId(
       response: NextResponse.json(
         {
           error: {
-            code: NATIONAL_ID_UNLISTED,
+            code: NATIONAL_RATING_ID_UNLISTED,
             country,
-            message: errorText("nationalIdUnlisted", known),
+            message: errorText("nationalRatingIdUnlisted", known),
           },
         },
         { status: 409 },
@@ -439,60 +443,65 @@ async function resolveNationalId(
   };
 }
 
-export async function resolveNationalIds(
+export async function resolveNationalRatingIds(
   update: UpdateProfilePayload,
   existing: NamedProfile,
   context: string,
-): Promise<NationalIdsResult> {
-  const changes: ResolvedNationalId[] = [];
-  for (const change of update.national_ids ?? []) {
-    const { country, national_id } = change;
-    const saved = existing.national_ids?.find((row) => row.country === country);
-    if (saved?.verified || (!saved && national_id === null)) continue;
-    const result = await resolveNationalId(change, existing, context);
+): Promise<NationalRatingIdsResult> {
+  const changes: ResolvedNationalRatingId[] = [];
+  for (const change of update.national_rating_ids ?? []) {
+    const { country, national_rating_id } = change;
+    const saved = existing.national_rating_ids?.find(
+      (row) => row.country === country,
+    );
+    if (saved?.verified || (!saved && national_rating_id === null)) continue;
+    const result = await resolveNationalRatingId(change, existing, context);
     if (!result.ok) return result;
-    if (saved?.national_id !== national_id || result.verified)
-      changes.push({ country, national_id, verified: result.verified });
+    if (saved?.national_rating_id !== national_rating_id || result.verified)
+      changes.push({ country, national_rating_id, verified: result.verified });
   }
   return { ok: true, changes };
 }
 
-export async function saveNationalIds(
+export async function saveNationalRatingIds(
   playerId: string,
-  changes: ResolvedNationalId[],
+  changes: ResolvedNationalRatingId[],
   context: string,
 ): Promise<NextResponse | null> {
   const removed = changes
-    .filter(({ national_id }) => national_id === null)
+    .filter(({ national_rating_id }) => national_rating_id === null)
     .map(({ country }) => country);
   if (removed.length > 0) {
     const { error } = await supabaseAdmin
-      .from("player_national_ids")
+      .from("player_national_rating_ids")
       .delete()
       .eq("player_id", playerId)
       .eq("verified", false)
       .in("country", removed);
     if (error) {
       return internalErrorResponse(
-        `${context}: national id removal failed`,
+        `${context}: national rating id removal failed`,
         error,
       );
     }
   }
 
-  const saved = changes.flatMap(({ country, national_id, verified }) =>
-    national_id === null
+  const saved = changes.flatMap(({ country, national_rating_id, verified }) =>
+    national_rating_id === null
       ? []
-      : [{ player_id: playerId, country, national_id, verified }],
+      : [{ player_id: playerId, country, national_rating_id, verified }],
   );
   if (saved.length === 0) return null;
   const { error } = await supabaseAdmin
-    .from("player_national_ids")
+    .from("player_national_rating_ids")
     .upsert(saved, { onConflict: "player_id,country" });
   if (!error) return null;
   return error.code === "23505"
-    ? nationalIdTakenResponse(saved.length === 1 ? saved[0] : null)
-    : internalErrorResponse(`${context}: national id write failed`, error);
+    ? nationalRatingIdTakenResponse(saved.length === 1 ? saved[0] : null)
+    : internalErrorResponse(
+        `${context}: national rating id write failed`,
+        error,
+      );
 }
 
 function idTakenResponse(
@@ -517,10 +526,10 @@ function idTakenResponse(
   );
 }
 
-function nationalIdTakenResponse(
-  taken: { country: string; national_id: number | null } | null,
+function nationalRatingIdTakenResponse(
+  taken: { country: string; national_rating_id: number | null } | null,
 ): NextResponse {
-  return idTakenResponse("national", taken?.national_id, taken?.country);
+  return idTakenResponse("national", taken?.national_rating_id, taken?.country);
 }
 
 export async function checkPlayerIdsAvailable(
@@ -543,24 +552,26 @@ export async function checkPlayerIdsAvailable(
     if (data.length > 0) return idTakenResponse("fide", update.fide_id);
   }
 
-  const added = (update.national_ids ?? []).filter(
-    ({ country, national_id }) =>
-      national_id !== null &&
-      !existing?.national_ids?.some(
-        (row) => row.country === country && row.national_id === national_id,
+  const added = (update.national_rating_ids ?? []).filter(
+    ({ country, national_rating_id }) =>
+      national_rating_id !== null &&
+      !existing?.national_rating_ids?.some(
+        (row) =>
+          row.country === country &&
+          row.national_rating_id === national_rating_id,
       ),
   );
   if (added.length === 0) return null;
   const { data, error } = await supabaseAdmin
-    .from("player_national_ids")
-    .select("country, national_id")
+    .from("player_national_rating_ids")
+    .select("country, national_rating_id")
     .neq("player_id", playerId)
     .eq("verified", true)
     .or(
       added
         .map(
-          ({ country, national_id }) =>
-            `and(country.eq.${country},national_id.eq.${national_id})`,
+          ({ country, national_rating_id }) =>
+            `and(country.eq.${country},national_rating_id.eq.${national_rating_id})`,
         )
         .join(","),
     )
@@ -568,7 +579,7 @@ export async function checkPlayerIdsAvailable(
   if (error) {
     return internalErrorResponse(`${context}: player ID check failed`, error);
   }
-  return data.length > 0 ? nationalIdTakenResponse(data[0]) : null;
+  return data.length > 0 ? nationalRatingIdTakenResponse(data[0]) : null;
 }
 
 export function fideIdConflictResponse(

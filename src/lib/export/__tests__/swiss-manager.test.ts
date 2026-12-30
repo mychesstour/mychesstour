@@ -18,8 +18,8 @@ const ALICE: RosterEntry = {
   fide_rating_verified: true,
   fide_federation: "MAS",
   fide_rating: 1750,
-  national_id: 1234,
-  national_id_verified: true,
+  national_rating_id: 1234,
+  national_rating_verified: true,
   national_rating: 1690,
   tier: "standard",
   status: "confirmed",
@@ -80,7 +80,7 @@ describe("swissManagerRows", () => {
 
   it("lists a player with no national or FIDE ID under their MCT ID, as unrated", () => {
     const [player] = exported({
-      national_id: null,
+      national_rating_id: null,
       national_rating: null,
       fide_id: null,
       fide_rating: null,
@@ -99,8 +99,8 @@ describe("swissManagerRows", () => {
     });
   });
 
-  it("gives players who share an unconfirmed national ID their MCT IDs", () => {
-    const shared = { national_id: 99, national_id_verified: false };
+  it("gives players who share an unconfirmed national rating ID their MCT IDs", () => {
+    const shared = { national_rating_id: 99, national_rating_verified: false };
     expect(
       exported(
         { ...shared, mct_id: "MY10000001" },
@@ -110,20 +110,20 @@ describe("swissManagerRows", () => {
     ).toEqual(["MY10000001", "MY10000002", 1234]);
   });
 
-  it("lets the player whose shared national ID is confirmed keep it", () => {
+  it("lets the player whose shared national rating ID is confirmed keep it", () => {
     expect(
       exported(
-        { national_id_verified: false, mct_id: "MY10000001" },
-        { national_id_verified: true, mct_id: "MY10000002" },
+        { national_rating_verified: false, mct_id: "MY10000001" },
+        { national_rating_verified: true, mct_id: "MY10000002" },
       ).map((row) => row.ID_No),
     ).toEqual(["MY10000001", 1234]);
   });
 
-  it("keeps a national ID that only somebody left out of the file shares", () => {
+  it("keeps a national rating ID that only somebody left out of the file shares", () => {
     expect(
       exported(
-        { national_id_verified: false },
-        { national_id_verified: false, status: "pending_payment" },
+        { national_rating_verified: false },
+        { national_rating_verified: false, status: "pending_payment" },
       ).map((row) => row.ID_No),
     ).toEqual([1234]);
   });

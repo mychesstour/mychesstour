@@ -1,6 +1,6 @@
 -- =============================================================================
--- DB regression test: one national ID per country (#1247,
--- 525_national_ids_per_country.sql)
+-- DB regression test: one national rating ID per country (#1247,
+-- 525_national_rating_ids_per_country.sql)
 --
 --   I1  a player can have a Malaysian and a Singapore ID, but not two from one
 --       country; the same number can belong to two players in two countries
@@ -80,16 +80,16 @@ BEGIN
   VALUES (940000001, 'MY', v_month, 1900), (940000001, 'SG', v_month, 1000), (940000002, 'SG', v_month, 1400);
 
   -- ===== I1 =================================================================
-  INSERT INTO player_national_ids (player_id, country, national_id, verified)
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
   VALUES (v_a, 'MY', 940000001, true), (v_a, 'SG', 940000002, true), (v_b, 'SG', 940000001, true);
   PERFORM pg_temp.expect_error('I1 a second ID from one country', pg_temp.error_of(format(
-    'INSERT INTO player_national_ids (player_id, country, national_id) VALUES (%L, ''MY'', 940000009)', v_a)),
-    '23505%player_national_ids_pkey%');
+    'INSERT INTO player_national_rating_ids (player_id, country, national_rating_id) VALUES (%L, ''MY'', 940000009)', v_a)),
+    '23505%player_national_rating_ids_pkey%');
   RAISE NOTICE 'I1 PASS — one ID per country, and the same number in two countries';
 
   -- ===== I2 =================================================================
   SELECT string_agg(n.country || r.rating, ' ' ORDER BY n.country) INTO v_ratings
-  FROM player_national_ids n, current_national_rating(n) r WHERE n.player_id = v_a;
+  FROM player_national_rating_ids n, current_national_rating(n) r WHERE n.player_id = v_a;
   IF v_ratings IS DISTINCT FROM 'MY1900 SG1400' THEN
     RAISE EXCEPTION 'I2 FAIL: got %', v_ratings;
   END IF;
@@ -113,20 +113,20 @@ BEGIN
   -- ===== I4 =================================================================
   UPDATE users SET deleted_at = now() WHERE id = v_other;
   SET LOCAL ROLE anon;
-  IF (SELECT count(*) FROM player_national_ids WHERE player_id = v_a) <> 2
-     OR EXISTS (SELECT 1 FROM player_national_ids WHERE player_id = v_b) THEN
+  IF (SELECT count(*) FROM player_national_rating_ids WHERE player_id = v_a) <> 2
+     OR EXISTS (SELECT 1 FROM player_national_rating_ids WHERE player_id = v_b) THEN
     RAISE EXCEPTION 'I4 FAIL: a visitor should see a live player''s IDs, and none of a deleted account';
   END IF;
   RESET ROLE;
   SET LOCAL ROLE authenticated;
   PERFORM pg_temp.expect_error('I4 a client write', pg_temp.error_of(format(
-    'UPDATE player_national_ids SET verified = true WHERE player_id = %L', v_a)), '42501%');
+    'UPDATE player_national_rating_ids SET verified = true WHERE player_id = %L', v_a)), '42501%');
   RESET ROLE;
   RAISE NOTICE 'I4 PASS — public like the player, written by the server only';
 
   -- ===== I5 =================================================================
   DELETE FROM players WHERE id = v_b;
-  IF EXISTS (SELECT 1 FROM player_national_ids WHERE player_id = v_b)
+  IF EXISTS (SELECT 1 FROM player_national_rating_ids WHERE player_id = v_b)
      OR NOT EXISTS (SELECT 1 FROM national_players WHERE id = 940000001 AND country = 'SG') THEN
     RAISE EXCEPTION 'I5 FAIL: the player''s IDs should go, and the federation''s record stay';
   END IF;

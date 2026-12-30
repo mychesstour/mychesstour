@@ -851,9 +851,9 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
-                },"player_national_ids": {
+                },"player_national_rating_ids": {
                   Row: {
-                    "country": string,"national_id": number,"player_id": string,"updated_at": string,"verified": boolean,"current_national_rating": {
+                    "country": string,"national_rating_id": number,"player_id": string,"updated_at": string,"verified": boolean,"current_national_rating": {
               "country": string,
 "id": number,
 "month": string,
@@ -863,14 +863,14 @@ isOneToOne: true
                   }
                   ComputedFields: "current_national_rating"
                   Insert: {
-                    "country": string,"national_id": number,"player_id": string,"updated_at"?: string,"verified"?: boolean
+                    "country": string,"national_rating_id": number,"player_id": string,"updated_at"?: string,"verified"?: boolean
                   }
                   Update: {
-                    "country"?: string,"national_id"?: number,"player_id"?: string,"updated_at"?: string,"verified"?: boolean
+                    "country"?: string,"national_rating_id"?: number,"player_id"?: string,"updated_at"?: string,"verified"?: boolean
                   }
                   Relationships: [
                     {
-      foreignKeyName: "player_national_ids_player_id_fkey"
+      foreignKeyName: "player_national_rating_ids_player_id_fkey"
       columns: ["player_id"]
 isOneToOne: false
       referencedRelation: "players"
@@ -1796,9 +1796,9 @@ isOneToOne: false
         isSetofReturn: true
       } },
 "current_national_rating":
-{ Args: { "": Database["public"]['Tables']["player_national_ids"]['Row'] }; Returns: { error: true } & "the function public.current_national_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+{ Args: { "": Database["public"]['Tables']["player_national_rating_ids"]['Row'] }; Returns: { error: true } & "the function public.current_national_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                           SetofOptions: {
-        from: "player_national_ids"
+        from: "player_national_rating_ids"
         to: "national_ratings"
         isOneToOne: true
         isSetofReturn: true
@@ -2249,7 +2249,7 @@ isOneToOne: false
         isOneToOne: false
         isSetofReturn: true
       } },
-"verify_national_ids":
+"verify_national_rating_ids":
 { Args: { "p_claims": Json,"p_country": string }; Returns: number
                            }
           }

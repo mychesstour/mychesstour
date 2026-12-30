@@ -7,8 +7,8 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import {
-  resolveNationalIds,
-  saveNationalIds,
+  resolveNationalRatingIds,
+  saveNationalRatingIds,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
   fideIdConflictResponse,
@@ -178,12 +178,12 @@ async function handlePatch(
     if (inUse) return inUse;
   }
 
-  const nationalIds = await resolveNationalIds(
+  const nationalRatingIds = await resolveNationalRatingIds(
     update,
     dependent,
     "PATCH /api/v1/me/dependents/[id]",
   );
-  if (!nationalIds.ok) return nationalIds.response;
+  if (!nationalRatingIds.ok) return nationalRatingIds.response;
 
   const fideId = await resolveFideId(
     request,
@@ -239,12 +239,12 @@ async function handlePatch(
     }
   }
 
-  const nationalIdError = await saveNationalIds(
+  const nationalRatingIdError = await saveNationalRatingIds(
     dependent.id,
-    nationalIds.changes,
+    nationalRatingIds.changes,
     "PATCH /api/v1/me/dependents/[id]",
   );
-  if (nationalIdError) return nationalIdError;
+  if (nationalRatingIdError) return nationalRatingIdError;
 
   const refreshed = await getDependent(guardianId, dependent.id);
   if (!refreshed.ok || !refreshed.data) {

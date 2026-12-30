@@ -260,12 +260,12 @@ describe("DetailsForm for one player", () => {
     );
   });
 
-  it("saves an unlisted national ID after the player confirms the number", async () => {
+  it("saves an unlisted national rating ID after the player confirms the number", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       json: vi.fn().mockResolvedValue({
         error: {
-          code: "NATIONAL_ID_UNLISTED",
+          code: "NATIONAL_RATING_ID_UNLISTED",
           message: "Please check the number.",
         },
       }),
@@ -273,7 +273,7 @@ describe("DetailsForm for one player", () => {
     const onSaved = vi.fn();
     render(
       <DetailsForm
-        sections={[section({ optional: ["national_id"] })]}
+        sections={[section({ optional: ["national_rating_id"] })]}
         onSaved={onSaved}
       />,
     );
@@ -296,21 +296,21 @@ describe("DetailsForm for one player", () => {
     fireEvent.change(input, { target: { value: "261200098" } });
     await save(keep);
     expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({
-      national_ids: [
-        { country: "MY", national_id: 261200098, accept_unlisted: true },
+      national_rating_ids: [
+        { country: "MY", national_rating_id: 261200098, accept_unlisted: true },
       ],
     });
     expect(onSaved).toHaveBeenCalledWith(
       {
         u1: {
-          national_id: 261200098,
+          national_rating_id: 261200098,
         },
       },
       true,
     );
   });
 
-  it("saves unlisted FIDE and national IDs once the player confirms each number", async () => {
+  it("saves unlisted FIDE and national rating IDs once the player confirms each number", async () => {
     const refuse = (code: string) =>
       mockFetch.mockResolvedValueOnce({
         ok: false,
@@ -320,7 +320,7 @@ describe("DetailsForm for one player", () => {
     render(
       <DetailsForm
         sections={[
-          section({ missing: ["fide_id"], optional: ["national_id"] }),
+          section({ missing: ["fide_id"], optional: ["national_rating_id"] }),
         ]}
         onSaved={onSaved}
       />,
@@ -334,7 +334,7 @@ describe("DetailsForm for one player", () => {
     fireEvent.change(fide, { target: { value: "35700001" } });
     fireEvent.change(national, { target: { value: "261200098" } });
 
-    refuse("NATIONAL_ID_UNLISTED");
+    refuse("NATIONAL_RATING_ID_UNLISTED");
     await save("Save & Continue");
     refuse("FIDE_ID_UNLISTED");
     await save(keep);
@@ -345,15 +345,15 @@ describe("DetailsForm for one player", () => {
     expect(JSON.parse(mockFetch.mock.calls[2][1].body)).toEqual({
       fide_id: 35700001,
       accept_unlisted_fide_id: true,
-      national_ids: [
-        { country: "MY", national_id: 261200098, accept_unlisted: true },
+      national_rating_ids: [
+        { country: "MY", national_rating_id: 261200098, accept_unlisted: true },
       ],
     });
     expect(onSaved).toHaveBeenCalledWith(
       {
         u1: {
           fide_id: 35700001,
-          national_id: 261200098,
+          national_rating_id: 261200098,
         },
       },
       true,
@@ -476,17 +476,19 @@ describe("DetailsForm for one player", () => {
   });
 });
 
-describe("an optional national ID", () => {
+describe("an optional national rating ID", () => {
   it("can only be saved once a number is typed", () => {
     const onOptionalTyped = vi.fn();
     render(
       <DetailsForm
-        sections={[section({ optional: ["national_id"] })]}
+        sections={[section({ optional: ["national_rating_id"] })]}
         onSaved={vi.fn()}
         onOptionalTyped={onOptionalTyped}
       />,
     );
-    const save = screen.getByRole("button", { name: "Save national rating ID" });
+    const save = screen.getByRole("button", {
+      name: "Save national rating ID",
+    });
     const input = screen.getByLabelText("National rating ID (optional)");
     expect(save).toHaveProperty("disabled", true);
     fireEvent.change(input, { target: { value: "12345" } });
@@ -502,7 +504,7 @@ describe("an optional national ID", () => {
     render(
       <DetailsForm
         sections={[
-          section({ missing: ["gender"], optional: ["national_id"] }),
+          section({ missing: ["gender"], optional: ["national_rating_id"] }),
         ]}
         onSaved={onSaved}
       />,
@@ -523,12 +525,12 @@ describe("an optional national ID", () => {
     render(
       <DetailsForm
         sections={[
-          section({ heading: "Myself", optional: ["national_id"] }),
+          section({ heading: "Myself", optional: ["national_rating_id"] }),
           section({
             id: "aina",
             heading: "Aina",
             saveUrl: "/api/v1/me/dependents/aina",
-            optional: ["national_id"],
+            optional: ["national_rating_id"],
           }),
         ]}
         onSaved={vi.fn()}
@@ -539,7 +541,9 @@ describe("an optional national ID", () => {
       { target: { value: "12345" } },
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save national rating ID" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Save national rating ID" }),
+      );
     });
     expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
       "/api/v1/me/dependents/aina",

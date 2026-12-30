@@ -1,69 +1,79 @@
 import { describe, expect, it } from "vitest";
-import { applyChanges, draftsOf, readNationalIds } from "../drafts";
-import { nationalColumnsFor, nationalIdsOf } from "../ids";
+import { applyChanges, draftsOf, readNationalRatingIds } from "../drafts";
+import { nationalColumnsFor, nationalRatingIdsOf } from "../ids";
 
-const SG = { country: "SG", national_id: 77, verified: false, current: null };
+const SG = {
+  country: "SG",
+  national_rating_id: 77,
+  verified: false,
+  current: null,
+};
 const MY = {
   country: "MY",
-  national_id: 4242,
+  national_rating_id: 4242,
   verified: true,
   current: { rating: 1500 },
 };
 
-describe("nationalIdsOf", () => {
+describe("nationalRatingIdsOf", () => {
   it("lists the IDs by country with their current rating", () => {
-    expect(nationalIdsOf([SG, MY])).toEqual([
-      { country: "MY", national_id: 4242, verified: true, rating: 1500 },
-      { country: "SG", national_id: 77, verified: false, rating: null },
+    expect(nationalRatingIdsOf([SG, MY])).toEqual([
+      { country: "MY", national_rating_id: 4242, verified: true, rating: 1500 },
+      { country: "SG", national_rating_id: 77, verified: false, rating: null },
     ]);
-    expect(nationalIdsOf(null)).toEqual([]);
+    expect(nationalRatingIdsOf(null)).toEqual([]);
   });
 });
 
 describe("nationalColumnsFor", () => {
   it("reads only the given country's ID, never another's", () => {
     expect(nationalColumnsFor([SG, MY], "MY")).toEqual({
-      national_id: 4242,
-      national_id_verified: true,
+      national_rating_id: 4242,
+      national_rating_verified: true,
       national_rating: 1500,
     });
     expect(nationalColumnsFor([MY], "SG")).toEqual({
-      national_id: null,
-      national_id_verified: false,
+      national_rating_id: null,
+      national_rating_verified: false,
       national_rating: null,
     });
   });
 });
 
-describe("readNationalIds", () => {
-  const saved = nationalIdsOf([SG, MY]);
+describe("readNationalRatingIds", () => {
+  const saved = nationalRatingIdsOf([SG, MY]);
   const [singapore] = draftsOf(saved);
-  const added = { key: 1, country: "TH", national_id: "88", added: true };
+  const added = {
+    key: 1,
+    country: "TH",
+    national_rating_id: "88",
+    added: true,
+  };
 
   it("offers only the unconfirmed IDs for editing", () => {
     expect(draftsOf(saved)).toEqual([
-      { key: 0, country: "SG", national_id: "77", added: false },
+      { key: 0, country: "SG", national_rating_id: "77", added: false },
     ]);
   });
 
   it("sends the changed, added and cleared IDs, and marks the accepted one", () => {
-    expect(readNationalIds(saved, [singapore, added], [])).toEqual({
-      changes: [{ country: "TH", national_id: 88 }],
+    expect(readNationalRatingIds(saved, [singapore, added], [])).toEqual({
+      changes: [{ country: "TH", national_rating_id: 88 }],
       problem: null,
     });
-    const cleared = { ...singapore, national_id: " " };
-    expect(readNationalIds(saved, [cleared, added], ["TH:88"])).toEqual({
+    const cleared = { ...singapore, national_rating_id: " " };
+    expect(readNationalRatingIds(saved, [cleared, added], ["TH:88"])).toEqual({
       changes: [
-        { country: "SG", national_id: null },
-        { country: "TH", national_id: 88, accept_unlisted: true },
+        { country: "SG", national_rating_id: null },
+        { country: "TH", national_rating_id: 88, accept_unlisted: true },
       ],
       problem: null,
     });
   });
 
   it("ignores an added row left empty", () => {
-    const empty = { ...added, country: "", national_id: "" };
-    expect(readNationalIds(saved, [empty], [])).toEqual({
+    const empty = { ...added, country: "", national_rating_id: "" };
+    expect(readNationalRatingIds(saved, [empty], [])).toEqual({
       changes: [],
       problem: null,
     });
@@ -71,11 +81,17 @@ describe("readNationalIds", () => {
 
   it.each([
     ["an ID without a country", { country: "" }, "country"],
-    ["a country without an ID", { national_id: "" }, "national_id"],
-    ["an ID of zero", { national_id: "0" }, "national_id"],
+    [
+      "a country without an ID",
+      { national_rating_id: "" },
+      "national_rating_id",
+    ],
+    ["an ID of zero", { national_rating_id: "0" }, "national_rating_id"],
     ["a country that already has an ID", { country: "MY" }, "duplicate"],
   ])("points at %s", (_, changes, field) => {
-    expect(readNationalIds(saved, [{ ...added, ...changes }], [])).toEqual({
+    expect(
+      readNationalRatingIds(saved, [{ ...added, ...changes }], []),
+    ).toEqual({
       changes: [],
       problem: { key: 1, field },
     });
@@ -83,7 +99,7 @@ describe("readNationalIds", () => {
 
   it("points at the second of two added IDs for one country", () => {
     const second = { ...added, key: 2 };
-    expect(readNationalIds(saved, [added, second], []).problem).toEqual({
+    expect(readNationalRatingIds(saved, [added, second], []).problem).toEqual({
       key: 2,
       field: "duplicate",
     });
@@ -92,20 +108,20 @@ describe("readNationalIds", () => {
 
 describe("applyChanges", () => {
   it("confirms only what a rating list we import can confirm", () => {
-    const kept = nationalIdsOf([SG]);
+    const kept = nationalRatingIdsOf([SG]);
     expect(
       applyChanges(kept, [
-        { country: "MY", national_id: 1 },
-        { country: "TH", national_id: 88 },
-        { country: "SG", national_id: null },
+        { country: "MY", national_rating_id: 1 },
+        { country: "TH", national_rating_id: 88 },
+        { country: "SG", national_rating_id: null },
       ]),
     ).toEqual([
-      { country: "MY", national_id: 1, verified: true, rating: null },
-      { country: "TH", national_id: 88, verified: false, rating: null },
+      { country: "MY", national_rating_id: 1, verified: true, rating: null },
+      { country: "TH", national_rating_id: 88, verified: false, rating: null },
     ]);
     expect(
       applyChanges(kept, [
-        { country: "MY", national_id: 1, accept_unlisted: true },
+        { country: "MY", national_rating_id: 1, accept_unlisted: true },
       ])[0].verified,
     ).toBe(false);
   });

@@ -85,8 +85,8 @@ interface Participant {
   fide_id: number | null;
   fide_rating_verified: boolean;
   rating: number | null;
-  national_id: number | null;
-  national_id_verified: boolean;
+  national_rating_id: number | null;
+  national_rating_verified: boolean;
   tier: string;
   status: string;
   charged_back: boolean;
@@ -685,13 +685,14 @@ export default function TournamentManageClient({
                           <span className="font-lato text-text-primary text-sm font-semibold">
                             {p.name}
                           </span>
-                          {p.national_id != null && !p.national_id_verified && (
-                            <span className="font-lato text-text-muted block text-xs">
-                              {tChess("nationalIdUnconfirmedNote", {
-                                id: String(p.national_id),
-                              })}
-                            </span>
-                          )}
+                          {p.national_rating_id != null &&
+                            !p.national_rating_verified && (
+                              <span className="font-lato text-text-muted block text-xs">
+                                {tChess("nationalRatingIdUnconfirmedNote", {
+                                  id: String(p.national_rating_id),
+                                })}
+                              </span>
+                            )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <span className="font-lato text-text-secondary text-sm">

@@ -1,5 +1,5 @@
 -- =============================================================================
--- Regression test: national ids the federation hasn't listed yet (#1192).
+-- Regression test: national rating ids the federation hasn't listed yet (#1192).
 --
 -- Covers:
 --   N1  an unlisted id can be saved unverified, by two players at once; an id
@@ -31,21 +31,21 @@ BEGIN
   v_b := test.player_of(v_user_b);
 
   -- ===== N1 =================================================================
-  INSERT INTO player_national_ids (player_id, country, national_id, updated_at)
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, updated_at)
   VALUES (v_a, 'MY', 920000001, now() - interval '1 day'), (v_b, 'MY', 920000001, now());
   GET DIAGNOSTICS v_count = ROW_COUNT;
-  IF v_count <> 2 OR EXISTS (SELECT 1 FROM player_national_ids WHERE player_id IN (v_a, v_b) AND verified) THEN
+  IF v_count <> 2 OR EXISTS (SELECT 1 FROM player_national_rating_ids WHERE player_id IN (v_a, v_b) AND verified) THEN
     RAISE EXCEPTION 'N1 FAIL: the unlisted id was not saved unverified by both';
   END IF;
   BEGIN
-    UPDATE player_national_ids SET national_id = 0 WHERE player_id = v_a;
+    UPDATE player_national_rating_ids SET national_rating_id = 0 WHERE player_id = v_a;
     RAISE EXCEPTION 'N1 FAIL: id 0 was saved';
   EXCEPTION WHEN check_violation THEN NULL;
   END;
   RAISE NOTICE 'N1 PASS — unlisted ids are saved unverified';
 
   -- ===== N3, unlisted =======================================================
-  IF verify_national_ids('MY', jsonb_build_array(
+  IF verify_national_rating_ids('MY', jsonb_build_array(
        jsonb_build_object('player_id', v_a, 'id', 920000001))) <> 0 THEN
     RAISE EXCEPTION 'N3 FAIL: an unlisted id was verified';
   END IF;
@@ -55,31 +55,31 @@ BEGIN
   VALUES (920000001, 'MY', 'UNVERIFIED ONE'), (920000002, 'MY', 'UNVERIFIED TWO');
   INSERT INTO national_ratings (id, country, month, rating)
   VALUES (920000001, 'MY', date_trunc('month', current_date::timestamp)::date, 1650);
-  IF EXISTS (SELECT 1 FROM player_national_ids n, current_national_rating(n) WHERE n.player_id = v_a) THEN
+  IF EXISTS (SELECT 1 FROM player_national_rating_ids n, current_national_rating(n) WHERE n.player_id = v_a) THEN
     RAISE EXCEPTION 'N4 FAIL: an unverified id has a rating';
   END IF;
-  IF verify_national_ids('MY', jsonb_build_array(
+  IF verify_national_rating_ids('MY', jsonb_build_array(
        jsonb_build_object('player_id', v_b, 'id', 920000001),
        jsonb_build_object('player_id', v_a, 'id', 920000001))) <> 1 THEN
     RAISE EXCEPTION 'N2 FAIL: not exactly one id was verified';
   END IF;
-  IF NOT (SELECT verified FROM player_national_ids WHERE player_id = v_a) THEN
+  IF NOT (SELECT verified FROM player_national_rating_ids WHERE player_id = v_a) THEN
     RAISE EXCEPTION 'N2 FAIL: the first player''s id was not the one verified';
   END IF;
   RAISE NOTICE 'N2 PASS — a listed id is verified, for the player who added it first';
-  IF (SELECT r.rating FROM player_national_ids n, current_national_rating(n) r WHERE n.player_id = v_a) IS DISTINCT FROM 1650
-     OR EXISTS (SELECT 1 FROM player_national_ids n, current_national_rating(n) WHERE n.player_id = v_b) THEN
+  IF (SELECT r.rating FROM player_national_rating_ids n, current_national_rating(n) r WHERE n.player_id = v_a) IS DISTINCT FROM 1650
+     OR EXISTS (SELECT 1 FROM player_national_rating_ids n, current_national_rating(n) WHERE n.player_id = v_b) THEN
     RAISE EXCEPTION 'N4 FAIL: the rating does not follow the verified id';
   END IF;
   RAISE NOTICE 'N4 PASS — only a verified id has a rating';
 
   -- ===== N3 =================================================================
-  IF verify_national_ids('MY', jsonb_build_array(
+  IF verify_national_rating_ids('MY', jsonb_build_array(
        jsonb_build_object('player_id', v_b, 'id', 920000001),
        jsonb_build_object('player_id', v_b, 'id', 920000002))) <> 0 THEN
     RAISE EXCEPTION 'N3 FAIL: a taken or changed id was counted';
   END IF;
-  IF (SELECT verified FROM player_national_ids WHERE player_id = v_b) THEN
+  IF (SELECT verified FROM player_national_rating_ids WHERE player_id = v_b) THEN
     RAISE EXCEPTION 'N3 FAIL: a taken or changed id was verified';
   END IF;
   RAISE NOTICE 'N3 PASS — other ids are left alone';

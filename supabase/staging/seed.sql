@@ -31,7 +31,7 @@
 -- Ratings (#1005): this month's FIDE and national rows for the player's ids, as
 -- the monthly sync leaves them. A FIDE id gets its fide_players row (#1078),
 -- named as the player is so the readers' name check passes (#1082), and an
--- national id its national_players row (#1080), before a player claims it.
+-- national rating id its national_players row (#1080), before a player claims it.
 -- =============================================================================
 
 -- Tag all audit log entries created during seeding
@@ -46,16 +46,16 @@ LANGUAGE sql AS $fn$
   ON CONFLICT (id) DO NOTHING;
 $fn$;
 
-CREATE FUNCTION pg_temp.seed_national_id(p_player uuid, p_country text, p_national_id integer)
+CREATE FUNCTION pg_temp.seed_national_rating_id(p_player uuid, p_country text, p_national_rating_id integer)
 RETURNS void
 LANGUAGE sql AS $fn$
   INSERT INTO national_players (id, country, name)
-  SELECT p_national_id, p_country, first_name || ' ' || last_name FROM players
-   WHERE id = p_player AND p_national_id IS NOT NULL
+  SELECT p_national_rating_id, p_country, first_name || ' ' || last_name FROM players
+   WHERE id = p_player AND p_national_rating_id IS NOT NULL
   ON CONFLICT (id, country) DO NOTHING;
-  INSERT INTO player_national_ids (player_id, country, national_id, verified)
-  SELECT p_player, p_country, p_national_id, true
-   WHERE p_national_id IS NOT NULL;
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
+  SELECT p_player, p_country, p_national_rating_id, true
+   WHERE p_national_rating_id IS NOT NULL;
 $fn$;
 
 CREATE FUNCTION pg_temp.seed_ratings(p_player uuid, p_std integer, p_rpd integer, p_blz integer, p_nat integer)
@@ -71,8 +71,8 @@ BEGIN
       VALUES (v_pp.fide_id, v_month, p_std, p_rpd, p_blz);
   END IF;
   INSERT INTO national_ratings (id, country, month, rating)
-    SELECT national_id, country, v_month, p_nat
-    FROM player_national_ids WHERE player_id = p_player;
+    SELECT national_rating_id, country, v_month, p_nat
+    FROM player_national_rating_ids WHERE player_id = p_player;
 END;
 $fn$;
 
@@ -539,7 +539,7 @@ BEGIN
       new_player_id := (v_dependent ->> 'dependent_id')::uuid;
 
       PERFORM pg_temp.seed_fide_player(new_player_id, CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
-      PERFORM pg_temp.seed_national_id(new_player_id, 'MY', 20000 + i);
+      PERFORM pg_temp.seed_national_rating_id(new_player_id, 'MY', 20000 + i);
       UPDATE public.players SET
         fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
         fide_rating_verified    = p_fide_std IS NOT NULL
@@ -601,7 +601,7 @@ BEGIN
     -- the chess details.
     PERFORM pg_temp.seed_fide_player((SELECT id FROM public.players WHERE user_id = new_user_id),
                                      CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
-    PERFORM pg_temp.seed_national_id((SELECT id FROM public.players WHERE user_id = new_user_id),
+    PERFORM pg_temp.seed_national_rating_id((SELECT id FROM public.players WHERE user_id = new_user_id),
                                      'MY', CASE WHEN i % 2 = 0 THEN 20000 + i END);
     UPDATE public.players SET
       fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
@@ -952,7 +952,7 @@ BEGIN
                       ELSE f.standard
                     END
              FROM current_fide_rating(v_pp) f)
-          ELSE (SELECT m.rating FROM player_national_ids n, current_national_rating(n) m
+          ELSE (SELECT m.rating FROM player_national_rating_ids n, current_national_rating(n) m
                  WHERE n.player_id = v_pp.id AND n.country = v_t.venue_country)
         END;
         v_eligible := v_rating IS NULL OR v_rating <= v_t.max_rating;

@@ -25,8 +25,8 @@ export interface RosterEntry {
   fide_rating_verified: boolean;
   fide_federation: string | null;
   fide_rating: number | null;
-  national_id: number | null;
-  national_id_verified: boolean;
+  national_rating_id: number | null;
+  national_rating_verified: boolean;
   national_rating: number | null;
   tier: string;
   status: string;
@@ -86,7 +86,7 @@ export async function loadRoster(
   const { data: regs, error: regErr } = await supabaseAdmin
     .from("registrations")
     .select(
-      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, mct_id, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title, federation))",
+      "id, player_id, status, created_at, confirmed_at, fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier), player:players!player_id(first_name, last_name, mct_id, gender, ...player_details(date_of_birth), nationality, oku_verified, fide_id, fide_rating_verified, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title, federation))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", [...ROSTER_STATUSES])
@@ -120,7 +120,7 @@ export async function loadRoster(
           ? (p.fide_player?.federation ?? null)
           : null,
       fide_rating: pickFideRating(fideRatingOf(ratings), formatType),
-      ...nationalColumnsFor(p?.national_ids, ratingCountry),
+      ...nationalColumnsFor(p?.national_rating_ids, ratingCountry),
       tier: reg.fee.tier,
       status: reg.status,
       charged_back: chargedBack.ids.has(reg.id),

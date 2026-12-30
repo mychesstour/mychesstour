@@ -8,7 +8,7 @@ const {
   mockUpsert,
   mockTaken,
   mockTakenFilter,
-  mockNationalIds,
+  mockNationalRatingIds,
   mockUpdateEq,
   mockUpdate,
   mockFrom,
@@ -37,7 +37,7 @@ const {
     },
     limit: mockTaken,
   };
-  const mockNationalIds = vi.fn();
+  const mockNationalRatingIds = vi.fn();
   const mockUpdateEq = vi.fn();
   const mockUpdate = vi.fn();
   const update = vi.fn((payload: Record<string, unknown>) => {
@@ -52,7 +52,7 @@ const {
     mockUpsert,
     mockTaken,
     mockTakenFilter,
-    mockNationalIds,
+    mockNationalRatingIds,
       mockUpdateEq,
     mockUpdate,
     mockRatingUpsert,
@@ -61,7 +61,7 @@ const {
     mockFrom: vi.fn((table: string) => ({
       update,
       upsert:
-        table === "player_national_ids" ? mockNationalIds : mockRatingUpsert,
+        table === "player_national_rating_ids" ? mockNationalRatingIds : mockRatingUpsert,
       select: vi.fn(() => ({
         neq: () => taken,
         eq: vi.fn(() => ({
@@ -145,7 +145,7 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     id_last4: null,
     fide_id: null,
     fide_rating_verified: false,
-    national_ids: [],
+    national_rating_ids: [],
     title: null,
     oku_status: "none",
     oku_review_note: null,
@@ -225,7 +225,7 @@ beforeEach(() => {
   mockRatingUpsert.mockResolvedValue({ error: null });
   mockUpdateEq.mockResolvedValue({ error: null });
   mockTaken.mockResolvedValue({ data: [], error: null });
-  mockNationalIds.mockResolvedValue({ error: null });
+  mockNationalRatingIds.mockResolvedValue({ error: null });
   mockNationalPlayer.mockResolvedValue({
     data: { name: "KAI CHILD" },
     error: null,
@@ -772,21 +772,21 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
-  it("409s when the unique index catches a taken national ID", async () => {
-    mockNationalIds.mockResolvedValue({ error: { code: "23505" } });
+  it("409s when the unique index catches a taken national rating ID", async () => {
+    mockNationalRatingIds.mockResolvedValue({ error: { code: "23505" } });
     const res = await patch({
-      national_ids: [{ country: "MY", national_id: 4242 }],
+      national_rating_ids: [{ country: "MY", national_rating_id: 4242 }],
     });
     expect(res.status).toBe(409);
     const { error } = await res.json();
     expect(error.code).toBe("PLAYER_ID_TAKEN");
-    expect(error.message).toContain("National ID 4242 (Malaysia)");
-    expect(mockNationalIds).toHaveBeenCalledWith(
+    expect(error.message).toContain("National rating ID 4242 (Malaysia)");
+    expect(mockNationalRatingIds).toHaveBeenCalledWith(
       [
         {
           player_id: CHILD_ID,
           country: "MY",
-          national_id: 4242,
+          national_rating_id: 4242,
           verified: true,
         },
       ],
@@ -794,22 +794,22 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     );
   });
 
-  it("saves a national ID that isn't on the list only once it's accepted", async () => {
+  it("saves a national rating ID that isn't on the list only once it's accepted", async () => {
     mockNationalPlayer.mockResolvedValue({ data: null, error: null });
-    const change = { country: "MY", national_id: 4242 };
-    const res = await patch({ national_ids: [change] });
+    const change = { country: "MY", national_rating_id: 4242 };
+    const res = await patch({ national_rating_ids: [change] });
     expect(res.status).toBe(409);
     expect((await res.json()).error).toMatchObject({
-      code: "NATIONAL_ID_UNLISTED",
+      code: "NATIONAL_RATING_ID_UNLISTED",
       country: "MY",
     });
-    expect(mockNationalIds).not.toHaveBeenCalled();
+    expect(mockNationalRatingIds).not.toHaveBeenCalled();
 
     const accepted = await patch({
-      national_ids: [{ ...change, accept_unlisted: true }],
+      national_rating_ids: [{ ...change, accept_unlisted: true }],
     });
     expect(accepted.status).toBe(200);
-    expect(mockNationalIds.mock.calls[0][0]).toEqual([
+    expect(mockNationalRatingIds.mock.calls[0][0]).toEqual([
       { player_id: CHILD_ID, ...change, verified: false },
     ]);
   });

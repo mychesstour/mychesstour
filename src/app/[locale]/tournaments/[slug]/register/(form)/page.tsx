@@ -27,7 +27,7 @@ import { nationalColumnsFor } from "@/lib/national-ratings/ids";
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "id, first_name, last_name, gender, oku_verified, ...player_details(date_of_birth, id_last4), fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)";
+  "id, first_name, last_name, gender, oku_verified, ...player_details(date_of_birth, id_last4), fide_id, fide_rating_verified, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {
@@ -197,7 +197,7 @@ async function RegisterPageContent({
         fide_rating_verified,
         fide,
         fide_player,
-        national_ids,
+        national_rating_ids,
         ...profile
       }): [string, PlayerProfile] => [
         id,
@@ -210,7 +210,7 @@ async function RegisterPageContent({
             fide,
             fide_player,
           }),
-          ...nationalColumnsFor(national_ids, tournament.venue.country),
+          ...nationalColumnsFor(national_rating_ids, tournament.venue.country),
         },
       ],
     ),

@@ -143,7 +143,7 @@ These hold some of the same data under their own retention and are not touched b
 
 Only when someone emails privacy@mychesstour.com and asks for this record to be deleted. Deleting an account doesn't do it, and the person may never have had an account: we hold MCF's whole list.
 
-1. Delete their account first, if they asked for that too. If they keep it, clear `fide_id` on their `players` row, with `fide_rating_verified` set to false, or delete their `player_national_ids` row for the country. A FIDE record can't be deleted while a player holds its ID.
+1. Delete their account first, if they asked for that too. If they keep it, clear `fide_id` on their `players` row, with `fide_rating_verified` set to false, or delete their `player_national_rating_ids` row for the country. A FIDE record can't be deleted while a player holds its ID.
 2. Delete the record. Its ratings go with it.
 
    ```sql

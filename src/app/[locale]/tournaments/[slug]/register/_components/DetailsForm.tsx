@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FORM_ERROR, useShowFirstError } from "@/lib/forms/first-error";
 import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
-import { NATIONAL_ID_UNLISTED } from "@/lib/reference/national-ratings";
+import { NATIONAL_RATING_ID_UNLISTED } from "@/lib/reference/national-ratings";
 import {
   acceptsUnlisted,
   type DetailsDraft,
@@ -35,7 +35,7 @@ interface Props {
 
 const UNLISTED_FIELD = {
   [FIDE_ID_UNLISTED]: "fide_id",
-  [NATIONAL_ID_UNLISTED]: "national_id",
+  [NATIONAL_RATING_ID_UNLISTED]: "national_rating_id",
 } as const;
 
 export default function DetailsForm({
@@ -138,13 +138,13 @@ export default function DetailsForm({
     ({ missing, optional }) =>
       optional.length > 0 ||
       missing.includes("fide_id") ||
-      missing.includes("national_id"),
+      missing.includes("national_rating_id"),
   );
   const noteId = `${id}-id-note`;
   const confirmsNumber = sections.some(
     (section) =>
       acceptsUnlisted(section, draftOf(section), "fide_id") ||
-      acceptsUnlisted(section, draftOf(section), "national_id"),
+      acceptsUnlisted(section, draftOf(section), "national_rating_id"),
   );
 
   return (
