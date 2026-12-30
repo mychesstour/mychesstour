@@ -347,9 +347,10 @@ These rules follow Malaysia's Personal Data Protection Act 2010 (PDPA). A lawyer
 
 **What organizers see**
 
-- An organizer sees and can export the players registered for their tournament: name, gender, date of birth, nationality, ratings and whether they are verified OKU. Today this has no end date.
-- **Planned (#1181):** both stop on the 3rd day after the tournament ends, when the results become final. For a cancelled tournament, that's the 3rd day after its planned last day. The organizer keeps the results and the money totals.
-- **Planned (#1181):** the Organizer Agreement says an organizer uses players' data only to run that tournament, and then deletes their copies.
+- An organizer sees and can export the players registered for their tournament: name, gender, date of birth, nationality, ratings and whether they are verified OKU.
+- The export closes on the 3rd day after the tournament ends, when the results become final, in the tournament's time zone (#1181). For a cancelled tournament, that's the 3rd day after its planned last day. The organizer can still see the list on the tournament's page.
+- Moving the end date moves that day.
+- The Organizer Agreement says an organizer uses players' data only to run that tournament, and then deletes their copies.
 
 **If data leaks**
 
@@ -404,7 +405,7 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 - Audit logs, the history of who changed what, are kept for 1 year, money included.
 - Bug reports are kept for good. A report loses its link to the account when the account is deleted. **Planned (#1183):** a report is deleted after 1 year. Its public GitHub issue stays, with no name, email or account in it. Personal details someone typed in a report are removed from both when they ask.
 - There are no database backups yet, so there is no rule for them.
-- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list. **Planned (#1181):** the organizer sees them only until that tournament's results are final.
+- A deleted account or organization is hidden from the public. Admins can still see it, and an organizer still sees the player in their own participant list.
 - **Planned (#1172):** an invitation is deleted 30 days after it ended.
 
 ## Open questions

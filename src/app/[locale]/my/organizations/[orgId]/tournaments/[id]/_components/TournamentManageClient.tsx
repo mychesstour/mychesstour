@@ -14,6 +14,7 @@ import {
   resolveEditStage,
 } from "@/lib/tournaments/edit-policy";
 import {
+  formatCalendarDate,
   formatCalendarDateRange,
   formatInstantDate,
   getTodayInTimeZone,
@@ -23,7 +24,11 @@ import type { RefundState } from "@/lib/refunds/state";
 import { formatRinggit } from "@/services/payouts/format";
 import type { PrizeCategoryRow } from "@/lib/tournaments/prizes";
 import WinnersPanel from "./WinnersPanel";
-import { prizeOptions, resultsWindow } from "@/lib/tournaments/winners";
+import {
+  lastExportDay,
+  prizeOptions,
+  resultsWindow,
+} from "@/lib/tournaments/winners";
 import { formatRate } from "@/lib/commission/rate";
 
 type TournamentStatus =
@@ -578,7 +583,7 @@ export default function TournamentManageClient({
                 className="input w-56 text-sm"
               />
               {/* The export is org owner/admin only, so not the admin's view. */}
-              {!isAdminView && (
+              {!isAdminView && results?.state !== "final" && (
                 <a href={exportUrl} download className={EXPORT_LINK_CLASS}>
                   {t("export")}
                 </a>
@@ -586,6 +591,18 @@ export default function TournamentManageClient({
             </div>
           )}
         </div>
+
+        {!isAdminView && participants.length > 0 && tournament.end_date && (
+          <p className="font-lato text-text-muted mb-3 text-xs">
+            {t(results?.state === "final" ? "exportClosed" : "exportUntil", {
+              date: formatCalendarDate(
+                lastExportDay(tournament.end_date),
+                undefined,
+                locale,
+              ),
+            })}
+          </p>
+        )}
 
         {notEligible > 0 && (
           <p role="status" className="font-lato text-danger mb-3 text-xs">

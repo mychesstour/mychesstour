@@ -132,12 +132,43 @@ describe("TournamentManageClient", () => {
       `/api/v1/organizations/${ORG_ID}/tournaments/${TOUR_ID}/participants/export`,
     );
     expect(link.hasAttribute("download")).toBe(true);
+    expect(
+      screen.getByText(/You can export this list until 4 Sept? 2099/),
+    ).toBeTruthy();
   });
+
+  it.each([
+    ["the 2nd day after the tournament", -2, true],
+    ["the 3rd day after the tournament", -3, false],
+  ])(
+    "on %s, keeps the players and offers the export: %#",
+    (_when, daysAfter, offered) => {
+      const endDate = addCalendarDays(
+        getTodayInTimeZone("Asia/Kuala_Lumpur"),
+        daysAfter,
+      );
+      renderClient(undefined, {
+        ...TOURNAMENT,
+        status: "published",
+        start_date: endDate,
+        end_date: endDate,
+      });
+
+      expect(screen.getByText("Ahmad Ali")).toBeTruthy();
+      expect(screen.queryByRole("link", { name: /export/i }) !== null).toBe(
+        offered,
+      );
+      expect(screen.queryByText(/The export closed after/) !== null).toBe(
+        !offered,
+      );
+    },
+  );
 
   // The export endpoint is for the organization's owners and admins.
   it("doesn't offer the admin an export", () => {
     renderClient("admin");
     expect(screen.queryByRole("link", { name: /export/i })).toBeNull();
+    expect(screen.queryByText(/export this list/)).toBeNull();
   });
 
   it("offers no export before anyone has registered", () => {

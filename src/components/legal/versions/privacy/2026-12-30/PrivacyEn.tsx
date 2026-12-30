@@ -382,8 +382,12 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
             ratings, gender, date of birth, nationality and whether you are
             verified OKU, and can download them as a participant list. They use
             these for pairing, for age, gender and OKU categories and special
-            prizes, and for certification. Your OKU card, any pending or
-            rejected OKU application, and your contact details are not shared.
+            prizes, and for certification. They can download the list until the
+            second day after the tournament&apos;s last day, and can still view
+            it on the platform after that. They must use your data only to run
+            that tournament, and then delete their copies. Your OKU card, any
+            pending or rejected OKU application, and your contact details are
+            not shared.
           </li>
           <li>
             <strong>CHIP (chip-in.asia)</strong> — our licensed payment

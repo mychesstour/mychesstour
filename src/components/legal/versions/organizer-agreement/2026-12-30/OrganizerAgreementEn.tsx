@@ -263,7 +263,24 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>12. Payment Processor</Heading>
+        <Heading>12. Players&apos; Personal Data</Heading>
+        <p>
+          For each tournament you run, you receive the personal data of the
+          players who enter it. You may use it only to run that tournament,
+          which includes entering its results and submitting it for rating.
+        </p>
+        <p>
+          You can download the participant list until the second day after the
+          tournament&apos;s last day, in the venue&apos;s timezone. From the
+          third day, when the results become final, you can only view it on the
+          platform. For a cancelled tournament, this is counted from its planned
+          last day. You must then delete every copy you hold, including copies
+          you gave to your officials.
+        </p>
+      </section>
+
+      <section>
+        <Heading>13. Payment Processor</Heading>
         <p>
           Collection from players and disbursement to you are performed by CHIP
           (chip-in.asia), our licensed payment processor. Funds are held by the
@@ -275,7 +292,7 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>13. Withholding and Suspension</Heading>
+        <Heading>14. Withholding and Suspension</Heading>
         <p>
           We may withhold a payout, suspend your ability to publish tournaments,
           or both, where:
@@ -295,7 +312,7 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>14. Amendments and Re-acceptance</Heading>
+        <Heading>15. Amendments and Re-acceptance</Heading>
         <p>
           This Agreement is versioned and dated. When we publish a new version
           we will notify you, and your organization must accept it before
@@ -309,7 +326,7 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>15. Governing Law and Contact</Heading>
+        <Heading>16. Governing Law and Contact</Heading>
         <p>
           This Agreement is governed by the laws of Malaysia, and the courts of
           Malaysia have exclusive jurisdiction over any dispute arising from it.
@@ -319,7 +336,7 @@ export default function OrganizerAgreementEn({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>16. Language</Heading>
+        <Heading>17. Language</Heading>
         <p>
           This Agreement is available in English and Bahasa Malaysia. Both
           versions have equal legal effect.
