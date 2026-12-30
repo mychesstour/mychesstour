@@ -95,6 +95,8 @@ A broken migration therefore fails the PR here before it reaches `db push`. The 
 
 A new suite in `supabase/tests` is picked up automatically. Most suites run in a transaction that rolls back. The `*_race.sql` suites commit fixtures so a second session (dblink) can see them, and delete them at the end.
 
+**A suite has to pass on any date and at any hour.** Work dates out from today (`current_date`, or the venue's date for a tournament): a fixed birthday for a minor runs out when they turn 18. Leave a few days' margin around a period in months, because months differ in length.
+
 To run them locally (needs Docker and `psql`):
 
 ```sh
