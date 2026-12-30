@@ -8,12 +8,13 @@ import {
 import type { RequiredDetail } from "@/lib/profile/required-details";
 import type { PlayerProfile } from "../types";
 
-type IdField = "fide_id" | "national_rating_id";
+export type IdField = "fide_id" | "national_rating_id";
 
 export type CompletableField = RequiredDetail | IdField;
 
 export interface MissingDetails {
   missing: CompletableField[];
+  optional: IdField[];
   dateOfBirth: string | null;
   nationality: string | null;
 }
@@ -47,6 +48,16 @@ export interface DetailsProblems {
   national_rating_id?: "mcfDigits";
 }
 
+export function fieldsToSave(
+  details: MissingDetails,
+  draft: DetailsDraft,
+): CompletableField[] {
+  return [
+    ...details.missing,
+    ...details.optional.filter((field) => draft[field] !== ""),
+  ];
+}
+
 function readIdentity(details: MissingDetails, draft: DetailsDraft) {
   const needs = (field: CompletableField) => details.missing.includes(field);
   return checkIdentityDocument(draft.identity, {
@@ -71,7 +82,8 @@ export function findProblems(
   details: MissingDetails,
   draft: DetailsDraft,
 ): DetailsProblems {
-  const needs = (field: CompletableField) => details.missing.includes(field);
+  const needs = (field: CompletableField) =>
+    fieldsToSave(details, draft).includes(field);
   const problems: DetailsProblems = {};
   if (needs("gender") && draft.gender !== "male" && draft.gender !== "female") {
     problems.gender = "genderRequired";
@@ -108,7 +120,7 @@ export function acceptsUnlisted(
   field: IdField,
 ): boolean {
   return (
-    details.missing.includes(field) &&
+    fieldsToSave(details, draft).includes(field) &&
     draft[field] !== "" &&
     draft[field] === draft.unlisted[field]
   );
@@ -118,7 +130,8 @@ export function toProfileUpdate(
   details: MissingDetails,
   draft: DetailsDraft,
 ): { payload: Record<string, unknown>; updated: Partial<PlayerProfile> } {
-  const needs = (field: CompletableField) => details.missing.includes(field);
+  const needs = (field: CompletableField) =>
+    fieldsToSave(details, draft).includes(field);
   const updated: Partial<PlayerProfile> = {};
   if (needs("gender")) updated.gender = draft.gender as "male" | "female";
   if (needs("date_of_birth")) updated.date_of_birth = draft.date_of_birth;

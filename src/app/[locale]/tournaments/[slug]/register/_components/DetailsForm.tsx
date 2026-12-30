@@ -10,6 +10,7 @@ import {
   type DetailsDraft,
   type DetailsProblems,
   EMPTY_DRAFT,
+  fieldsToSave,
   findProblems,
   type MissingDetails,
   toProfileUpdate,
@@ -29,6 +30,7 @@ export type SavedDetails = Record<string, Partial<PlayerProfile>>;
 interface Props {
   sections: DetailsSection[];
   onSaved: (saved: SavedDetails, everyone: boolean) => void;
+  onOptionalTyped?: (sectionId: string, typed: boolean) => void;
 }
 
 const UNLISTED_FIELD = {
@@ -36,7 +38,11 @@ const UNLISTED_FIELD = {
   [MCF_ID_UNLISTED]: "national_rating_id",
 } as const;
 
-export default function DetailsForm({ sections, onSaved }: Props) {
+export default function DetailsForm({
+  sections,
+  onSaved,
+  onOptionalTyped,
+}: Props) {
   const t = useTranslations("Register.profile");
   const tChess = useTranslations("Chess");
   const tRegister = useTranslations("Register");
@@ -56,6 +62,15 @@ export default function DetailsForm({ sections, onSaved }: Props) {
       ...prev,
       [sectionId]: { ...(prev[sectionId] ?? EMPTY_DRAFT), ...changes },
     }));
+
+  function edit(section: DetailsSection, changes: Partial<DetailsDraft>) {
+    change(section.id, changes);
+    const draft = { ...draftOf(section), ...changes };
+    onOptionalTyped?.(
+      section.id,
+      section.optional.some((field) => draft[field] !== ""),
+    );
+  }
 
   async function save(
     section: DetailsSection,
@@ -83,6 +98,10 @@ export default function DetailsForm({ sections, onSaved }: Props) {
     }
   }
 
+  const toSave = sections.filter(
+    (section) => fieldsToSave(section, draftOf(section)).length > 0,
+  );
+
   async function handleSave() {
     const found = Object.fromEntries(
       sections.map((section) => [
@@ -100,7 +119,7 @@ export default function DetailsForm({ sections, onSaved }: Props) {
     setSaving(true);
     const saved: SavedDetails = {};
     const refused: Record<string, string> = {};
-    for (const section of sections) {
+    for (const section of toSave) {
       const result = await save(section);
       if ("updated" in result) saved[section.id] = result.updated;
       else refused[section.id] = result.error;
@@ -112,11 +131,14 @@ export default function DetailsForm({ sections, onSaved }: Props) {
     if (!everyone) showFirstError();
   }
 
+  const onlyOptional = sections.every(({ missing }) => missing.length === 0);
   const only = sections.length === 1 ? sections[0] : null;
   const nameInHeading = only && !only.heading ? only.playerName : null;
   const hasIdField = sections.some(
-    ({ missing }) =>
-      missing.includes("fide_id") || missing.includes("national_rating_id"),
+    ({ missing, optional }) =>
+      optional.length > 0 ||
+      missing.includes("fide_id") ||
+      missing.includes("national_rating_id"),
   );
   const noteId = `${id}-id-note`;
   const confirmsNumber = sections.some(
@@ -128,9 +150,11 @@ export default function DetailsForm({ sections, onSaved }: Props) {
   return (
     <div ref={cardRef} className="card card--featured flex flex-col gap-3 p-6">
       <h2 className="font-cinzel text-text-muted text-xs font-semibold tracking-widest uppercase">
-        {nameInHeading
-          ? t("headingFor", { name: nameInHeading })
-          : t("heading")}
+        {onlyOptional
+          ? t("headingOptional")
+          : nameInHeading
+            ? t("headingFor", { name: nameInHeading })
+            : t("heading")}
       </h2>
 
       {sections.map((section) => {
@@ -153,11 +177,12 @@ export default function DetailsForm({ sections, onSaved }: Props) {
             <DetailsFields
               idPrefix={`${id}-${section.id}`}
               missing={section.missing}
+              optional={section.optional}
               playerName={section.playerName}
               draft={draftOf(section)}
               problems={problems[section.id] ?? {}}
               noteId={noteId}
-              onChange={(changes) => change(section.id, changes)}
+              onChange={(changes) => edit(section, changes)}
             />
             {errors[section.id] && (
               <p
@@ -181,14 +206,16 @@ export default function DetailsForm({ sections, onSaved }: Props) {
       <button
         type="button"
         onClick={handleSave}
-        disabled={saving}
-        className="btn-primary w-full rounded-md"
+        disabled={saving || toSave.length === 0}
+        className={`${onlyOptional ? "btn-secondary" : "btn-primary"} w-full rounded-md`}
       >
         {saving
           ? t("saving")
           : confirmsNumber
             ? tChess("idKeepUnlisted")
-            : t("save")}
+            : onlyOptional
+              ? t("saveOptional")
+              : t("save")}
       </button>
     </div>
   );

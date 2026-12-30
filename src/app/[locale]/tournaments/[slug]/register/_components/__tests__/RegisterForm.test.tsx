@@ -1373,7 +1373,11 @@ describe("RegisterForm", () => {
       ).toBeNull();
     });
 
-    it("prompts for an MCF ID on an MCF-rated tournament when missing", () => {
+    it("lets a player without an MCF ID check out of an MCF-rated tournament", async () => {
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        json: vi.fn().mockResolvedValue({ error: { message: "stop here" } }),
+      });
       render(
         <RegisterForm
           tournament={{ ...makeTournament(), is_national_rated: true }}
@@ -1381,7 +1385,58 @@ describe("RegisterForm", () => {
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(screen.getByText("MCF ID")).toBeDefined();
+      expect(screen.getByLabelText("MCF ID (optional)")).toBeDefined();
+      await act(async () => {
+        fireEvent.click(screen.getByRole("button", { name: "Confirm & Pay" }));
+      });
+      expect(mockFetch.mock.calls[0][0]).toMatch(/checkout$/);
+    });
+
+    it("doesn't check out with an MCF ID typed but not saved", async () => {
+      render(
+        <RegisterForm
+          tournament={{ ...makeTournament(), is_national_rated: true }}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      const input = screen.getByLabelText("MCF ID (optional)");
+      fireEvent.change(input, { target: { value: "12345" } });
+      const pay = () =>
+        act(async () => {
+          fireEvent.submit(input.closest("form")!);
+        });
+      await pay();
+      expect(screen.getByRole("alert").textContent).toMatch(/haven't saved it/);
+      expect(mockFetch).not.toHaveBeenCalled();
+
+      fireEvent.change(input, { target: { value: "" } });
+      expect(screen.queryByRole("alert")).toBeNull();
+      mockFetch.mockResolvedValueOnce({
+        ok: false,
+        json: vi.fn().mockResolvedValue({ error: { message: "stop here" } }),
+      });
+      await pay();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+    });
+
+    it("still needs a FIDE ID in a tournament rated by both", () => {
+      render(
+        <RegisterForm
+          tournament={{
+            ...makeTournament(),
+            is_fide_rated: true,
+            is_national_rated: true,
+          }}
+          userId="u1"
+          playerProfile={MALE_PROFILE}
+        />,
+      );
+      expect(screen.getByLabelText("FIDE ID")).toBeDefined();
+      expect(screen.getByLabelText("MCF ID (optional)")).toBeDefined();
+      expect(
+        screen.queryByRole("button", { name: "Confirm & Pay" }),
+      ).toBeNull();
     });
 
     it("does not prompt when the required FIDE ID is already set", () => {
