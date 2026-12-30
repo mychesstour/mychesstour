@@ -36,14 +36,8 @@ describe("Footer in Bahasa Malaysia", () => {
     );
   });
 
-  it("names the owner and the full changelog in Bahasa Malaysia", () => {
+  it("names the full changelog in Bahasa Malaysia", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("Dimiliki oleh Abstrct Strat Ventures");
     expect(html).toContain("Log perubahan penuh</a>");
-  });
-
-  it("marks Bahasa Malaysia as the current language", () => {
-    const html = renderToStaticMarkup(<Footer />);
-    expect(html).toMatch(/aria-current="true"[^>]*>Bahasa Malaysia</);
   });
 });

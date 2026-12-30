@@ -36,9 +36,8 @@ describe("Footer", () => {
     expect(html).toContain("MY Chess Tour");
   });
 
-  it("renders the company name and SSM registration number", () => {
+  it("renders the SSM registration number", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("Owned by Abstrct Strat Ventures");
     expect(html).toContain("202603137384 (003854916-A)");
   });
 
@@ -48,10 +47,10 @@ describe("Footer", () => {
     expect(html).not.toContain("premier competitive chess circuit");
   });
 
-  it("sets the owner and registration number in italics", () => {
+  it("puts the registration number below the copyright notice, in italics", () => {
     const html = renderToStaticMarkup(<Footer />);
     expect(html).toMatch(
-      /class="[^"]*italic[^"]*"><p>Owned by Abstrct Strat Ventures/,
+      /class="[^"]*italic[^"]*"><p>© \d{4} Abstrct Strat Ventures\. All rights reserved\.<\/p><p>202603137384/,
     );
   });
 
@@ -117,6 +116,11 @@ describe("Footer", () => {
     expect(html).toContain(String(new Date().getFullYear()));
   });
 
+  it("leaves the language switcher to the navbar", () => {
+    const html = renderToStaticMarkup(<Footer />);
+    expect(html).not.toContain("Bahasa Malaysia");
+  });
+
   it("applies footer-link class to nav links", () => {
     const html = renderToStaticMarkup(<Footer />);
     expect(html).toContain("footer-link");
@@ -168,6 +172,14 @@ describe("Footer", () => {
       const html = renderToStaticMarkup(<Footer />);
       expect(html).toMatch(/href="\/changelogs"[^>]*>dev<\/a>/);
       expect(html).not.toContain('href="/changelogs#');
+    });
+
+    it("puts the version below the registration number", () => {
+      vi.stubEnv("APP_VERSION", "v0.10.0-alpha");
+      const html = renderToStaticMarkup(<Footer />);
+      expect(html).toMatch(
+        /\(003854916-A\)<\/p><\/div><p[^>]*><a href="\/changelogs#v0\.10\.0-alpha"/,
+      );
     });
 
     it("puts the Full changelog link next to the version, after a pipe", () => {
