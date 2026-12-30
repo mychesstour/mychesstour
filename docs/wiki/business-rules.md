@@ -190,7 +190,8 @@ See [tournament-editing.md](./tournament-editing.md).
 - For 1 January, a player who turns the maximum age on that day still counts as under it.
 - An unrated player can enter a tournament that has a maximum rating.
 - Every player needs a date of birth, gender, nationality and a MyKad, MyKid or passport number before they can be registered for any tournament, paid or free. It's the player's own details that count, not those of the guardian or helper registering them.
-- A FIDE-rated tournament needs a FIDE ID, and an MCF-rated one needs an MCF ID. An unconfirmed ID is enough, and the player counts as unrated.
+- A FIDE-rated tournament needs a FIDE ID. An unconfirmed one is enough, and the player counts as unrated.
+- An MCF-rated tournament doesn't need an MCF ID (#1257). The register form offers the field, and a player without an ID counts as unrated on the national list.
 
 **Editing**
 

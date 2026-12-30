@@ -97,7 +97,6 @@ export function checkItem(
   const ratedError = checkRatedRequirements(
     {
       is_fide_rated: tournament.is_fide_rated === true,
-      is_national_rated: tournament.is_national_rated === true,
     },
     participant.profile,
     participant.subject,

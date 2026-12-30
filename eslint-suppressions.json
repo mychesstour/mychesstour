@@ -1146,7 +1146,7 @@
   },
   "src/app/api/v1/tournaments/[slug]/registrations/validators.ts": {
     "local/no-comments": {
-      "count": 7
+      "count": 6
     }
   },
   "src/app/api/v1/tournaments/[slug]/route.ts": {

@@ -469,14 +469,8 @@ export function checkFeeTierEligibility(
   return null;
 }
 
-/**
- * A FIDE-rated tournament requires the player to have a FIDE ID, and an MCF-rated
- * tournament requires an MCF ID, so the result can be submitted to the federation
- * for rating. Both IDs are self-serviceable (set once in the profile), so a missing
- * one is a fixable VALIDATION_ERROR rather than a hard ELIGIBILITY_ERROR.
- */
 export function checkRatedRequirements(
-  flags: { is_fide_rated: boolean; is_national_rated: boolean },
+  flags: { is_fide_rated: boolean },
   profile: EligibilityProfile | null,
   subject: PlayerSubject | null = null,
 ): NextResponse | null {
@@ -486,18 +480,6 @@ export function checkRatedRequirements(
         error: {
           code: "VALIDATION_ERROR",
           message: errorText("fideIdMissing", about(subject)),
-        },
-      },
-      { status: 422 },
-    );
-  }
-
-  if (flags.is_national_rated && profile?.national_rating_id == null) {
-    return NextResponse.json(
-      {
-        error: {
-          code: "VALIDATION_ERROR",
-          message: errorText("mcfIdMissing", about(subject)),
         },
       },
       { status: 422 },
