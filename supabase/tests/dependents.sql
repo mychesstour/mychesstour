@@ -35,10 +35,10 @@ BEGIN;
 
 DO $$
 DECLARE
-  v_today          date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
-  v_child_dob      date := ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '10 years')::date;
-  v_adult_dob      date := ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '40 years')::date;
-  v_just_18_dob    date := ((now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date - interval '18 years')::date;
+  v_today          date := current_date;
+  v_child_dob      date := (v_today - interval '10 years')::date;
+  v_adult_dob      date := (v_today - interval '40 years')::date;
+  v_just_18_dob    date := (v_today - interval '18 years')::date;
   v_guardian_auth  uuid := gen_random_uuid();
   v_other_auth     uuid := gen_random_uuid();
   v_guardian       uuid;
