@@ -29,7 +29,17 @@ const sessionFrom = vi.fn();
 function mockNavQueries(
   avatarData: { avatar_path?: string } | null,
   orgRows: unknown[] = [],
+  deletionCancelledAt: string | null = null,
 ) {
+  const usersChain = {
+    select: vi.fn().mockReturnValue({
+      eq: vi.fn().mockReturnValue({
+        maybeSingle: vi.fn().mockResolvedValue({
+          data: { deletion_cancelled_at: deletionCancelledAt },
+        }),
+      }),
+    }),
+  };
   const playersChain = {
     select: vi.fn().mockReturnValue({
       eq: vi.fn().mockReturnValue({
@@ -50,6 +60,7 @@ function mockNavQueries(
   };
   sessionFrom.mockImplementation((table: string) => {
     if (table === "players") return playersChain;
+    if (table === "users") return usersChain;
     if (table === "organization_staff") return membershipsChain;
     throw new Error(`session read of ${table}`);
   });
@@ -98,7 +109,18 @@ describe("getNavUser", () => {
       },
       avatarUrl: `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/avatars/players/p1/avatar.png`,
       organizations: [],
+      deletionCancelled: false,
     });
+  });
+
+  it("says when signing in cancelled an account deletion", async () => {
+    createClient.mockResolvedValue(
+      makeClient({
+        claims: { sub: "u1", email: "alice@example.com", user_metadata: {} },
+      }) as never,
+    );
+    mockNavQueries(null, [], "2026-12-30T04:00:00Z");
+    expect((await getNavUser())?.deletionCancelled).toBe(true);
   });
 
   it("returns null avatarUrl when the user has no avatar", async () => {
