@@ -399,6 +399,26 @@ describe("ApplyForm", () => {
       expect(mockUpload).not.toHaveBeenCalled();
     });
 
+    it("shows the documents each entity type needs, and keeps the attached files when it changes", () => {
+      const { container } = render(<ApplyForm />);
+      fireEvent.change(container.querySelector("#kyb_documents")!, {
+        target: { files: [new File(["x"], "letter.pdf")] },
+      });
+      fireEvent.click(screen.getByLabelText(/Society/));
+      expect(
+        screen.getByText(/Required: your ROS registration certificate/),
+      ).toBeDefined();
+      expect(
+        screen.getByText(/Also helpful: .* president or secretary/),
+      ).toBeDefined();
+      fireEvent.click(screen.getByLabelText(/Independent organizer/));
+      expect(
+        screen.getByText(/Required: your MyKad or passport/),
+      ).toBeDefined();
+      expect(screen.queryByText(/Also helpful/)).toBeNull();
+      expect(screen.getByText("letter.pdf")).toBeDefined();
+    });
+
     it("drops the registration number field for an independent organizer", async () => {
       render(<ApplyForm />);
       fireEvent.click(screen.getByLabelText(/Independent organizer/));
@@ -691,7 +711,7 @@ describe("ApplyForm — amending a rejected application", () => {
 
     expect(mockFetch).not.toHaveBeenCalled();
     expect(
-      screen.getByText("Please upload your SSM registration document."),
+      screen.getByText("Please upload your SSM registration (e-Info or Section 17 certificate)."),
     ).toBeDefined();
   });
 

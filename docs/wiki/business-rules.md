@@ -112,7 +112,7 @@ See [roles-and-permissions.md](./roles-and-permissions.md) for the full list of 
 
 - One person can apply for as many organizations as they like, with at most 5 submissions a day.
 - An organization has at most one pending or approved application. Once approved, it can't apply again.
-- An application needs an entity type, the legal registered name, acceptance of the Organizer Agreement, and 1 to 10 documents.
+- An application needs an entity type, the legal registered name, acceptance of the Organizer Agreement, and 1 to 10 documents. The form names the document it expects for the entity type, and others that help. The reviewer sees the same list. Only the number of documents is checked.
 - A registration number is required, except for an independent organizer or an institution.
 - A company gives its new 12-digit SSM number. The old format (`1234567-X`) is refused, so one company can't appear under two numbers.
 - An admin approves or rejects the application, and a rejection needs a note. A rejected application can be corrected and sent again.

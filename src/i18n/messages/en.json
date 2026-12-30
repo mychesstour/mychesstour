@@ -1118,7 +1118,8 @@
         "registeredNameLabel": "Registered Name",
         "registeredNameHint": "Exactly as on your Sports Commissioner registration. Payouts only go to a bank account in this name.",
         "registeredNameRequired": "Please enter your registered name.",
-        "docLabel": "Sports Commissioner registration document"
+        "docLabel": "registration certificate from the Sports Commissioner (PJS)",
+        "helpfulDocs": "authorization letter, applicant's MyKad or passport"
       },
       "company": {
         "label": "Company (Sdn Bhd / Enterprise)",
@@ -1129,7 +1130,8 @@
         "registeredNameLabel": "Registered Company Name",
         "registeredNameHint": "Exactly as on your SSM registration. Payouts only go to a bank account in this name.",
         "registeredNameRequired": "Please enter your registered company name.",
-        "docLabel": "SSM registration document"
+        "docLabel": "SSM registration (e-Info or Section 17 certificate)",
+        "helpfulDocs": "authorization letter from a director, applicant's MyKad or passport"
       },
       "society": {
         "label": "Society / Association",
@@ -1138,7 +1140,8 @@
         "registeredNameLabel": "Registered Society Name",
         "registeredNameHint": "Exactly as on your ROS registration. Payouts only go to a bank account in this name.",
         "registeredNameRequired": "Please enter your registered society name.",
-        "docLabel": "ROS registration document"
+        "docLabel": "ROS registration certificate",
+        "helpfulDocs": "authorization letter from the president or secretary, applicant's MyKad or passport"
       },
       "institution": {
         "label": "School, university or other institution",
@@ -1147,7 +1150,8 @@
         "registeredNameLabel": "Institution Name",
         "registeredNameHint": "Exactly as on your letterhead or official documents. Payouts only go to a bank account in this name.",
         "registeredNameRequired": "Please enter your institution's name.",
-        "docLabel": "authorization letter on the institution's letterhead"
+        "docLabel": "letter from the head of the institution confirming the applicant is in charge",
+        "helpfulDocs": "applicant's MyKad or passport"
       },
       "independent": {
         "label": "Independent organizer",
@@ -1156,7 +1160,7 @@
         "registeredNameLabel": "Full Name",
         "registeredNameHint": "Exactly as on your identity document. Payouts only go to a bank account in this name.",
         "registeredNameRequired": "Please enter your full name.",
-        "docLabel": "identity document or authorization letter"
+        "docLabel": "MyKad or passport"
       }
     },
     "nameTaken": "An approved organization already uses this name. Please choose another.",
@@ -1203,6 +1207,7 @@
     "uploadedDocument": "Uploaded document",
     "removeFile": "Remove {file}",
     "docHint": "PDF or image, up to 5MB each. Required: your {doc}.",
+    "docHelpful": "Also helpful: {docs}.",
     "agreementAria": "I have read and accept the Organizer Agreement",
     "agreement": "I have read and accept the <link>Organizer Agreement</link> on behalf of this organization.",
     "agreementHint": "It covers how entry fees are collected, how and when payouts are made, and what happens if a tournament is cancelled after you have been paid.",
