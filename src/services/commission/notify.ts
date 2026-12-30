@@ -9,7 +9,7 @@ import {
   type EmailRecipient,
 } from "@/services/email/recipients";
 import type { CommissionChange } from "@/services/commission/schedule";
-import type { PricingPlan } from "@/lib/reference/pricing-plan";
+import { latestPlan, type PricingPlan } from "@/lib/reference/pricing-plan";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
@@ -40,15 +40,6 @@ export async function loadOrganizerRecipients(
     );
   }
   return recipients;
-}
-
-function latestPlan(
-  plans: { id: number; plan: PricingPlan; created_at: string }[],
-): PricingPlan {
-  const latest = [...plans].sort(
-    (a, b) => b.created_at.localeCompare(a.created_at) || b.id - a.id,
-  )[0];
-  return latest?.plan ?? "standard";
 }
 
 async function termsBefore(
