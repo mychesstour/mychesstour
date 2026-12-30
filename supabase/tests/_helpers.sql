@@ -103,7 +103,7 @@ AS $$
     RETURNING id
   ), d AS (
     INSERT INTO player_details (player_id, date_of_birth, id_type, id_hash, id_last4)
-    SELECT id, COALESCE(p_dob, DATE '2015-01-01'), 'passport',
+    SELECT id, COALESCE(p_dob, (current_date - interval '10 years')::date), 'passport',
            encode(sha256(convert_to(id::text, 'UTF8')), 'hex'), '0001'
     FROM p
   )

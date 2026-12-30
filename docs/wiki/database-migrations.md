@@ -55,7 +55,7 @@ The #861 review settled these for every table, new ones included:
 - **Every function pins `search_path`,** and a helper a client can call checks only the caller.
 - **A function checks the user it acts for.** A server-only function that takes the acting user's id calls `assert_global_permission` or `assert_org_permission` with the permission its route checks (#1002). Only a system caller (cron, webhook) passes no actor.
 - **No `WHEN OTHERS` re-raise.** A function or trigger lets an error reach the caller with its own SQLSTATE (23505, 40001, 40P01 …). Callers match on a code prefix at the start of the message (`UNDER_18: …`), so a handler that wraps every error as P0001 only hides the cause.
-- **Shared rules live in one function.** An age check compares with `current_date` (UTC, as `isUnderAdultAge` does), the day a person turns 18 is `eighteenth_birthday(dob)` (a 29 February birth turns 18 on 1 March, as in `isUnderAdultAge`), the end of the winners window is `results_final_on(end_date)`, and an address is checked with `assert_email_shaped`. A date about a tournament is the venue's date.
+- **Shared rules live in one function.** An age check compares with `current_date` (UTC, as `isUnderAdultAge` does), and its test takes today from `current_date` too (the Malaysian date is a day ahead from 00:00 to 08:00 there), the day a person turns 18 is `eighteenth_birthday(dob)` (a 29 February birth turns 18 on 1 March, as in `isUnderAdultAge`), the end of the winners window is `results_final_on(end_date)`, and an address is checked with `assert_email_shaped`. A date about a tournament is the venue's date.
 
 ## The workflow
 
@@ -94,6 +94,8 @@ The **Run database tests** job in `.github/workflows/tests.yml` runs on every PR
 A broken migration therefore fails the PR here before it reaches `db push`. The job uses no secrets and never connects to staging or production.
 
 A new suite in `supabase/tests` is picked up automatically. Most suites run in a transaction that rolls back. The `*_race.sql` suites commit fixtures so a second session (dblink) can see them, and delete them at the end.
+
+**A suite has to pass on any date and at any hour.** Work dates out from today (`current_date`, or the venue's date for a tournament): a fixed birthday for a minor runs out when they turn 18. Leave a few days' margin around a period in months, because months differ in length.
 
 To run them locally (needs Docker and `psql`):
 

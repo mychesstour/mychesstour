@@ -39,9 +39,13 @@ EXCEPTION WHEN OTHERS THEN
   RETURN SQLSTATE || ' ' || SQLERRM;
 END $$;
 
+-- Nobody turns 18 on a 29 February (18 years after a leap year is never one),
+-- so for a coming one this is the day after.
 CREATE FUNCTION pg_temp.dob_turning_18_in(p_days integer) RETURNS date
 LANGUAGE sql AS $$
-  SELECT ((current_date + p_days) - interval '18 years')::date;
+  SELECT (d - interval '18 years')::date
+         + CASE WHEN p_days > 0 AND to_char(d, 'MM-DD') = '02-29' THEN 1 ELSE 0 END
+  FROM (SELECT current_date + p_days AS d) t;
 $$;
 
 CREATE FUNCTION pg_temp.dependent(p_name text, p_dob date) RETURNS uuid
@@ -94,7 +98,6 @@ DECLARE
   v_err       text;
   v_count     integer;
   v_row       record;
-  v_today     date := current_date;
 BEGIN
   -- ---- fixtures -----------------------------------------------------------
   v_guardian := test.account('mt18-guardian@test.local', 'Gwen', 'Guardian', gen_random_uuid());
@@ -239,14 +242,14 @@ BEGIN
 
   SELECT * INTO v_row FROM mt18_notices WHERE guardianship_id = g_soon;
   IF v_row.stage IS DISTINCT FROM 'upcoming'
-     OR v_row.turns_18_on <> v_today + 10
-     OR v_row.access_ends_on <> v_today + 40
+     OR v_row.turns_18_on <> eighteenth_birthday(pg_temp.dob_turning_18_in(10))
+     OR v_row.access_ends_on <> eighteenth_birthday(pg_temp.dob_turning_18_in(10)) + 30
      OR v_row.guardian_user_id <> v_guardian
      OR v_row.dependent_player_id <> test.pid(v_soon) THEN
     RAISE EXCEPTION 'N1 FAIL: upcoming notice: %', row_to_json(v_row);
   END IF;
   SELECT * INTO v_row FROM mt18_notices WHERE guardianship_id = g_grace;
-  IF v_row.stage IS DISTINCT FROM 'turned_18' OR v_row.access_ends_on <> v_today + 20 THEN
+  IF v_row.stage IS DISTINCT FROM 'turned_18' OR v_row.access_ends_on <> eighteenth_birthday(pg_temp.dob_turning_18_in(-10)) + 30 THEN
     RAISE EXCEPTION 'N1 FAIL: turned_18 notice: %', row_to_json(v_row);
   END IF;
   IF NOT EXISTS (SELECT 1 FROM mt18_notices WHERE guardianship_id = g_adult18 AND stage = 'turned_18') THEN

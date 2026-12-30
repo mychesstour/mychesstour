@@ -42,6 +42,7 @@ BEGIN
   -- Publishing fixes the commission from the organization's pricing plan.
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
 
+  -- Not "ARCH": the seed's "(March 2027)" tournaments would match it.
   INSERT INTO tournaments (
     organization_id, name, slug, venue_name, venue_state, venue_city,
     start_date, end_date, registration_deadline,
@@ -56,32 +57,32 @@ BEGIN
          (e - 3)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur',
          (e - 2)::timestamp AT TIME ZONE 'Asia/Kuala_Lumpur'
   FROM (VALUES
-    ('ARCH Old Rapid',   v_kl - 400, 'Penang',   'rapid',     15, 'published'),
-    ('ARCH Older Blitz', v_kl - 800, 'Selangor', 'blitz',     5,  'published'),
-    ('ARCH Just In',     v_kl - 31,  'Selangor', 'classical', 90, 'published'),
-    ('ARCH Recent',      v_kl - 30,  'Selangor', 'rapid',     15, 'published'),
-    ('ARCH Called Off',  v_kl - 100, 'Selangor', 'rapid',     15, 'cancelled')
+    ('ARCHTEST Old Rapid',   v_kl - 400, 'Penang',   'rapid',     15, 'published'),
+    ('ARCHTEST Older Blitz', v_kl - 800, 'Selangor', 'blitz',     5,  'published'),
+    ('ARCHTEST Just In',     v_kl - 31,  'Selangor', 'classical', 90, 'published'),
+    ('ARCHTEST Recent',      v_kl - 30,  'Selangor', 'rapid',     15, 'published'),
+    ('ARCHTEST Called Off',  v_kl - 100, 'Selangor', 'rapid',     15, 'cancelled')
   ) AS x(n, e, st, f, b, s);
 
   SELECT string_agg(name, ',' ORDER BY rn), max(total_count) INTO v_names, v_total
   FROM (
     SELECT name, total_count, row_number() OVER () AS rn
-    FROM search_archived_tournaments('ARCH')
+    FROM search_archived_tournaments('ARCHTEST')
   ) r;
-  IF v_names IS DISTINCT FROM 'ARCH Just In,ARCH Old Rapid,ARCH Older Blitz' OR v_total <> 3 THEN
+  IF v_names IS DISTINCT FROM 'ARCHTEST Just In,ARCHTEST Old Rapid,ARCHTEST Older Blitz' OR v_total <> 3 THEN
     RAISE EXCEPTION 'A2 FAIL: expected the three archived published tournaments newest first, got % (total %)', v_names, v_total;
   END IF;
   RAISE NOTICE 'A2 PASS — only archived, published tournaments, newest end first';
 
   -- ===== A3: filters and paging ============================================
-  SELECT count(*) INTO v_count FROM search_archived_tournaments('arch', 'Penang');
+  SELECT count(*) INTO v_count FROM search_archived_tournaments('archtest', 'Penang');
   IF v_count <> 1 THEN RAISE EXCEPTION 'A3 FAIL: state filter (% rows)', v_count; END IF;
 
-  SELECT count(*) INTO v_count FROM search_archived_tournaments('ARCH', NULL, 'Blitz');
+  SELECT count(*) INTO v_count FROM search_archived_tournaments('ARCHTEST', NULL, 'Blitz');
   IF v_count <> 1 THEN RAISE EXCEPTION 'A3 FAIL: format filter (% rows)', v_count; END IF;
 
   SELECT count(*) INTO v_count
-    FROM search_archived_tournaments('ARCH', NULL, NULL, extract(year FROM v_kl - 800)::integer);
+    FROM search_archived_tournaments('ARCHTEST', NULL, NULL, extract(year FROM v_kl - 800)::integer);
   IF v_count < 1 THEN RAISE EXCEPTION 'A3 FAIL: year filter found nothing'; END IF;
 
   SELECT count(*) INTO v_count FROM search_archived_tournaments('100% chess_club');
@@ -91,9 +92,9 @@ BEGIN
   IF v_count <> 0 THEN RAISE EXCEPTION 'A3 FAIL: wildcards were not matched literally (% rows)', v_count; END IF;
 
   SELECT string_agg(name, ','), max(total_count) INTO v_names, v_total
-    FROM search_archived_tournaments('ARCH', NULL, NULL, NULL, 1, 1);
-  IF v_names IS DISTINCT FROM 'ARCH Old Rapid' OR v_total <> 3 THEN
-    RAISE EXCEPTION 'A3 FAIL: page 2 of size 1 should be ARCH Old Rapid of 3, got % of %', v_names, v_total;
+    FROM search_archived_tournaments('ARCHTEST', NULL, NULL, NULL, 1, 1);
+  IF v_names IS DISTINCT FROM 'ARCHTEST Old Rapid' OR v_total <> 3 THEN
+    RAISE EXCEPTION 'A3 FAIL: page 2 of size 1 should be ARCHTEST Old Rapid of 3, got % of %', v_names, v_total;
   END IF;
   RAISE NOTICE 'A3 PASS — name/organizer, state, format and year filters, literal wildcards, paging';
 

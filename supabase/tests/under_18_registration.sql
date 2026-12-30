@@ -3,9 +3,9 @@
 -- register (#711).
 --
 -- Covers:
---   U1  self_managed_minor: true for a self account under 18 today in
---       Malaysia; false for an adult, someone turning 18 today, a self account
---       with no date of birth, a managed account, and an unknown user
+--   U1  self_managed_minor: true for a self account under 18 today (the
+--       server's date); false for an adult, someone turning 18 today, a self
+--       account with no date of birth, a managed account, and an unknown user
 --   U2  create_registration_with_payment refuses an under-18 self-managed
 --       participant with UNDER_18, even when someone else pays, and creates
 --       nothing
@@ -28,7 +28,7 @@ BEGIN;
 
 DO $$
 DECLARE
-  v_today      date := (now() AT TIME ZONE 'Asia/Kuala_Lumpur')::date;
+  v_today      date := current_date;
   v_org        uuid;
   v_tournament uuid;
   v_adult      uuid;
