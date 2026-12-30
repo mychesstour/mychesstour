@@ -587,7 +587,7 @@
       "idsNote": "Check these numbers before you save. Once FIDE or MCF has confirmed an ID, only support can change it.",
       "headingOptional": "Do you have an MCF ID?",
       "optionalField": "{label} (optional)",
-      "mcfIdOptional": "If you leave it blank, the player counts as unrated on the national list.",
+      "mcfIdOptional": "If you leave it blank, this tournament won't count towards the player's national rating.",
       "saveOptional": "Save MCF ID",
       "unsavedId": "You typed an MCF ID but haven't saved it. Save it, or clear the field to continue without it.",
       "saveFailed": "Failed to save. Please try again.",

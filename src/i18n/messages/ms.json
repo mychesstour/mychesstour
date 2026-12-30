@@ -587,7 +587,7 @@
       "idsNote": "Semak nombor ini sebelum menyimpan. Selepas FIDE atau MCF mengesahkan sesuatu ID, hanya sokongan boleh menukarnya.",
       "headingOptional": "Ada ID MCF?",
       "optionalField": "{label} (pilihan)",
-      "mcfIdOptional": "Jika dibiarkan kosong, pemain dikira sebagai tiada rating dalam senarai kebangsaan.",
+      "mcfIdOptional": "Jika dibiarkan kosong, kejohanan ini tidak akan dikira dalam rating kebangsaan pemain.",
       "saveOptional": "Simpan ID MCF",
       "unsavedId": "Anda telah menaip ID MCF tetapi belum menyimpannya. Simpan ID itu, atau kosongkan medan untuk teruskan tanpanya.",
       "saveFailed": "Gagal menyimpan. Sila cuba lagi.",
