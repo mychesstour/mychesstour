@@ -161,6 +161,7 @@ An account on the platform (#1000). The password lives in Supabase Auth; a perso
 | `updated_at`        | `timestamptz`  | required, default `now()` | Last update.                                                                                              | private |
 | `deleted_at`        | `timestamptz`  | optional                  | When the user asked to delete the account, which deactivates it; signing in before the purge clears it (#1051). The account is purged by the first two-weekly run after 30 days (#1050): hard-deleted, or closed for a payer with a `paid` checkout attempt (see below). | private |
 | `closed_at`         | `timestamptz`  | optional                  | When the purge closed the account of someone who has paid. A closed account can't be brought back. | private |
+| `deletion_cancelled_at` | `timestamptz` | optional               | When a sign-in cancelled the user's deletion (#1051). The site shows a notice until the user closes it, which clears this. | private |
 
 Constraints on `users`:
 
@@ -171,6 +172,8 @@ Constraints on `users`:
 - A deactivated account (`deleted_at` set) keeps its address: its owner can sign in to bring it back (#1051), so nobody else signs up with that mailbox until the purge (#1050) deletes the account.
 - `chk_users_email_lower`: `email = lower(email)`
 - `chk_users_closed_is_deleted`: `closed_at` is only set with `deleted_at`
+- `chk_users_deletion_cancelled_is_live`: `deletion_cancelled_at` is only set while `deleted_at` isn't
+- Setting `deleted_at` ends the user's sessions (`auth.sessions`, trigger `start_account_deletion`, #1051).
 - `deleted_at` can't be set while something is unsettled (`account_deletion_blocker`, trigger `start_account_deletion`, #1050): an active guardianship, an owned organization, a platform role, a payment under way, an unprocessed refund, or a confirmed entry in a published tournament that hasn't ended. It withdraws the user's applications for organizations never approved.
 - Not a CHECK (it needs to read `guardianships`): `deleted_at` can't be set while the user is the guardian on an `active` guardianship (#1040); they revoke or hand over first. Enforced by a trigger.
 - Setting `deleted_at` revokes, in the same transaction, every `active` guardianship where the user's player is the dependent: a helper's access ends when deletion starts, not 30 days later.
@@ -1777,7 +1780,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `users` | `handle_new_user` | `003_functions_triggers.sql` | Auth signup trigger: creates the `users` row and the player profile | rewrite | `player_profiles` is now `players` / `player_details`; `account_claims` is removed; `users` loses `terms_version` and `terms_accepted_at`; calls `link_claimed_account`, which is dropped; uses `current_date` instead of `malaysia_today`, which is dropped |
 | `users` | `lower_users_email` | `003_functions_triggers.sql` | Trigger: lower-cases `users.email` on every write | keep | Reads `users` (`email`), and every column it uses stays |
 | `users` | `email_registered` | `003_functions_triggers.sql` | Whether an account, live or deactivated, already uses the mailbox an address reaches; asked by signup | rewrite | Counts deactivated accounts too, as the unique indexes do: their owner signs in rather than signing up again. Calls `canonical_email`, which is kept |
-| `users` | `reactivate_account_on_sign_in` | — | Trigger: a sign-in (a new `auth.users.last_sign_in_at`) clears the account's `deleted_at`, unless the account is closed (#1050) | new | Cancelling a deletion by signing in (#1051), in the database so every sign-in method is covered |
+| `users` | `reactivate_account_on_sign_in` | — | Trigger: a sign-in (a new `auth.users.last_sign_in_at`) clears the account's `deleted_at` and sets `deletion_cancelled_at`, unless the account is closed (#1050) | new | Cancelling a deletion by signing in (#1051), in the database so every sign-in method is covered |
 | `users` | `app_user_id` | `003_functions_triggers.sql` | The caller's `users.id`, or NULL; used in policies | drop | `users.id` is the Supabase Auth id (#1000), so it is `auth.uid()` behind an extra lookup on `users` (#1049). Every caller compares it with a column that references `users(id)`, which only matches an existing account anyway, and it doesn't check `deleted_at`. Callers use `(select auth.uid())`, which Postgres evaluates once per statement |
 | `users` | `end_guardianships_on_account_deletion` | – | Trigger: on an account's first `deleted_at`, refuses while its owner is the guardian of an active dependent, and otherwise revokes the guardianships over their own player | new | A dependent isn't left without a guardian, and a helper's access ends when the deletion starts, not 30 days later (#1040) |
 | `users` | `account_deletion_blocker` | – | What has to be settled before an account can be deleted, or NULL | new | One rule for starting a deletion and for the purge (#1050) |
