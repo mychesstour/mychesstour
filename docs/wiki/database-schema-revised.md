@@ -15,7 +15,7 @@ The `public` schema that `supabase/migrations/` creates. It was designed in the 
 ## Contents
 
 - **Accounts and roles:** [roles](#roles), [permissions](#permissions), [role_permissions](#role_permissions), [users](#users), [user_global_roles](#user_global_roles), [terms_acceptances](#terms_acceptances)
-- **Players:** [players](#players), [player_details](#player_details), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
+- **Players:** [players](#players), [mct_id_counters](#mct_id_counters), [player_details](#player_details), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
 - **Organizations:** [organizations](#organizations), [organizer_agreement_acceptances](#organizer_agreement_acceptances), [organization_applications](#organization_applications), [organization_pricing_plans](#organization_pricing_plans), [organization_bank_accounts](#organization_bank_accounts), [organization_documents](#organization_documents), [organization_staff](#organization_staff), [organization_invitations](#organization_invitations)
 - **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_request_reminders](#tournament_request_reminders), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
 - **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
@@ -231,6 +231,7 @@ A person who plays (#1000): an account holder's player record, or a dependent wi
 | `last_name`               | `varchar(255)` | required                              | Family name.                                                                                              | public |
 | `gender`                  | `gender`       | optional                              | Gender, for gender-restricted categories.                                                                 | public |
 | `nationality`             | `char(2)`      | optional                              | ISO 3166-1 alpha-2 country code, upper case. Player's nationality.                                        | public |
+| `mct_id`                  | `varchar(10)`  | optional                              | MY Chess Tour ID, e.g. `MY10000001` (#1260): the nationality's country code and a number counted per country. Assigned by a trigger when the nationality is first saved, then fixed, so its letters can differ from a corrected nationality. Used in the Swiss-Manager export for a player with no national rating id. | public |
 | `fide_id`                 | `integer`      | optional                              | The player's FIDE id (record in `fide_players`, ratings in `fide_ratings`).                               | public |
 | `fide_rating_verified`    | `boolean`      | required, default `false`             | Whether FIDE lists the id under the player's name (#1193). Set by the profile routes and by the monthly sync (`cron/fide-ratings`). An unverified id has no rating or title, can still be changed, and is left out of public pages. | public |
 | `national_rating_id`      | `integer`      | optional                              | The player's MCF (national federation) id. Its record is in `national_players` and its ratings in `national_ratings` once it's verified. | public |
@@ -254,10 +255,28 @@ Constraints on `players`:
 - `chk_players_national_rating_id_positive`: `national_rating_id > 0`
 - `chk_players_national_rating_country_iso`: `national_rating_country ~ '^[A-Z]{2}$'`
 - `chk_players_national_rating_verified_has_id`: `national_rating_id IS NOT NULL OR NOT national_rating_verified`
+- Unique `(mct_id)` (`uq_players_mct_id`)
+- `chk_players_mct_id_shape`: `(mct_id ~ '^[A-Z]{2}[1-9][0-9]{7}$') AND (right(mct_id, 8)::integer >= 10000001)`
+- `assign_mct_id`: before insert, and before update of `nationality` or `mct_id`: gives the ID with the first nationality and refuses any later change (`MCT_ID_FIXED`). Merging two records of one person (#1038) may write the ID of the record that goes away on one that has none; an ID that was never given out is refused (`MCT_ID_NOT_ISSUED`)
 - `chk_players_name_not_blank`: `(btrim(first_name) <> '') AND (btrim(last_name) <> '')`
 - `chk_players_nationality_iso`: `nationality ~ '^[A-Z]{2}$'`
 - `chk_players_avatar_path_own_folder`: `(avatar_path IS NULL) OR (avatar_path ~ (('^players/' || id) || '/[^/]+$'))`
 - `trg_players_has_details`: constraint trigger, checked at commit: every player has a `player_details` row
+
+### mct_id_counters
+
+The last MCT ID number given out per country (#1260). Server only. A number is never given out again, so a deleted player's ID stays unused.
+
+| column        | data_type | required / optional | usage / purpose                                                         | visibility |
+| ------------- | --------- | ------------------- | ----------------------------------------------------------------------- | --- |
+| `country`     | `char(2)` | required            | ISO 3166-1 alpha-2 country code, the first two letters of the IDs.      | private |
+| `last_number` | `integer` | required            | The last number given out. The row is locked while the next one is taken. | private |
+
+Constraints on `mct_id_counters`:
+
+- Primary key: `(country)`
+- `chk_mct_id_counters_country_iso`: `country ~ '^[A-Z]{2}$'`
+- `chk_mct_id_counters_last_number`: `last_number BETWEEN 10000001 AND 99999999`
 
 ### player_details
 
@@ -1533,7 +1552,7 @@ Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots
   - Tournaments: `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses`, `registrations`
   - Money: `checkout_attempts`, `payments`, `refunds`, `early_payout_requests`, `payouts`, `chargebacks`
   - Prizes: `tournament_prizes`
-- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`); and `audit_logs` itself.
+- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`, `mct_id_counters`); and `audit_logs` itself.
 - **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, masks `token_hash` on `organization_invitations`, `helper_invitations` and `account_handover` the same way, keeps only the file extension of `organization_documents.storage_path` and `original_filename`, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
 - **Kept 1 year, money included.** A daily purge (`prune_audit_logs`) deletes older entries. The money records themselves stay at least 7 years in their own tables.
 - **Deleting an account deletes its history too.** When the account is purged, 30 days after `deleted_at`, `purge_account_audit_logs` deletes the person's entries that aren't about money at once. Their money entries stay until they are 1 year old, with personal data replaced by `[anonymised]`; ids, amounts, states and times survive.
@@ -1773,6 +1792,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `national_ratings` | `current_mcf_rating` | `003_functions_triggers.sql` | A player's latest MCF rating month, as a PostgREST computed relationship | rewrite | `player_profiles` is now `players` / `player_details`; `mcf_ratings` is now `national_ratings` / `national_players` |
 | `players` | `player_account_is_deleted` | — | Whether the account behind a player is soft-deleted; used by the `players` policy, since visitors can't read `users` | new | Only platform admins see the player of a soft-deleted account |
 | `players` | `public_player_facts` | – | A player's age and how many tournaments they have joined, for their public profile | new | Added in #966, for `anon` too: `player_details` and `registrations` are private. No row for a deleted account |
+| `players` | `assign_mct_id` | – | Trigger: gives a player their MCT ID when their nationality is first saved, and keeps it fixed | new | Added in #1260. SECURITY DEFINER: whoever saves the nationality can't read `mct_id_counters` |
 | `players` | `app_player_id` | `003_functions_triggers.sql` | The caller's own player id, or NULL | rewrite | `player_profiles` is now `players` / `player_details` |
 | `players` | `self_managed_minor` | `006_payment_functions.sql` | Whether a player with their own account is under 18 (#711) | rewrite | `player_profiles` is now `players` / `player_details`; uses `current_date` instead of `malaysia_today`, which is dropped |
 | `player_details` | `check_player_has_details` | – | Constraint trigger (`trg_players_has_details`): every player has a `player_details` row, checked at commit | new | The profile is split in two, and the two rows are written together |
@@ -1992,6 +2012,7 @@ Constraint triggers (`trg_`) are listed with each table's constraints, not here,
 | `fide_ratings` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `mcf_ratings` → `national_ratings` | `set_updated_at` | `update_updated_at_column` | rewrite | Goes on `national_ratings` and `national_players`, which both have `updated_at` |
 | `player_profiles` → `players` / `player_details` | `set_updated_at` | `update_updated_at_column` | rewrite | Goes on `players` and `player_details`, which both have `updated_at` |
+| `players` | `assign_mct_id` | `assign_mct_id` | new | Added in #1260 |
 | `player_profiles` → `players` / `player_details` | `audit_trail` | `audit_trigger_func` | rewrite | Goes on `players` and `player_details` |
 | `player_details` | `guard_contact_email` | `guard_player_details_contact_email` | new | Notification address of a player with no login |
 | `oku_verifications` | `audit_trail` | `audit_trigger_func` | new | Sensitive health data and an admin decision |
@@ -2080,6 +2101,7 @@ Row level security is enabled on every table. Tables that are kept or renamed ge
 | `fide_ratings` | keep | The table stays |
 | `mcf_ratings` → `national_ratings` | rewrite | Enabled on `national_ratings` and `national_players` |
 | `player_profiles` → `players` / `player_details` | rewrite | Enabled on `players` and `player_details` |
+| `mct_id_counters` | new | Added in #1260. No policy: only the server reads it |
 | `terms_acceptances` | new | New table |
 | `oku_verifications` | new | New table |
 | `sensitive_data_consents` | keep | The table stays |
