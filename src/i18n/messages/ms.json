@@ -85,6 +85,11 @@
     "termsOfService": "Terma Perkhidmatan",
     "privacyPolicy": "Dasar Privasi"
   },
+  "CountryDropdown": {
+    "placeholder": "Pilih negara",
+    "search": "Cari negara…",
+    "empty": "Tiada negara ditemui."
+  },
   "Password": {
     "title": "Kata laluan mesti mengandungi",
     "minLength": "8 aksara atau lebih",
