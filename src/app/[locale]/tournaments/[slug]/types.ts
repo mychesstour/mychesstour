@@ -31,7 +31,7 @@ export interface StartingRankPlayer {
   fide_rating: number | null;
   national_rating: number | null;
   nationality: string | null;
-  national_rating_id: number | null;
+  national_id: number | null;
   gender: "male" | "female" | null;
 }
 
@@ -44,6 +44,7 @@ export interface TournamentDetail {
     name: string;
     state: string;
     city?: string | null;
+    country: string;
   };
   /** IANA timezone of the venue — the zone the dates below are read in. */
   timezone: string;

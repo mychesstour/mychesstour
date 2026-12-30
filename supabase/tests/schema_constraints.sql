@@ -247,8 +247,8 @@ BEGIN
     format('INSERT INTO oku_verifications (player_id, document_path, reviewed_by) SELECT id, ''players/'' || id || ''/oku/a.pdf'', %L FROM players WHERE user_id = %L', v_user, v_player));
   PERFORM pg_temp.expect_check('C7 OKU pending with a note', 'chk_oku_verifications_review_note',
     format('INSERT INTO oku_verifications (player_id, document_path, review_note) SELECT id, ''players/'' || id || ''/oku/a.pdf'', ''early'' FROM players WHERE user_id = %L', v_player));
-  PERFORM pg_temp.expect_check('C7 national country without id', 'chk_players_national_rating_shape',
-    format('UPDATE players SET national_rating_country = ''MY'' WHERE user_id = %L', v_player));
+  PERFORM pg_temp.expect_check('C7 national id country in lower case', 'chk_player_national_ids_country_iso',
+    format('INSERT INTO player_national_ids (player_id, country, national_id) SELECT id, ''my'', 1 FROM players WHERE user_id = %L', v_player));
 
   v_org2 := test.organization('SC PENDING ORG');
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org2, 'standard');

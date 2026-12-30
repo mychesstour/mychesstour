@@ -35,11 +35,12 @@ import { requestLocale } from "@/i18n/request-locale";
 import { apiLocale, errorText, withRequestLocale } from "@/i18n/api-locale";
 import { hasDates, hasDeadline } from "@/lib/tournaments/scheduled";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { nationalColumnsFor } from "@/lib/national-ratings/ids";
 import { restrictionsOf } from "@/lib/tournaments/restrictions";
 import { formatRmExact } from "@/app/[locale]/tournaments/utils";
 
 const PROFILE_COLUMNS =
-  "id, user_id, first_name, last_name, ...player_details(date_of_birth, id_last4), gender, oku_verified, fide_id, fide_rating_verified, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
+  "id, user_id, first_name, last_name, ...player_details(date_of_birth, id_last4), gender, oku_verified, fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)";
 
 const RESUMABLE = new Set(["pending_payment", "cancelled"]);
 
@@ -199,6 +200,7 @@ async function resolveParticipants(
 async function loadParticipants(
   selfPlayerId: string,
   ids: string[],
+  ratingCountry: string,
 ): Promise<
   | {
       ok: true;
@@ -228,7 +230,7 @@ async function loadParticipants(
       ({
         fide,
         fide_player,
-        mcf,
+        national_ids,
         ...p
       }): [
         string,
@@ -240,7 +242,11 @@ async function loadParticipants(
         },
       ] => [
         p.id,
-        { ...p, ...ratingColumnsOf({ ...p, fide, fide_player, mcf }) },
+        {
+          ...p,
+          ...ratingColumnsOf({ ...p, fide, fide_player }),
+          ...nationalColumnsFor(national_ids, ratingCountry),
+        },
       ],
     ),
   );
@@ -644,7 +650,7 @@ async function handlePost(
   const { data: tournament, error: tErr } = await supabase
     .from("tournaments")
     .select(
-      "id, name, registration_deadline, registration_closed_at, registration_paused, start_date, end_date, timezone, venue_name, venue_city, venue_state, max_participants, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
+      "id, name, registration_deadline, registration_closed_at, registration_paused, start_date, end_date, timezone, venue_name, venue_city, venue_state, venue_country, max_participants, max_rating, min_age, max_age, age_cutoff, nationality, gender, time_control_category, is_fide_rated, is_national_rated, entry_fees:tournament_entry_fees(*)",
     )
     .eq("slug", slug)
     .eq("status", "published")
@@ -682,7 +688,11 @@ async function handlePost(
     );
   }
 
-  const loaded = await loadParticipants(selfPlayerId, resolved.ids);
+  const loaded = await loadParticipants(
+    selfPlayerId,
+    resolved.ids,
+    tournament.venue_country,
+  );
   if (!loaded.ok) return loaded.response;
 
   const checkoutTournament = {

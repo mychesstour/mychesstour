@@ -30,13 +30,13 @@ function playerName(entry: RosterEntry): string {
 
 function idNumbers(entries: RosterEntry[]): (string | number | null)[] {
   const holders = new Map<number, number>();
-  for (const { national_rating_id: id } of entries) {
+  for (const { national_id: id } of entries) {
     if (id !== null) holders.set(id, (holders.get(id) ?? 0) + 1);
   }
   return entries.map((entry) => {
-    const id = entry.national_rating_id;
+    const id = entry.national_id;
     const isTheirs =
-      id !== null && (entry.national_rating_verified || holders.get(id) === 1);
+      id !== null && (entry.national_id_verified || holders.get(id) === 1);
     return isTheirs ? id : entry.mct_id;
   });
 }

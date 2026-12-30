@@ -851,29 +851,49 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"player_national_ids": {
+                  Row: {
+                    "country": string,"national_id": number,"player_id": string,"updated_at": string,"verified": boolean,"current_national_rating": {
+              "country": string,
+"id": number,
+"month": string,
+"rating": number | null,
+"updated_at": string
+            } | null
+                  }
+                  ComputedFields: "current_national_rating"
+                  Insert: {
+                    "country": string,"national_id": number,"player_id": string,"updated_at"?: string,"verified"?: boolean
+                  }
+                  Update: {
+                    "country"?: string,"national_id"?: number,"player_id"?: string,"updated_at"?: string,"verified"?: boolean
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "player_national_ids_player_id_fkey"
+      columns: ["player_id"]
+isOneToOne: false
+      referencedRelation: "players"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"players": {
                   Row: {
-                    "avatar_path": string | null,"created_at": string,"fide_id": number | null,"fide_rating_verified": boolean,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"mct_id": string | null,"national_rating_country": string | null,"national_rating_id": number | null,"national_rating_verified": boolean,"nationality": string | null,"updated_at": string,"user_id": string | null,"current_fide_rating": {
+                    "avatar_path": string | null,"created_at": string,"fide_id": number | null,"fide_rating_verified": boolean,"first_name": string,"gender": Database["public"]['Enums']["gender"] | null,"id": string,"last_name": string,"mct_id": string | null,"nationality": string | null,"updated_at": string,"user_id": string | null,"current_fide_rating": {
               "blitz": number | null,
 "id": number,
 "month": string,
 "rapid": number | null,
 "standard": number | null,
 "updated_at": string
-            } | null,"current_mcf_rating": {
-              "country": string,
-"id": number,
-"month": string,
-"rating": number | null,
-"updated_at": string
             } | null,"oku_verified": boolean | null
                   }
-                  ComputedFields: "current_fide_rating" | "current_mcf_rating" | "oku_verified"
+                  ComputedFields: "current_fide_rating" | "oku_verified"
                   Insert: {
-                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"fide_rating_verified"?: boolean,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"mct_id"?: string | null,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"national_rating_verified"?: boolean,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"fide_rating_verified"?: boolean,"first_name": string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name": string,"mct_id"?: string | null,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Update: {
-                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"fide_rating_verified"?: boolean,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"mct_id"?: string | null,"national_rating_country"?: string | null,"national_rating_id"?: number | null,"national_rating_verified"?: boolean,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
+                    "avatar_path"?: string | null,"created_at"?: string,"fide_id"?: number | null,"fide_rating_verified"?: boolean,"first_name"?: string,"gender"?: Database["public"]['Enums']["gender"] | null,"id"?: string,"last_name"?: string,"mct_id"?: string | null,"nationality"?: string | null,"updated_at"?: string,"user_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -1775,10 +1795,10 @@ isOneToOne: false
         isOneToOne: true
         isSetofReturn: true
       } },
-"current_mcf_rating":
-{ Args: { "": Database["public"]['Tables']["players"]['Row'] }; Returns: { error: true } & "the function public.current_mcf_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
+"current_national_rating":
+{ Args: { "": Database["public"]['Tables']["player_national_ids"]['Row'] }; Returns: { error: true } & "the function public.current_national_rating with parameter or with a single unnamed json/jsonb parameter, but no matches were found in the schema cache"
                           SetofOptions: {
-        from: "players"
+        from: "player_national_ids"
         to: "national_ratings"
         isOneToOne: true
         isSetofReturn: true
@@ -2172,9 +2192,6 @@ isOneToOne: false
 "id": string,
 "last_name": string,
 "mct_id": string | null,
-"national_rating_country": string | null,
-"national_rating_id": number | null,
-"national_rating_verified": boolean,
 "nationality": string | null,
 "updated_at": string,
 "user_id": string | null

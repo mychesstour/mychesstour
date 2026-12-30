@@ -48,6 +48,7 @@ const TOURNAMENT = {
   name: "KL Rapid Open 2026",
   slug: "kl-rapid-open-2026",
   time_control_category: "rapid",
+  venue_country: "MY",
   rounds: 7,
   format: "swiss",
   end_date: "2026-11-10",
@@ -69,8 +70,8 @@ const ENTRIES = [
     fide_id: 5701234,
     fide_rating_verified: true,
     fide_rating: 1750,
-    national_rating_id: 1234,
-    national_rating_verified: true,
+    national_id: 1234,
+    national_id_verified: true,
     national_rating: 1690,
     tier: "standard",
     status: "confirmed",
@@ -91,8 +92,8 @@ const ENTRIES = [
     fide_id: 35700001,
     fide_rating_verified: false,
     fide_rating: null,
-    national_rating_id: 261200098,
-    national_rating_verified: false,
+    national_id: 261200098,
+    national_id_verified: false,
     national_rating: null,
     tier: "student_u18",
     status: "pending_payment",
@@ -214,7 +215,7 @@ describe("GET participants/export", () => {
 
   it("rates players by the tournament's format", async () => {
     await call();
-    expect(mockLoadRoster).toHaveBeenCalledWith(TOUR_ID, "rapid");
+    expect(mockLoadRoster).toHaveBeenCalledWith(TOUR_ID, "rapid", "MY");
   });
 
   it("passes on the manager gate's refusal", async () => {

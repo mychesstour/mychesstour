@@ -196,9 +196,9 @@ export default function StartingRankTab({
                   {isNationalRated && (
                     <>
                       <div role="cell" className="text-right">
-                        {player.national_rating_id != null ? (
+                        {player.national_id != null ? (
                           <span className="font-lato text-xs text-text-body">
-                            {player.national_rating_id}
+                            {player.national_id}
                           </span>
                         ) : (
                           <span className="text-text-disabled">—</span>

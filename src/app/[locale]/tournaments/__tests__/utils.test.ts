@@ -183,17 +183,17 @@ describe("resolvePlayerRating", () => {
   const fide = (formatType: string) => ({
     formatType,
     isFideRated: true,
-    isMcfRated: false,
+    isNationalRated: false,
   });
-  const mcf = (formatType: string) => ({
+  const national = (formatType: string) => ({
     formatType,
     isFideRated: false,
-    isMcfRated: true,
+    isNationalRated: true,
   });
   const unratedEvent = (formatType: string) => ({
     formatType,
     isFideRated: false,
-    isMcfRated: false,
+    isNationalRated: false,
   });
 
   const profile = {
@@ -247,8 +247,8 @@ describe("resolvePlayerRating", () => {
     ).toBeNull();
   });
 
-  it("reads only the national rating on an MCF-rated tournament", () => {
-    expect(resolvePlayerRating(profile, mcf("classical"))).toBe(1500);
+  it("reads only the national rating on a national-rated tournament", () => {
+    expect(resolvePlayerRating(profile, national("classical"))).toBe(1500);
     expect(
       resolvePlayerRating(
         {
@@ -257,7 +257,7 @@ describe("resolvePlayerRating", () => {
           fide_blitz_rating: null,
           national_rating: null,
         },
-        mcf("classical"),
+        national("classical"),
       ),
     ).toBeNull();
   });
@@ -302,26 +302,26 @@ describe("describeRatingList", () => {
       describeRatingList({
         formatType: "classical",
         isFideRated: true,
-        isMcfRated: false,
+        isNationalRated: false,
       }),
     ).toBe("FIDE standard");
     expect(
       describeRatingList({
         formatType: "blitz",
         isFideRated: true,
-        isMcfRated: false,
+        isNationalRated: false,
       }),
     ).toBe("FIDE blitz");
   });
 
-  it("names the national list for an MCF-rated tournament", () => {
+  it("names the national list for a national-rated tournament", () => {
     expect(
       describeRatingList({
         formatType: "rapid",
         isFideRated: false,
-        isMcfRated: true,
+        isNationalRated: true,
       }),
-    ).toBe("national (MCF)");
+    ).toBe("national");
   });
 
   it("names both when neither federation rates the event", () => {
@@ -329,7 +329,7 @@ describe("describeRatingList", () => {
       describeRatingList({
         formatType: "rapid",
         isFideRated: false,
-        isMcfRated: false,
+        isNationalRated: false,
       }),
     ).toBe("FIDE rapid or national");
   });

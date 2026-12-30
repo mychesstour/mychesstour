@@ -11,7 +11,6 @@ export interface FideRatingColumns {
 
 export interface RatingColumns extends FideRatingColumns {
   title: ChessTitle | null;
-  national_rating: number | null;
 }
 
 export interface RatedProfile {
@@ -24,7 +23,6 @@ export interface RatedProfile {
     blitz?: number | null;
   } | null;
   fide_player?: { name?: string | null; title?: ChessTitle | null } | null;
-  mcf?: { rating?: number | null } | null;
 }
 
 export interface FideRatings {
@@ -57,7 +55,6 @@ export function ratingColumnsOf(
     fide_standard_rating: fide?.standard ?? null,
     fide_rapid_rating: fide?.rapid ?? null,
     fide_blitz_rating: fide?.blitz ?? null,
-    national_rating: profile?.mcf?.rating ?? null,
   };
 }
 

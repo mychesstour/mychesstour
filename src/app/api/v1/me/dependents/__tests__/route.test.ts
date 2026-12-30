@@ -6,7 +6,9 @@ import type { DependentView } from "@/services/guardianship/dependents";
 const {
   mockRpc,
   mockUpsert,
-  mockOr,
+  mockTaken,
+  mockTakenFilter,
+  mockNationalIds,
   mockUpdateEq,
   mockUpdate,
   mockFrom,
@@ -22,7 +24,20 @@ const {
   const mockIdentityHolder = vi.fn();
   const mockUpsert = vi.fn();
   const mockRatingUpsert = vi.fn();
-  const mockOr = vi.fn();
+  const mockTaken = vi.fn();
+  const mockTakenFilter = vi.fn();
+  const taken = {
+    eq: (...args: unknown[]) => {
+      mockTakenFilter(...args);
+      return taken;
+    },
+    or: (filter: string) => {
+      mockTakenFilter(filter);
+      return taken;
+    },
+    limit: mockTaken,
+  };
+  const mockNationalIds = vi.fn();
   const mockUpdateEq = vi.fn();
   const mockUpdate = vi.fn();
   const update = vi.fn((payload: Record<string, unknown>) => {
@@ -35,17 +50,20 @@ const {
   return {
     mockRpc: vi.fn(),
     mockUpsert,
-    mockOr,
-    mockUpdateEq,
+    mockTaken,
+    mockTakenFilter,
+    mockNationalIds,
+      mockUpdateEq,
     mockUpdate,
     mockRatingUpsert,
     mockNationalPlayer,
     mockIdentityHolder,
     mockFrom: vi.fn((table: string) => ({
       update,
-      upsert: mockRatingUpsert,
+      upsert:
+        table === "player_national_ids" ? mockNationalIds : mockRatingUpsert,
       select: vi.fn(() => ({
-        neq: vi.fn(() => ({ or: mockOr })),
+        neq: () => taken,
         eq: vi.fn(() => ({
           eq: vi.fn(() => ({
             maybeSingle:
@@ -127,10 +145,8 @@ function view(overrides: Partial<DependentView> = {}): DependentView {
     id_last4: null,
     fide_id: null,
     fide_rating_verified: false,
-    national_rating_id: null,
-    national_rating_verified: false,
+    national_ids: [],
     title: null,
-    national_rating: null,
     oku_status: "none",
     oku_review_note: null,
     oku_prize_consent: false,
@@ -208,7 +224,8 @@ beforeEach(() => {
   mockUpsert.mockResolvedValue({ error: null });
   mockRatingUpsert.mockResolvedValue({ error: null });
   mockUpdateEq.mockResolvedValue({ error: null });
-  mockOr.mockResolvedValue({ data: [], error: null });
+  mockTaken.mockResolvedValue({ data: [], error: null });
+  mockNationalIds.mockResolvedValue({ error: null });
   mockNationalPlayer.mockResolvedValue({
     data: { name: "KAI CHILD" },
     error: null,
@@ -738,8 +755,8 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
   });
 
   it("409s a FIDE ID another player holds before calling FIDE", async () => {
-    mockOr.mockResolvedValue({
-      data: [{ fide_id: 123, national_rating_id: null }],
+    mockTaken.mockResolvedValue({
+      data: [{ id: "someone-else" }],
       error: null,
     });
     const res = await patch({ fide_id: 123 });
@@ -747,48 +764,54 @@ describe("PATCH /api/v1/me/dependents/[id]", () => {
     const { error } = await res.json();
     expect(error.code).toBe("PLAYER_ID_TAKEN");
     expect(error.message).toContain("FIDE ID 123");
-    expect(mockOr).toHaveBeenCalledWith(
-      "and(fide_id.eq.123,fide_rating_verified.is.true)",
-    );
+    expect(mockTakenFilter.mock.calls).toEqual([
+      ["fide_id", 123],
+      ["fide_rating_verified", true],
+    ]);
     expect(mockFetchFidePlayer).not.toHaveBeenCalled();
     expect(mockUpsert).not.toHaveBeenCalled();
   });
 
-  it("409s when the unique index catches a taken MCF ID", async () => {
-    mockUpsert.mockResolvedValue({
-      error: {
-        code: "23505",
-        message:
-          'duplicate key value violates unique constraint "uq_players_national_rating"',
-      },
+  it("409s when the unique index catches a taken national ID", async () => {
+    mockNationalIds.mockResolvedValue({ error: { code: "23505" } });
+    const res = await patch({
+      national_ids: [{ country: "MY", national_id: 4242 }],
     });
-    const res = await patch({ national_rating_id: 4242 });
     expect(res.status).toBe(409);
-    expect((await res.json()).error.message).toContain("MCF ID 4242");
-    expect(mockUpsert).toHaveBeenCalledWith({
-      national_rating_id: 4242,
-      national_rating_country: "MY",
-      national_rating_verified: true,
-    });
+    const { error } = await res.json();
+    expect(error.code).toBe("PLAYER_ID_TAKEN");
+    expect(error.message).toContain("National ID 4242 (Malaysia)");
+    expect(mockNationalIds).toHaveBeenCalledWith(
+      [
+        {
+          player_id: CHILD_ID,
+          country: "MY",
+          national_id: 4242,
+          verified: true,
+        },
+      ],
+      { onConflict: "player_id,country" },
+    );
   });
 
-  it("saves an MCF ID that isn't on MCF's list only once it's accepted", async () => {
+  it("saves a national ID that isn't on the list only once it's accepted", async () => {
     mockNationalPlayer.mockResolvedValue({ data: null, error: null });
-    const res = await patch({ national_rating_id: 4242 });
+    const change = { country: "MY", national_id: 4242 };
+    const res = await patch({ national_ids: [change] });
     expect(res.status).toBe(409);
-    expect((await res.json()).error.code).toBe("MCF_ID_UNLISTED");
-    expect(mockUpsert).not.toHaveBeenCalled();
+    expect((await res.json()).error).toMatchObject({
+      code: "NATIONAL_ID_UNLISTED",
+      country: "MY",
+    });
+    expect(mockNationalIds).not.toHaveBeenCalled();
 
     const accepted = await patch({
-      national_rating_id: 4242,
-      accept_unlisted_national_rating_id: true,
+      national_ids: [{ ...change, accept_unlisted: true }],
     });
     expect(accepted.status).toBe(200);
-    expect(mockUpsert).toHaveBeenCalledExactlyOnceWith({
-      national_rating_id: 4242,
-      national_rating_country: "MY",
-      national_rating_verified: false,
-    });
+    expect(mockNationalIds.mock.calls[0][0]).toEqual([
+      { player_id: CHILD_ID, ...change, verified: false },
+    ]);
   });
 
   it("sets and clears an adult dependent's contact email", async () => {

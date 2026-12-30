@@ -402,7 +402,6 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Wong, Alice", title: null },
-            mcf: { rating: null },
           },
         },
         {
@@ -422,7 +421,14 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Lee, Bob", title: null },
-            mcf: { rating: 1400 },
+            national_ids: [
+              {
+                country: "MY",
+                national_id: 9001,
+                verified: true,
+                current: { rating: 1400 },
+              },
+            ],
           },
         },
       ]);
@@ -466,7 +472,6 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: 1600,
             },
             fide_player: { name: "Wong, Alice", title: null },
-            mcf: { rating: null },
           },
         },
       ]);
@@ -504,7 +509,6 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Wong, Alice", title: null },
-            mcf: { rating: null },
           },
         },
       ]);
@@ -542,7 +546,6 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Wong, Alice", title: null },
-            mcf: { rating: null },
           },
         },
       ]);
@@ -574,7 +577,6 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Wong, Alice", title: null },
-            mcf: { rating: null },
           },
         },
       ]);
@@ -606,7 +608,6 @@ describe("GET /api/v1/organizations/[orgId]/tournaments/[id]", () => {
               blitz: null,
             },
             fide_player: { name: "Wong, Alice", title: null },
-            mcf: { rating: null },
           },
         },
       ]);

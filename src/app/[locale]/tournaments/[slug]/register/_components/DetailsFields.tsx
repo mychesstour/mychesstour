@@ -1,9 +1,10 @@
 "use client";
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import IdentityDocumentFields from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import { errorAttributes } from "@/lib/forms/first-error";
+import { countryName } from "@/lib/reference/countries";
 import type {
   CompletableField,
   DetailsDraft,
@@ -18,6 +19,7 @@ interface Props {
   idPrefix: string;
   missing: CompletableField[];
   optional: IdField[];
+  ratingCountry: string;
   playerName: string | null;
   draft: DetailsDraft;
   problems: DetailsProblems;
@@ -29,6 +31,7 @@ export default function DetailsFields({
   idPrefix,
   missing,
   optional,
+  ratingCountry,
   playerName,
   draft,
   problems,
@@ -36,6 +39,7 @@ export default function DetailsFields({
   onChange,
 }: Props) {
   const t = useTranslations("Register.profile");
+  const locale = useLocale();
   const tChess = useTranslations("Chess");
   const isOptional = (field: IdField) => optional.includes(field);
   const needs = (field: CompletableField) =>
@@ -87,7 +91,7 @@ export default function DetailsFields({
         {fieldError(field)}
         {isOptional(field) && (
           <p className="font-lato text-text-muted -mt-2 text-xs">
-            {t("mcfIdOptional")}
+            {t("nationalIdOptional")}
           </p>
         )}
       </>
@@ -166,7 +170,17 @@ export default function DetailsFields({
       )}
 
       {idInput("fide_id", t("fideId"), "5834567")}
-      {idInput("national_rating_id", t("mcfId"), "12345")}
+      {needs("national_id") && (
+        <dl className="flex flex-col gap-1 text-sm">
+          <dt className="font-lato text-text-secondary">
+            {t("nationalCountry")}
+          </dt>
+          <dd className="font-lato text-text-primary">
+            {countryName(ratingCountry, locale)}
+          </dd>
+        </dl>
+      )}
+      {idInput("national_id", t("nationalId"), "12345")}
     </>
   );
 }

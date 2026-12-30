@@ -38,10 +38,9 @@ const TWO = { id: 220300007, name: "CONTOH DUA", rating: null };
 const RAN_AT = "2026-12-31T22:00:00Z";
 
 const player = (id: number, first_name: string, last_name: string) => ({
-  id: `player-${id}`,
-  first_name,
-  last_name,
-  national_rating_id: id,
+  player_id: `player-${id}`,
+  national_id: id,
+  player: { first_name, last_name },
 });
 
 describe("importMcfRatings", () => {

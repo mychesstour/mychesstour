@@ -7,10 +7,11 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import {
-  resolveNationalId,
+  resolveNationalIds,
+  saveNationalIds,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
-  playerIdConflictResponse,
+  fideIdConflictResponse,
   resolveFideId,
   validateProfileFields,
 } from "@/services/profile/profile-fields";
@@ -177,13 +178,12 @@ async function handlePatch(
     if (inUse) return inUse;
   }
 
-  const nationalId = await resolveNationalId(
-    body,
+  const nationalIds = await resolveNationalIds(
     update,
     dependent,
     "PATCH /api/v1/me/dependents/[id]",
   );
-  if (!nationalId.ok) return nationalId.response;
+  if (!nationalIds.ok) return nationalIds.response;
 
   const fideId = await resolveFideId(
     request,
@@ -194,10 +194,10 @@ async function handlePatch(
   );
   if (!fideId.ok) return fideId.response;
 
-  const { players: playerUpdate, details } = splitProfileUpdate(update, {
-    fideId: fideId.verified,
-    nationalId: nationalId.verified,
-  });
+  const { players: playerUpdate, details } = splitProfileUpdate(
+    update,
+    fideId.verified,
+  );
   const detailsUpdate = {
     ...details,
     ...identity,
@@ -230,7 +230,7 @@ async function handlePatch(
       .eq("id", dependent.id);
     if (error) {
       return (
-        playerIdConflictResponse(error, update) ??
+        fideIdConflictResponse(error, update) ??
         internalErrorResponse(
           "PATCH /api/v1/me/dependents/[id]: profile update failed",
           error,
@@ -238,6 +238,13 @@ async function handlePatch(
       );
     }
   }
+
+  const nationalIdError = await saveNationalIds(
+    dependent.id,
+    nationalIds.changes,
+    "PATCH /api/v1/me/dependents/[id]",
+  );
+  if (nationalIdError) return nationalIdError;
 
   const refreshed = await getDependent(guardianId, dependent.id);
   if (!refreshed.ok || !refreshed.data) {

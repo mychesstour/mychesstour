@@ -111,7 +111,7 @@ export function checkHardEligibility(
               min: ratingMin ?? 0,
               list: rating.isFideRated
                 ? "fide"
-                : rating.isMcfRated
+                : rating.isNationalRated
                   ? "national"
                   : "either",
               format: ratingListForFormat(rating.formatType),
@@ -162,8 +162,8 @@ export function getOptionalProfileFields(
   tournament: Pick<TournamentDetail, "is_national_rated">,
   profile: PlayerProfile | null,
 ): IdField[] {
-  return tournament.is_national_rated && profile?.national_rating_id == null
-    ? ["national_rating_id"]
+  return tournament.is_national_rated && profile?.national_id == null
+    ? ["national_id"]
     : [];
 }
 
@@ -171,7 +171,7 @@ export function ratingContextOf(tournament: TournamentDetail): RatingContext {
   return {
     formatType: tournament.format.type,
     isFideRated: tournament.is_fide_rated,
-    isMcfRated: tournament.is_national_rated,
+    isNationalRated: tournament.is_national_rated,
   };
 }
 

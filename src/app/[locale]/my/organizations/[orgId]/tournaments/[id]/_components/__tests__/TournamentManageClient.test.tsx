@@ -46,8 +46,8 @@ const PARTICIPANTS = [
     fide_id: 123456,
     fide_rating_verified: true,
     rating: 1800,
-    national_rating_id: null,
-    national_rating_verified: false,
+    national_id: null,
+    national_id_verified: false,
     tier: "standard",
     status: "confirmed",
     charged_back: false,
@@ -90,12 +90,12 @@ describe("TournamentManageClient", () => {
     expect(screen.queryByText(/Organized by/)).toBeNull();
   });
 
-  it("marks a participant whose MCF ID isn't confirmed", () => {
+  it("marks a participant whose national ID isn't confirmed", () => {
     renderClient("organizer", TOURNAMENT, [
-      { ...PARTICIPANTS[0], national_rating_id: 261200098 },
+      { ...PARTICIPANTS[0], national_id: 261200098 },
     ]);
     expect(
-      screen.getByText("MCF ID 261200098, not confirmed by MCF yet"),
+      screen.getByText("National ID 261200098, not confirmed yet"),
     ).toBeTruthy();
   });
 

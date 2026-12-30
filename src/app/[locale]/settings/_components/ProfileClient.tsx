@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { Fragment, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
 import Image from "next/image";
 import { Link } from "@/i18n/navigation";
@@ -24,10 +24,12 @@ import {
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { countryName } from "@/lib/reference/countries";
 import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
-import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
+import { NATIONAL_ID_UNLISTED } from "@/lib/reference/national-ratings";
+import { applyChanges, becomesFixed } from "@/lib/national-ratings/drafts";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
 import HelpersCard from "./HelpersCard";
+import NationalIdsFields, { useNationalIds } from "./NationalIdsFields";
 import { broadcastAvatar } from "@/lib/auth/avatar-cache";
 import { useAuthStore } from "@/stores/auth-store";
 import { intlLocale } from "@/i18n/locales";
@@ -54,7 +56,6 @@ type EditForm = {
   gender: Gender | "";
   nationality: string;
   fide_id: string;
-  national_rating_id: string;
 };
 
 interface ProfileFieldProps {
@@ -119,6 +120,7 @@ export default function ProfileClient({ profile }: Props) {
   const tCommon = useTranslations("Common");
   const tIdentity = useTranslations("Identity");
   const tClaim = useTranslations("ClaimProfile");
+  const tNational = useTranslations("NationalIds");
   const identityLabel = useIdentityLabel();
   const locale = useLocale();
   const calendarDate = (date: string) =>
@@ -144,28 +146,19 @@ export default function ProfileClient({ profile }: Props) {
     gender: profile.gender ?? "",
     nationality: profile.nationality ?? "",
     fide_id: String(profile.fide_id ?? ""),
-    national_rating_id: String(profile.national_rating_id ?? ""),
   });
   const [identity, setIdentity] = useState(EMPTY_IDENTITY);
   const [identityProblem, setIdentityProblem] =
     useState<IdentityProblem | null>(null);
   const [unlistedFideId, setUnlistedFideId] = useState<string | null>(null);
-  const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
+  const nationalIds = useNationalIds(current.national_ids);
+  const [nationalIdProblem, setNationalIdProblem] = useState(false);
   const fideIdUnchanged =
     current.fide_id != null && form.fide_id === String(current.fide_id);
   const fideIdUnconfirmed =
     current.fide_id != null && !current.fide_rating_verified;
   const acceptUnlistedFideId =
     !fideIdUnchanged && form.fide_id !== "" && form.fide_id === unlistedFideId;
-  const mcfIdUnchanged =
-    current.national_rating_id != null &&
-    form.national_rating_id === String(current.national_rating_id);
-  const mcfIdUnconfirmed =
-    current.national_rating_id != null && !current.national_rating_verified;
-  const acceptUnlistedMcfId =
-    !mcfIdUnchanged &&
-    form.national_rating_id !== "" &&
-    form.national_rating_id === unlistedMcfId;
 
   // Set-once fields are editable only while still null at load time; once a
   // value exists they are locked (changing requires support). Derived from the
@@ -174,7 +167,6 @@ export default function ProfileClient({ profile }: Props) {
   const canEditGender = profile.gender == null;
   const canEditNationality = profile.nationality == null;
   const canEditFideId = !profile.fide_rating_verified;
-  const canEditMcfId = !profile.national_rating_verified;
   const canEditIdentity = current.id_type == null;
 
   function handleEdit() {
@@ -235,8 +227,9 @@ export default function ProfileClient({ profile }: Props) {
       gender: current.gender ?? "",
       nationality: current.nationality ?? "",
       fide_id: String(current.fide_id ?? ""),
-      national_rating_id: String(current.national_rating_id ?? ""),
     });
+    nationalIds.reset(current.national_ids);
+    setNationalIdProblem(false);
   }
 
   // Set-once fields that the user is about to fill in for the first time —
@@ -255,13 +248,10 @@ export default function ProfileClient({ profile }: Props) {
       !acceptUnlistedFideId
     )
       fields.push(t("fideId"));
-    if (
-      canEditMcfId &&
-      form.national_rating_id &&
-      !mcfIdUnchanged &&
-      !acceptUnlistedMcfId
-    )
-      fields.push(t("mcfId"));
+    for (const change of nationalIds.changes.filter(becomesFixed))
+      fields.push(
+        tNational("idOf", { country: countryName(change.country, locale) }),
+      );
     return fields;
   }
 
@@ -283,6 +273,12 @@ export default function ProfileClient({ profile }: Props) {
         showFirstError();
         return;
       }
+    }
+    setNationalIdProblem(nationalIds.problem !== null);
+    if (nationalIds.problem) {
+      setSaveError(null);
+      showFirstError();
+      return;
     }
     const locking = getLockingFields();
     if (locking.length > 0) {
@@ -316,12 +312,8 @@ export default function ProfileClient({ profile }: Props) {
       payload.fide_id = form.fide_id ? parseInt(form.fide_id, 10) : null;
     if (canEditFideId && acceptUnlistedFideId)
       payload.accept_unlisted_fide_id = true;
-    if (canEditMcfId && !mcfIdUnchanged)
-      payload.national_rating_id = form.national_rating_id
-        ? parseInt(form.national_rating_id, 10)
-        : null;
-    if (canEditMcfId && acceptUnlistedMcfId)
-      payload.accept_unlisted_national_rating_id = true;
+    if (nationalIds.changes.length > 0)
+      payload.national_ids = nationalIds.changes;
 
     // Tracks the avatar value to apply locally on success: undefined = no
     // change, null = removed, string = newly uploaded URL.
@@ -382,15 +374,21 @@ export default function ProfileClient({ profile }: Props) {
       if (!res.ok) {
         if (data.error?.code === FIDE_ID_UNLISTED)
           setUnlistedFideId(form.fide_id);
-        if (data.error?.code === MCF_ID_UNLISTED)
-          setUnlistedMcfId(form.national_rating_id);
+        if (data.error?.code === NATIONAL_ID_UNLISTED)
+          nationalIds.markUnlisted(data.error.country);
         setSaveError(data.error?.message ?? tCommon("somethingWentWrong"));
         showFirstError();
         return;
       }
 
+      const savedNationalIds = applyChanges(
+        current.national_ids,
+        nationalIds.changes,
+      );
+      nationalIds.reset(savedNationalIds);
       setCurrent({
         ...current,
+        national_ids: savedNationalIds,
         ...(canEditDob && {
           date_of_birth: payload.date_of_birth as string | null,
         }),
@@ -407,12 +405,6 @@ export default function ProfileClient({ profile }: Props) {
             fide_id: payload.fide_id as number | null,
             fide_rating_verified:
               payload.fide_id != null && !acceptUnlistedFideId,
-          }),
-        ...(canEditMcfId &&
-          !mcfIdUnchanged && {
-            national_rating_id: payload.national_rating_id as number | null,
-            national_rating_verified:
-              payload.national_rating_id != null && !acceptUnlistedMcfId,
           }),
         ...(nextAvatarUrl !== undefined && { avatar_url: nextAvatarUrl }),
       });
@@ -751,58 +743,11 @@ export default function ProfileClient({ profile }: Props) {
               />
             )}
 
-            {/* MCF ID */}
-            {canEditMcfId ? (
-              <div className="form-group">
-                <div className="label-row">
-                  <label className="input-label" htmlFor="national_rating_id">
-                    {t("mcfId")}
-                  </label>
-                  <span className="label-optional">{t("optional")}</span>
-                  <span
-                    className="help-icon"
-                    tabIndex={0}
-                    aria-label={t("mcfHelpLabel")}
-                  >
-                    ?
-                    <div className="tooltip" role="tooltip">
-                      {t("mcfHelp")}
-                    </div>
-                  </span>
-                </div>
-                <input
-                  id="national_rating_id"
-                  className="input"
-                  type="text"
-                  inputMode="numeric"
-                  placeholder={t("example", { example: "1234567" })}
-                  value={form.national_rating_id}
-                  onChange={(e) =>
-                    setForm((f) => ({
-                      ...f,
-                      national_rating_id: e.target.value.replace(/\D/g, ""),
-                    }))
-                  }
-                  aria-describedby={
-                    mcfIdUnconfirmed ? "national_rating_id_hint" : undefined
-                  }
-                />
-                {mcfIdUnconfirmed && (
-                  <p className="input-hint" id="national_rating_id_hint">
-                    {tChess("mcfIdUnconfirmedHint")}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <LockedField
-                label={t("mcfId")}
-                value={
-                  current.national_rating_id != null
-                    ? String(current.national_rating_id)
-                    : ""
-                }
-              />
-            )}
+            <NationalIdsFields
+              idPrefix="profile"
+              state={nationalIds}
+              showProblem={nationalIdProblem}
+            />
           </div>
 
           {/* Actions */}
@@ -823,7 +768,7 @@ export default function ProfileClient({ profile }: Props) {
             >
               {saving
                 ? t("saving")
-                : acceptUnlistedFideId || acceptUnlistedMcfId
+                : acceptUnlistedFideId || nationalIds.acceptsUnlisted
                   ? tChess("idKeepUnlisted")
                   : t("save")}
             </button>
@@ -946,24 +891,33 @@ export default function ProfileClient({ profile }: Props) {
                 </span>
               )}
             </div>
-            <ProfileField
-              label={t("mcfId")}
-              value={
-                mcfIdUnconfirmed
-                  ? tChess("idUnconfirmed", {
-                      id: String(current.national_rating_id),
-                    })
-                  : String(current.national_rating_id ?? "")
-              }
-            />
-            <ProfileField
-              label={t("nationalRating")}
-              value={
-                current.national_rating != null
-                  ? String(current.national_rating)
-                  : ""
-              }
-            />
+            {current.national_ids.length === 0 && (
+              <ProfileField label={tNational("title")} value="" />
+            )}
+            {current.national_ids.map(
+              ({ country, national_id, verified, rating }) => (
+                <Fragment key={country}>
+                  <ProfileField
+                    label={tNational("idOf", {
+                      country: countryName(country, locale),
+                    })}
+                    value={
+                      verified
+                        ? String(national_id)
+                        : tChess("idUnconfirmed", { id: String(national_id) })
+                    }
+                  />
+                  {verified && (
+                    <ProfileField
+                      label={tNational("ratingOf", {
+                        country: countryName(country, locale),
+                      })}
+                      value={rating != null ? String(rating) : ""}
+                    />
+                  )}
+                </Fragment>
+              ),
+            )}
           </SectionCard>
         </div>
       )}

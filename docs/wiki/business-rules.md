@@ -94,14 +94,15 @@ A **guardian** acts for someone under 18. A **helper** acts for an adult. Either
 
 ## Ratings and titles
 
-See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md), [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md), [ADR 0041](../adr/0041-an-mcf-id-can-be-used-before-it-is-listed.md) and [ADR 0043](../adr/0043-a-fide-id-can-be-used-before-it-is-listed.md).
+See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md), [ADR 0040](../adr/0040-mcf-ratings-are-imported-from-its-published-list.md), [ADR 0041](../adr/0041-an-mcf-id-can-be-used-before-it-is-listed.md), [ADR 0043](../adr/0043-a-fide-id-can-be-used-before-it-is-listed.md) and [ADR 0045](../adr/0045-one-national-id-per-country.md).
 
-- A confirmed FIDE ID or national (MCF) ID belongs to one player only.
-- The name on the FIDE profile must match the player's name. So must the name on MCF's rating list, except that words such as bin, binti, a/l and a/p don't count.
+- A player can have one national ID per country (#1247).
+- A confirmed FIDE ID or national ID belongs to one player only.
+- The name on the FIDE profile must match the player's name. So must the name on a national federation's rating list, except that words such as bin, binti, a/l and a/p don't count.
 - FIDE ratings and titles come from FIDE and refresh every month. Nobody can type them in.
-- MCF ratings come from MCF's published rating list, imported once a month. Nobody can type them in.
-- A FIDE ID that FIDE doesn't list yet (#1193), or an MCF ID that isn't on MCF's list yet (#1192), can be saved as unconfirmed, once the player has checked the number. Nobody else is stopped from adding the same number.
-- The monthly FIDE refresh and MCF import confirm it when it's listed under the player's name. If two players have the same number and a matching name, the one added first gets it.
+- National ratings come from the federation's published rating list, imported once a month. Nobody can type them in. Only Malaysia's (MCF) is imported so far, so an ID from any other country stays unconfirmed and has no rating.
+- A FIDE ID that FIDE doesn't list yet (#1193), or a national ID that isn't on its federation's list yet (#1192), can be saved as unconfirmed, once the player has checked the number. Nobody else is stopped from adding the same number.
+- The monthly FIDE refresh and national rating import confirm it when it's listed under the player's name. If two players have the same number and a matching name, the one added first gets it.
 - An unconfirmed ID can be corrected or removed, and stays until then. A confirmed one can't be changed.
 - Organizers see which of their participants have an unconfirmed ID. Public pages leave it out, and it never carries a rating or title.
 
@@ -200,7 +201,7 @@ See [tournament-editing.md](./tournament-editing.md).
 - An unrated player can enter a tournament that has a maximum rating.
 - Every player needs a date of birth, gender, nationality and a MyKad, MyKid or passport number before they can be registered for any tournament, paid or free. It's the player's own details that count, not those of the guardian or helper registering them.
 - A FIDE-rated tournament needs a FIDE ID. An unconfirmed one is enough, and the player counts as unrated.
-- An MCF-rated tournament doesn't need an MCF ID (#1257). The register form offers the field. A player without an ID isn't eligible for national rating calculation, so the tournament doesn't count towards their national rating. That isn't the same as unrated, which means having an ID but no rating yet.
+- A national-rated tournament doesn't need a national ID (#1257). The register form offers the field, for the venue's country; another country's ID or rating doesn't count. A player without an ID isn't eligible for national rating calculation, so the tournament doesn't count towards their national rating. That isn't the same as unrated, which means having an ID but no rating yet. A player with an unconfirmed ID counts as unrated.
 - Where rating limits and rating fees use the national rating, a player without an ID is treated like any player with no rating: they can enter a tournament that has a maximum rating, but can't take a fee that has a minimum.
 
 **Editing**
@@ -375,7 +376,7 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 **Players**
 
 - A player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID.
-- Our copy of their FIDE and national rating records stays. It is deleted only when someone emails privacy@mychesstour.com and asks for that. The MCF record comes back with the next import until MCF takes them off its list.
+- Our copy of their FIDE and national rating records stays. It is deleted only when someone emails privacy@mychesstour.com and asks for that. The national record comes back with the next import until the federation takes them off its list.
 - Past entries stay without a name. From the moment the deletion starts, a prize they won shows the public "Deleted player".
 - The profile of a dependent with no guardian and no account is kept, so the guardian can add them again, or they can claim it once they're 18 (#1038). It's deleted only when they or their last guardian ask.
 

@@ -23,6 +23,7 @@ const base: TournamentDetailType = {
     name: "Dewan Bandaraya KL",
     state: "W.P. Kuala Lumpur",
     city: "Bukit Bintang",
+    country: "MY",
   },
   timezone: "Asia/Kuala_Lumpur",
   start_date: "2026-06-01",
@@ -76,7 +77,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: 2100,
     national_rating: null,
     nationality: "MY",
-    national_rating_id: 10001,
+    national_id: 10001,
     gender: "female",
   },
   {
@@ -88,7 +89,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: 1500,
     nationality: "SG",
-    national_rating_id: null,
+    national_id: null,
     gender: "male",
   },
 ];

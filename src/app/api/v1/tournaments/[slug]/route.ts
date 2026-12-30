@@ -24,7 +24,7 @@ async function handleGet(
   const { data: row, error } = await createAnonClient()
     .from("tournaments")
     .select(
-      `id, slug, name, description, venue_name, venue_state, venue_city,
+      `id, slug, name, description, venue_name, venue_state, venue_city, venue_country,
        timezone, start_date, end_date, registration_deadline, registration_closed_at, registration_paused,
        time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, is_fide_rated, is_national_rated,
        max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants, status, published_at, updated_at,
@@ -70,6 +70,7 @@ async function handleGet(
       name: t.venue_name,
       state: t.venue_state,
       city: t.venue_city,
+      country: t.venue_country,
     },
     timezone: resolveTimeZone(t.timezone),
     start_date: t.start_date,

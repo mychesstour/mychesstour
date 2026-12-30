@@ -43,8 +43,8 @@ interface ManageParticipant {
   fide_id: number | null;
   fide_rating_verified: boolean;
   rating: number | null;
-  national_rating_id: number | null;
-  national_rating_verified: boolean;
+  national_id: number | null;
+  national_id_verified: boolean;
   tier: string;
   status: string;
   charged_back: boolean;
@@ -254,7 +254,11 @@ async function loadTournamentManageData(
     return internalError(`failed to load tournament ${id}`, tErr);
   }
 
-  const roster = await loadRoster(id, tournament.time_control_category);
+  const roster = await loadRoster(
+    id,
+    tournament.time_control_category,
+    tournament.venue_country,
+  );
   if (!roster.ok) {
     return internalError(
       `failed to load ${roster.context} for ${id}`,
@@ -271,8 +275,8 @@ async function loadTournamentManageData(
     fide_id: entry.fide_id,
     fide_rating_verified: entry.fide_rating_verified,
     rating: entry.fide_rating,
-    national_rating_id: entry.national_rating_id,
-    national_rating_verified: entry.national_rating_verified,
+    national_id: entry.national_id,
+    national_id_verified: entry.national_id_verified,
     tier: entry.tier,
     status: entry.status,
     charged_back: entry.charged_back,

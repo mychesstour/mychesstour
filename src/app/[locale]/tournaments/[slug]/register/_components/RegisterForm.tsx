@@ -113,8 +113,7 @@ function mergeProfile(
     fide_blitz_rating: prev?.fide_blitz_rating ?? null,
     national_rating: prev?.national_rating ?? null,
     fide_id: updated.fide_id ?? prev?.fide_id ?? null,
-    national_rating_id:
-      updated.national_rating_id ?? prev?.national_rating_id ?? null,
+    national_id: updated.national_id ?? prev?.national_id ?? null,
     nationality: updated.nationality ?? prev?.nationality ?? null,
     id_last4: updated.id_last4 ?? prev?.id_last4 ?? null,
   };
@@ -404,6 +403,7 @@ export default function RegisterForm({
         optional: optionalFields,
         dateOfBirth: profiles[player.id]?.date_of_birth ?? null,
         nationality: profiles[player.id]?.nationality ?? null,
+        ratingCountry: tournament.venue.country,
       }),
     );
 

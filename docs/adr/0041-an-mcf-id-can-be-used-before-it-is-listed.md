@@ -11,6 +11,9 @@
   same as unrated: an unrated player has an ID but no rating yet. We have no
   rating to check for either, so a rated player can also get past a maximum
   rating by leaving the ID out. We accept that, as we did for a made-up number.
+- Update (2026-12-30): [ADR 0045](0045-one-national-id-per-country.md) moves the
+  ID to `player_national_ids`, one per country (#1247). The rules here apply to
+  each of them.
 
 ## Context
 

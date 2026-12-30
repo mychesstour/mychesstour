@@ -22,11 +22,12 @@ import PaymentInProgress from "../_components/PaymentInProgress";
 import { loadRegisterParticipants } from "../_lib/participant";
 import { loadCartState } from "../_lib/cart";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { nationalColumnsFor } from "@/lib/national-ratings/ids";
 
 export const dynamic = "force-dynamic";
 
 const PROFILE_COLUMNS =
-  "id, first_name, last_name, gender, oku_verified, ...player_details(date_of_birth, id_last4), fide_id, fide_rating_verified, national_rating_id, nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)";
+  "id, first_name, last_name, gender, oku_verified, ...player_details(date_of_birth, id_last4), fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), nationality, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)";
 
 async function fetchTournament(slug: string): Promise<TournamentDetail | null> {
   try {
@@ -196,7 +197,7 @@ async function RegisterPageContent({
         fide_rating_verified,
         fide,
         fide_player,
-        mcf,
+        national_ids,
         ...profile
       }): [string, PlayerProfile] => [
         id,
@@ -208,8 +209,8 @@ async function RegisterPageContent({
             fide_rating_verified,
             fide,
             fide_player,
-            mcf,
           }),
+          ...nationalColumnsFor(national_ids, tournament.venue.country),
         },
       ],
     ),

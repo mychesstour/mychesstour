@@ -70,17 +70,23 @@ describe("getPublicProfile", () => {
     expect(select.mock.calls.flat().join()).not.toMatch(/oku/i);
   });
 
-  it("shows an MCF ID only once it's confirmed", async () => {
+  it("shows each country's national ID and rating, once confirmed", async () => {
+    const malaysian = {
+      country: "MY",
+      national_id: 261200098,
+      verified: true,
+      current: { rating: 1500 },
+    };
     player.data = {
       ...ROW,
-      national_rating_id: 261200098,
-      national_rating_verified: false,
+      national_ids: [
+        { ...malaysian, country: "SG", national_id: 77, verified: false },
+        malaysian,
+      ],
     };
-    expect((await getPublicProfile("player-1"))?.national_rating_id).toBeNull();
-    player.data = { ...player.data, national_rating_verified: true };
-    expect((await getPublicProfile("player-1"))?.national_rating_id).toBe(
-      261200098,
-    );
+    expect((await getPublicProfile("player-1"))?.national_ids).toEqual([
+      { country: "MY", national_id: 261200098, verified: true, rating: 1500 },
+    ]);
   });
 
   it("returns nothing for a player the public can't see", async () => {

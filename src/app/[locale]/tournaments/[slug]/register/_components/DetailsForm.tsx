@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { useTranslations } from "next-intl";
 import { FORM_ERROR, useShowFirstError } from "@/lib/forms/first-error";
 import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
-import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
+import { NATIONAL_ID_UNLISTED } from "@/lib/reference/national-ratings";
 import {
   acceptsUnlisted,
   type DetailsDraft,
@@ -35,7 +35,7 @@ interface Props {
 
 const UNLISTED_FIELD = {
   [FIDE_ID_UNLISTED]: "fide_id",
-  [MCF_ID_UNLISTED]: "national_rating_id",
+  [NATIONAL_ID_UNLISTED]: "national_id",
 } as const;
 
 export default function DetailsForm({
@@ -138,13 +138,13 @@ export default function DetailsForm({
     ({ missing, optional }) =>
       optional.length > 0 ||
       missing.includes("fide_id") ||
-      missing.includes("national_rating_id"),
+      missing.includes("national_id"),
   );
   const noteId = `${id}-id-note`;
   const confirmsNumber = sections.some(
     (section) =>
       acceptsUnlisted(section, draftOf(section), "fide_id") ||
-      acceptsUnlisted(section, draftOf(section), "national_rating_id"),
+      acceptsUnlisted(section, draftOf(section), "national_id"),
   );
 
   return (
@@ -178,6 +178,7 @@ export default function DetailsForm({
               idPrefix={`${id}-${section.id}`}
               missing={section.missing}
               optional={section.optional}
+              ratingCountry={section.ratingCountry}
               playerName={section.playerName}
               draft={draftOf(section)}
               problems={problems[section.id] ?? {}}

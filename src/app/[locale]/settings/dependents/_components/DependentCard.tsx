@@ -18,10 +18,13 @@ import {
 } from "@/lib/forms/first-error";
 import { countryName } from "@/lib/reference/countries";
 import { FIDE_ID_UNLISTED } from "@/lib/reference/fide";
-import { MCF_ID_UNLISTED } from "@/lib/reference/mcf";
+import { NATIONAL_ID_UNLISTED } from "@/lib/reference/national-ratings";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import { CONTACT_EMAIL_RE } from "@/lib/guardianship/dependent-options";
 import type { DependentView } from "@/services/guardianship/dependents";
+import NationalIdsFields, {
+  useNationalIds,
+} from "@/app/[locale]/settings/_components/NationalIdsFields";
 import OkuVerificationCard from "@/app/[locale]/settings/_components/OkuVerificationCard";
 import {
   revokeDependent,
@@ -33,7 +36,7 @@ import {
 type Mode = "view" | "edit" | "remove";
 
 interface FieldProblem {
-  field: "fide" | "mcf" | "contact-email";
+  field: "fide" | "contact-email";
   text: string;
 }
 
@@ -108,13 +111,8 @@ function EditForm({
   const [unlistedFideId, setUnlistedFideId] = useState<string | null>(null);
   const acceptUnlistedFideId =
     fideId.trim() !== "" && fideId === unlistedFideId;
-  const unconfirmedMcfId =
-    dependent.national_rating_id != null && !dependent.national_rating_verified
-      ? String(dependent.national_rating_id)
-      : "";
-  const [mcfId, setMcfId] = useState(unconfirmedMcfId);
-  const [unlistedMcfId, setUnlistedMcfId] = useState<string | null>(null);
-  const acceptUnlistedMcfId = mcfId.trim() !== "" && mcfId === unlistedMcfId;
+  const nationalIds = useNationalIds(dependent.national_ids);
+  const [nationalIdProblem, setNationalIdProblem] = useState(false);
   const [contactEmail, setContactEmail] = useState(
     dependent.contact_email ?? "",
   );
@@ -147,34 +145,23 @@ function EditForm({
       }
       Object.assign(body, identity);
     }
-    for (const [key, field, raw, label, locked, unconfirmed] of [
-      [
-        "fide_id",
-        "fide",
-        fideId,
-        t("fideId"),
-        dependent.fide_rating_verified,
-        unconfirmedFideId,
-      ],
-      [
-        "national_rating_id",
-        "mcf",
-        mcfId,
-        t("mcfId"),
-        dependent.national_rating_verified,
-        unconfirmedMcfId,
-      ],
-    ] as const) {
-      if (locked) continue;
-      const parsed = parseId(raw);
+    if (!dependent.fide_rating_verified) {
+      const parsed = parseId(fideId);
       if (parsed === "invalid") {
-        setFieldProblem({ field, text: t("idNotNumber", { label }) });
+        setFieldProblem({
+          field: "fide",
+          text: t("idNotNumber", { label: t("fideId") }),
+        });
         return null;
       }
-      if (raw.trim() !== unconfirmed) body[key] = parsed;
+      if (fideId.trim() !== unconfirmedFideId) body.fide_id = parsed;
     }
     if (acceptUnlistedFideId) body.accept_unlisted_fide_id = true;
-    if (acceptUnlistedMcfId) body.accept_unlisted_national_rating_id = true;
+    if (nationalIds.problem) {
+      setNationalIdProblem(true);
+      return null;
+    }
+    if (nationalIds.changes.length > 0) body.national_ids = nationalIds.changes;
     if (adultWithoutLogin) {
       const email = contactEmail.trim().toLowerCase();
       if (email && !CONTACT_EMAIL_RE.test(email)) {
@@ -193,6 +180,7 @@ function EditForm({
     if (saving) return;
     setIdentityProblem(null);
     setFieldProblem(null);
+    setNationalIdProblem(false);
     setError(null);
     const body = buildBody();
     if (!body) {
@@ -209,7 +197,8 @@ function EditForm({
     if (result.ok) onSaved(result.data);
     else {
       if (result.code === FIDE_ID_UNLISTED) setUnlistedFideId(fideId);
-      if (result.code === MCF_ID_UNLISTED) setUnlistedMcfId(mcfId);
+      if (result.code === NATIONAL_ID_UNLISTED)
+        nationalIds.markUnlisted(result.country);
       setError(apiErrorText(result));
       showFirstError();
     }
@@ -339,41 +328,13 @@ function EditForm({
         ) : (
           <LockedValue label={t("fideId")} value={String(dependent.fide_id)} />
         )}
-
-        {!dependent.national_rating_verified ? (
-          <div className="form-group">
-            <label
-              className="input-label mb-1.5 block"
-              htmlFor={`${idPrefix}-mcf`}
-            >
-              {t("mcfId")}
-            </label>
-            <input
-              id={`${idPrefix}-mcf`}
-              className={`input ${problemOf("mcf") ? "input-error" : ""}`}
-              inputMode="numeric"
-              value={mcfId}
-              onChange={(e) => setMcfId(e.target.value)}
-              {...errorAttributes(
-                `${idPrefix}-mcf-error`,
-                problemOf("mcf"),
-                unconfirmedMcfId ? `${idPrefix}-mcf-hint` : undefined,
-              )}
-            />
-            {fieldError("mcf")}
-            {unconfirmedMcfId && (
-              <p className="input-hint" id={`${idPrefix}-mcf-hint`}>
-                {tChess("mcfIdUnconfirmedHint")}
-              </p>
-            )}
-          </div>
-        ) : (
-          <LockedValue
-            label={t("mcfId")}
-            value={String(dependent.national_rating_id)}
-          />
-        )}
       </div>
+
+      <NationalIdsFields
+        idPrefix={idPrefix}
+        state={nationalIds}
+        showProblem={nationalIdProblem}
+      />
 
       {adultWithoutLogin && (
         <div className="form-group">
@@ -419,7 +380,7 @@ function EditForm({
         >
           {saving
             ? t("saving")
-            : acceptUnlistedFideId || acceptUnlistedMcfId
+            : acceptUnlistedFideId || nationalIds.acceptsUnlisted
               ? tChess("idKeepUnlisted")
               : t("save")}
         </button>
@@ -505,6 +466,7 @@ export default function DependentCard({
   const t = useTranslations("Dependents");
   const tChess = useTranslations("Chess");
   const tIdentity = useTranslations("Identity");
+  const tNational = useTranslations("NationalIds");
   const identityLabel = useIdentityLabel();
   const locale = useLocale();
   const genderLabel = useGenderLabel();
@@ -592,17 +554,22 @@ export default function DependentCard({
                 : String(dependent.fide_id ?? "")
             }
           />
-          <Detail
-            label={t("mcfId")}
-            value={
-              dependent.national_rating_id != null &&
-              !dependent.national_rating_verified
-                ? tChess("idUnconfirmed", {
-                    id: String(dependent.national_rating_id),
-                  })
-                : String(dependent.national_rating_id ?? "")
-            }
-          />
+          {dependent.national_ids.length === 0 && (
+            <Detail label={tNational("title")} value="" />
+          )}
+          {dependent.national_ids.map(({ country, national_id, verified }) => (
+            <Detail
+              key={country}
+              label={tNational("idOf", {
+                country: countryName(country, locale),
+              })}
+              value={
+                verified
+                  ? String(national_id)
+                  : tChess("idUnconfirmed", { id: String(national_id) })
+              }
+            />
+          ))}
           {!isMinor && (
             <Detail
               label={t("theirEmail")}

@@ -16,7 +16,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: 2100,
     national_rating: null,
     nationality: "MY",
-    national_rating_id: 10001,
+    national_id: 10001,
     gender: "female",
   },
   {
@@ -28,7 +28,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: 1500,
     nationality: "SG",
-    national_rating_id: null,
+    national_id: null,
     gender: "male",
   },
   {
@@ -40,7 +40,7 @@ const samplePlayers: StartingRankPlayer[] = [
     fide_rating: null,
     national_rating: null,
     nationality: null,
-    national_rating_id: null,
+    national_id: null,
     gender: null,
   },
 ];
@@ -201,7 +201,7 @@ describe("player table", () => {
     expect(alice.indexOf(">2100<")).toBeLessThan(alice.indexOf(">10001<"));
   });
 
-  it("leaves MCF IDs and ratings out when the tournament isn't MCF-rated", () => {
+  it("leaves national IDs and ratings out when the tournament isn't national-rated", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -240,7 +240,7 @@ describe("player table", () => {
     expect(html).toContain("2100");
   });
 
-  it("renders MCF rating value for player with national_rating", () => {
+  it("renders national rating value for player with national_rating", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -282,7 +282,7 @@ describe("player table", () => {
     expect(html).not.toContain("123456");
   });
 
-  it("renders MCF ID when present", () => {
+  it("renders national ID when present", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,

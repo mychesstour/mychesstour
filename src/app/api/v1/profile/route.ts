@@ -7,10 +7,11 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
 import {
   PROFILE_FIELDS_SELECT,
-  resolveNationalId,
+  resolveNationalIds,
+  saveNationalIds,
   checkPlayerIdsAvailable,
   splitProfileUpdate,
-  playerIdConflictResponse,
+  fideIdConflictResponse,
   resolveFideId,
   validateProfileFields,
   type ExistingProfileFields,
@@ -40,6 +41,7 @@ import {
   fideRatingOf,
   ratingColumnsOf,
 } from "@/lib/fide/rating";
+import { nationalIdsOf } from "@/lib/national-ratings/ids";
 import {
   AVATAR_BUCKET,
   avatarUrl,
@@ -67,7 +69,7 @@ async function handleGet(): Promise<NextResponse> {
       supabase
         .from("players")
         .select(
-          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), consents:sensitive_data_consents(id, version, withdrawn_at), fide_id, fide_rating_verified, national_rating_id, national_rating_verified, fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+          "id, first_name, last_name, avatar_path, ...player_details(date_of_birth, id_type, id_last4), gender, nationality, oku:oku_verifications(status, review_note), consents:sensitive_data_consents(id, version, withdrawn_at), fide_id, fide_rating_verified, national_ids:player_national_ids(country, national_id, verified, current:current_national_rating(rating)), fide:current_fide_rating(standard, rapid, blitz, updated_at), fide_player:fide_players!fide_id(name, title)",
         )
         .eq("user_id", claims.id)
         .maybeSingle(),
@@ -104,9 +106,7 @@ async function handleGet(): Promise<NextResponse> {
       fide_name_verified: fideNameVerified(profileData),
       fide_name: profileData.fide_player?.name ?? null,
       title: ratings.title,
-      national_rating_id: profileData?.national_rating_id ?? null,
-      national_rating_verified: profileData.national_rating_verified,
-      national_rating: ratings.national_rating,
+      national_ids: nationalIdsOf(profileData.national_ids),
     },
   });
 }
@@ -251,13 +251,12 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
     if (inUse) return inUse;
   }
 
-  const nationalId = await resolveNationalId(
-    body,
+  const nationalIds = await resolveNationalIds(
     update,
     existing,
     "PATCH /api/v1/profile",
   );
-  if (!nationalId.ok) return nationalId.response;
+  if (!nationalIds.ok) return nationalIds.response;
 
   const fideId = await resolveFideId(
     request,
@@ -268,10 +267,10 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
   );
   if (!fideId.ok) return fideId.response;
 
-  const { players: playerUpdate, details } = splitProfileUpdate(update, {
-    fideId: fideId.verified,
-    nationalId: nationalId.verified,
-  });
+  const { players: playerUpdate, details } = splitProfileUpdate(
+    update,
+    fideId.verified,
+  );
   const detailsUpdate = { ...details, ...identity };
   if (Object.keys(detailsUpdate).length > 0) {
     const { error } = await supabaseAdmin
@@ -299,11 +298,18 @@ async function handlePatch(request: NextRequest): Promise<NextResponse> {
 
     if (error) {
       return (
-        playerIdConflictResponse(error, update) ??
+        fideIdConflictResponse(error, update) ??
         internalErrorResponse("PATCH /api/v1/profile: error", error)
       );
     }
   }
+
+  const nationalIdError = await saveNationalIds(
+    existing.id,
+    nationalIds.changes,
+    "PATCH /api/v1/profile",
+  );
+  if (nationalIdError) return nationalIdError;
 
   if (avatarUpdate !== null) {
     const { error } = await supabaseAdmin

@@ -60,7 +60,7 @@ export interface RatingContext {
   /** The tournament's format type — "classical" | "rapid" | "blitz". */
   formatType: string;
   isFideRated: boolean;
-  isMcfRated: boolean;
+  isNationalRated: boolean;
 }
 
 /** The FIDE rating list a tournament format is played under. */
@@ -76,15 +76,15 @@ export function ratingListForFormat(
 
 /**
  * Names the rating a check reads, for messages telling a player which rating
- * they're missing — e.g. "FIDE standard", "national (MCF)".
+ * they're missing — e.g. "FIDE standard", "national".
  */
 export function describeRatingList({
   formatType,
   isFideRated,
-  isMcfRated,
+  isNationalRated,
 }: RatingContext): string {
   if (isFideRated) return `FIDE ${ratingListForFormat(formatType)}`;
-  if (isMcfRated) return "national (MCF)";
+  if (isNationalRated) return "national";
   return `FIDE ${ratingListForFormat(formatType)} or national`;
 }
 
@@ -92,7 +92,7 @@ export function describeRatingList({
 // actually rated under — never substituted from another one:
 //
 //   FIDE-rated → the FIDE list matching the format (classical → standard).
-//   MCF-rated  → the national rating.
+//   National-rated → the national rating of the venue's country.
 //
 // A player without a rating on that list is unrated for this tournament, even if
 // they hold one elsewhere: a classical FIDE event can't rank a player by their
@@ -101,14 +101,14 @@ export function describeRatingList({
 // the format first, then national) — that's the only case where both are read.
 export function resolvePlayerRating(
   profile: RatedProfile | null | undefined,
-  { formatType, isFideRated, isMcfRated }: RatingContext,
+  { formatType, isFideRated, isNationalRated }: RatingContext,
 ): number | null {
   const fide =
     profile?.[`fide_${ratingListForFormat(formatType)}_rating`] ?? null;
   const national = profile?.national_rating ?? null;
 
   if (isFideRated) return fide;
-  if (isMcfRated) return national;
+  if (isNationalRated) return national;
   return fide ?? national;
 }
 

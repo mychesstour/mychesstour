@@ -70,7 +70,7 @@ export function checkItem(
   const ratingContext = {
     formatType: tournament.time_control_category ?? "",
     isFideRated: tournament.is_fide_rated === true,
-    isMcfRated: tournament.is_national_rated === true,
+    isNationalRated: tournament.is_national_rated === true,
   };
 
   const restrictions = normalizeRestrictions(tournament.restrictions);

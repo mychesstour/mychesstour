@@ -98,7 +98,7 @@ describe("rosterDisplayName", () => {
 
 describe("loadRoster", () => {
   it("sweeps lapsed checkouts before reading the live registrations", async () => {
-    await loadRoster(TOUR_ID, "rapid");
+    await loadRoster(TOUR_ID, "rapid", "MY");
 
     expect(mockRpc).toHaveBeenCalledWith(
       "expire_stale_pending_payments",
@@ -121,7 +121,7 @@ describe("loadRoster", () => {
     vi.spyOn(console, "warn").mockImplementation(() => {});
     mockRpc.mockResolvedValueOnce({ data: null, error: { message: "boom" } });
 
-    const result = await loadRoster(TOUR_ID, "rapid");
+    const result = await loadRoster(TOUR_ID, "rapid", "MY");
     expect(result).toEqual({ ok: true, entries: [] });
   });
 
@@ -133,7 +133,7 @@ describe("loadRoster", () => {
           : { data: null, error: null },
       ),
     );
-    expect(await loadRoster(TOUR_ID, "rapid")).toEqual({
+    expect(await loadRoster(TOUR_ID, "rapid", "MY")).toEqual({
       ok: false,
       context: "charged_back_registrations",
       error: { message: "boom" },
@@ -169,8 +169,14 @@ describe("loadRoster", () => {
             oku_verified: true,
             fide_id: 5701234,
             fide_rating_verified: true,
-            national_rating_id: 1234,
-            national_rating_verified: true,
+            national_ids: [
+              {
+                country: "MY",
+                national_id: 1234,
+                verified: true,
+                current: { rating: 1690 },
+              },
+            ],
             fide: {
               standard: 1800,
               rapid: 1750,
@@ -181,7 +187,6 @@ describe("loadRoster", () => {
               title: "WFM",
               federation: "FID",
             },
-            mcf: { rating: 1690 },
           },
         },
         {
@@ -202,7 +207,7 @@ describe("loadRoster", () => {
       error: null,
     };
 
-    const result = await loadRoster(TOUR_ID, "rapid");
+    const result = await loadRoster(TOUR_ID, "rapid", "MY");
 
     expect(result).toEqual({
       ok: true,
@@ -223,8 +228,8 @@ describe("loadRoster", () => {
           fide_rating_verified: true,
           fide_federation: "FID",
           fide_rating: 1750,
-          national_rating_id: 1234,
-          national_rating_verified: true,
+          national_id: 1234,
+          national_id_verified: true,
           national_rating: 1690,
           tier: "standard",
           status: "confirmed",
@@ -248,8 +253,8 @@ describe("loadRoster", () => {
           fide_rating_verified: false,
           fide_federation: null,
           fide_rating: null,
-          national_rating_id: null,
-          national_rating_verified: false,
+          national_id: null,
+          national_id_verified: false,
           national_rating: null,
           tier: "age_based",
           status: "pending_payment",
@@ -285,8 +290,44 @@ describe("loadRoster", () => {
       ],
       error: null,
     };
-    expect(await loadRoster(TOUR_ID, "rapid")).toMatchObject({
+    expect(await loadRoster(TOUR_ID, "rapid", "MY")).toMatchObject({
       entries: [{ fide_federation: null }],
+    });
+  });
+
+  it("reads the national ID of the tournament's country only", async () => {
+    builders.registrations.result = {
+      data: [
+        {
+          id: "r1",
+          player_id: ALICE,
+          fee: { tier: "standard" },
+          status: "confirmed",
+          created_at: "2026-11-01T02:00:00+00:00",
+          player: {
+            first_name: "Alice",
+            last_name: "Tan",
+            national_ids: [
+              {
+                country: "MY",
+                national_id: 1234,
+                verified: true,
+                current: { rating: 1690 },
+              },
+            ],
+          },
+        },
+      ],
+      error: null,
+    };
+    expect(await loadRoster(TOUR_ID, "rapid", "SG")).toMatchObject({
+      entries: [
+        {
+          national_id: null,
+          national_id_verified: false,
+          national_rating: null,
+        },
+      ],
     });
   });
 
@@ -307,7 +348,7 @@ describe("loadRoster", () => {
         error: null,
       };
 
-      const result = await loadRoster(TOUR_ID, "rapid");
+      const result = await loadRoster(TOUR_ID, "rapid", "MY");
       expect(result.ok && result.entries[0].is_oku).toBe(false);
     },
   );
@@ -325,7 +366,7 @@ describe("loadRoster", () => {
       ],
       error: null,
     };
-    await loadRoster(TOUR_ID, "rapid");
+    await loadRoster(TOUR_ID, "rapid", "MY");
 
     const columns = (
       builders.registrations.select as ReturnType<typeof vi.fn>
@@ -336,7 +377,7 @@ describe("loadRoster", () => {
   });
 
   it("reads the players through the registrations, in one query", async () => {
-    await loadRoster(TOUR_ID, "rapid");
+    await loadRoster(TOUR_ID, "rapid", "MY");
     expect(mockFrom).not.toHaveBeenCalledWith("users");
     expect(mockFrom).not.toHaveBeenCalledWith("players");
   });
@@ -359,7 +400,7 @@ describe("loadRoster", () => {
       const error = { message: "db down" };
       builders[table].result = { data: null, error };
 
-      const result = await loadRoster(TOUR_ID, "rapid");
+      const result = await loadRoster(TOUR_ID, "rapid", "MY");
       expect(result).toEqual({ ok: false, context: table, error });
     },
   );
@@ -375,7 +416,7 @@ describe("loadRoster audit scope (#470)", () => {
 
     await runWithAuditContext(
       "tournament.manage",
-      () => loadRoster(TOUR_ID, "standard"),
+      () => loadRoster(TOUR_ID, "standard", "MY"),
       ALICE,
     );
 
