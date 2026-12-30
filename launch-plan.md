@@ -1,30 +1,29 @@
 # Launch Plan — Open Issues by Phase
 
-> Snapshot: 2026-12-28, end of day (MYT), the 58 open issues on `mychesstour/mychesstour`.
-> Previous snapshot: 2026-12-27 afternoon (60 open). Since then 7 issues from the plan have closed and
-> 5 new ones are open. Others were opened and closed in between.
-> - **Staging is reset, seeded and being tested.** The smoke test (#673) has passed 8 of its 21
->   release gates, on releases up to `v1.1.1-beta`. See [Now](#now-finish-the-smoke-test).
-> - **Signup was broken in `v1.0.0-beta` and `v1.0.1-beta`,** for everyone. The smoke test found it,
->   and `v1.0.2-beta` fixed it (PR #1190). The unit and SQL tests had all passed.
-> - Four betas shipped: `v1.0.1-beta` (reads through the session client #966), `v1.0.2-beta` (the
->   signup fix, MCF ratings #1007 and unlisted MCF IDs #1192), `v1.1.0-beta` (identity documents
->   #1037, complete profiles #1199, #1053, #1070, #1174, #1186, #1191, #1198) and `v1.1.1-beta`
->   (#1210, #1212, #1214, #1215, #1216, #1218).
-> - **Merged but not released:** #1193 (unlisted FIDE IDs, PR #1208, migration `512`) and #1213 (jump
->   to the first form error, PR #1224). Staging gets them with the next release.
-> - **MCF ratings are on staging.** The first import, on 2026-12-27, added 3,670 players, so an
->   MCF-rated tournament no longer refuses everyone.
-> - **CHIP Send still doesn't work on staging.** The payout run failed again on 2026-12-28 with
->   `balance: null`, as it has every day since 2026-12-10. It now blocks the payout gates of the
+> Snapshot: 2026-12-30, evening (MYT), the 65 open issues on `mychesstour/mychesstour`.
+> Previous snapshot: 2026-12-28, end of day (58 open). Since then 8 issues from the plan have closed and
+> 15 new ones are open. Others were opened and closed in between.
+> - **The smoke test (#673) has passed 13 of its 21 release gates,** up from 8, on releases up to
+>   `v1.2.0-beta`. See [Now](#now-finish-the-smoke-test).
+> - **Two betas shipped:** `v1.1.2-beta` (unlisted FIDE IDs #1193, jump to the first form error #1213,
+>   overlapping schedule items #1225) and `v1.2.0-beta` (#1055, #1063, #1180, #1227, #1228, #1229,
+>   #1230, #1232, #1233, #1234).
+> - **Merged but not released:** #1050 with #1041 (accounts deleted after 30 days, PR #1246, migration
+>   `519`) and #1248 (order of the venue fields, PR #1249).
+> - **Refunds start hours late.** GitHub runs the 5-minute refund sweep about every 8 hours, so an
+>   approved cancellation leaves players waiting. #1252–#1255, #1258 and #1259 fix this and the
+>   separate refund per player. See [Refunds](#refunds).
+> - **CHIP Send still doesn't work on staging.** The payout run failed again on 2026-12-30 with
+>   `balance: null`, as it has every day since 2026-12-10. It blocks the payout gates of the
 >   smoke test. See #1054.
 > - **[business-rules.md](docs/wiki/business-rules.md)** lists every rule in plain words. Rules marked
 >   **Planned** there are decided but not built, and are among the open issues below.
-> - Closed from the plan: #966, #1007, #1037, #1053, #1070, #1174 and #1186.
-> - New: #1228 in phase 2, and #1209, #1211, #1227 and #1229 in phase 3.
-> - Open PRs: #1226 (overlapping schedule items, ready to merge; its issue #1225 is already closed),
->   #987 (#632) and #770 (#753), both in conflict with `staging`, and four Dependabot bumps (#534,
->   #578, #811, #812).
+> - Closed from the plan: #1041, #1050, #1055, #1063, #1180, #1227, #1228 and #1229.
+> - New: #1231, #1252–#1255, #1257–#1259 and #1263 in phase 2, and #1247, #1250, #1251, #1260, #1261
+>   and #1264 in phase 3.
+> - Open PRs, all three passing CI and ready to merge: #1245 (#1038, migration `518`), #1262 (#1261)
+>   and #1265 (#1264). Also #987 (#632) and #770 (#753), both in conflict with `staging`, and five
+>   Dependabot PRs (#534, #578, #811, #812, #1256).
 >
 > **Refund policy:** a player is refunded only when the tournament is cancelled, when they turn down
 > new dates, or when an entry was paid for twice. There are no refunds for withdrawing or for a venue
@@ -38,9 +37,9 @@
 |---|---|
 | [0. Server migration](#0-server-migration) | 0 (done) |
 | [1. Staging pre-launch](#1-staging-pre-launch) | 3 |
-| [2. Production pre-launch](#2-production-pre-launch) | 29 |
-| [3. Production post-launch](#3-production-post-launch) | 26 |
-| **Total** | **58** |
+| [2. Production pre-launch](#2-production-pre-launch) | 34 |
+| [3. Production post-launch](#3-production-post-launch) | 28 |
+| **Total** | **65** |
 
 ---
 
@@ -106,22 +105,25 @@ staging. What's left is getting CHIP Send to answer, and finishing the smoke tes
 
 The reset is done: migrated, seeded, and the QA role applied. Next:
 
-1. Merge PR #1226, then publish a release. It brings #1193, #1213 and #1225 to staging, with
-   migrations `512` and `513`. No reset is needed.
+1. Merge PRs #1245, #1262 and #1265, then publish a release **before 1 January**. It also brings #1050
+   and #1248, with migrations `518` and `519`. No reset is needed. The account purge job first
+   runs on 1 January at 12 noon (MYT), and its route isn't on staging until that release.
 2. Get CHIP Send to answer (#1054). The payout, early payout and bank account gates wait for it.
-3. After that release, run **Refresh FIDE ratings** by hand. Every monthly run so far, August to
-   December, has failed, and it now also confirms unlisted FIDE IDs (#1193). The next scheduled run is on 2 January, along
-   with the MCF import.
-4. Check that **Tournament requests**, the new daily job (#1186), succeeds. It hadn't run yet at
-   this snapshot.
-5. Work through the 13 gates left in #673.
+3. Run **Refresh FIDE ratings** by hand. It hasn't run since `v1.1.2-beta`. Every monthly run from
+   August to December has failed. It also confirms unlisted FIDE IDs (#1193) and fills in the
+   federations for the participant export (#1234). The next scheduled run is on 2 January, along with
+   the MCF import.
+4. Work through the 8 gates left in #673. For the cancellation and new-dates gates, run **Cancellation
+   refund sweep** by hand after each approval or refund choice, or the refund can take hours (#1253).
+
+**Tournament requests**, the daily job from #1186, works: it succeeded on 29 and 30 December.
 
 ### Must
 
 | # | Issue | Why it gates opening |
 |---|---|---|
-| #1054 | Send CHIP Send API calls through a static-IP proxy | The proxy runs on Fly.io (PRs #1179, #1184, #1185) and requests are signed with version 2 (#947), but the payout run still gets no balance. The proxy itself is up (checked on 2026-12-28), so the cause is the token, CHIP's allowlist or the CHIP keys. To find out which, run `chip_send GET /send/accounts` through the proxy with the sandbox key. An empty 403 means CHIP hasn't allowed `209.198.245.223` yet, an empty 401 means the proxy refused the token, and a 401 with a message means CHIP refused the key or signature ([answers](docs/wiki/chip-send-proxy.md#check-it)). Then test a bank account registration, a balance top-up and a payout from the deployed Worker. The production half is in [phase 2](#go-live-operations). |
-| #673 | Smoke test staging before opening the first beta release | **8 of 21 gates passed:** signup and login, a paid checkout, a free entry, identity documents, language, access control, bug reports and the legal pages. **Left:** several players in one checkout, the other CHIP sandbox scenarios, a price change at checkout, capacity, cancellation, new dates, organizer onboarding, the Organizer Agreement, create and publish, payout, early payout, winners and OKU consent. The rest of the checklist (45 items) and most environment checks haven't been started. |
+| #1054 | Send CHIP Send API calls through a static-IP proxy | The proxy runs on Fly.io (PRs #1179, #1184, #1185) and requests are signed with version 2 (#947), but the payout run still gets no balance. The proxy itself is up (checked on 2026-12-30), so the cause is the token, CHIP's allowlist or the CHIP keys. To find out which, run `chip_send GET /send/accounts` through the proxy with the sandbox key. An empty 403 means CHIP hasn't allowed `209.198.245.223` yet, an empty 401 means the proxy refused the token, and a 401 with a message means CHIP refused the key or signature ([answers](docs/wiki/chip-send-proxy.md#check-it)). Then test a bank account registration, a balance top-up and a payout from the deployed Worker. The production half is in [phase 2](#go-live-operations). |
+| #673 | Smoke test staging before opening the first beta release | **13 of 21 gates passed.** New since the last snapshot: several players in one checkout, the other CHIP sandbox scenarios, a price change at checkout, capacity and OKU consent. **Left:** cancellation, new dates, organizer onboarding, the Organizer Agreement, create and publish, payout, early payout and winners. Of the rest of the checklist, 4 of 48 items are done, all for visitors. Most environment checks haven't been started. |
 
 ### Should, since testers will hit it in the first session
 
@@ -129,9 +131,9 @@ The reset is done: migrated, seeded, and the QA role applied. Next:
 |---|---|---|
 | #753 | [User report] User has to click `Edit Profile` twice to update their info | PR #770 is from before the i18n move and the new schema, and conflicts. A fresh branch on the `[locale]` routes is probably quicker than a rebase. |
 
-Known issues to fix first or name in the release notes: #753, #847, #917, #1026 and #1180. Of these,
-consider doing the first part of #1180 before opening: taking age and the OKU badge off the public
-profile. Testers are real people, and OKU status is health data.
+Known issues to fix first or name in the release notes: #753, #847, #917 and #1026. Two more are worth
+adding: a player without an MCF ID can't enter an MCF-rated tournament (#1257), and refunds can take
+hours (#1253).
 
 The waitlist was invited to the limited beta on `v0.14.0-beta` (#290). The reset deleted every
 account, so tell those testers to sign up again.
@@ -189,6 +191,14 @@ admin saw, PR #1205), #1070 (time control delay, PR #1204), #1191 (password chec
 #1198 (flags on Windows, PR #1203).
 Then, in `v1.1.1-beta`: #1210, #1212, #1214, #1215, #1216 and #1218 (PRs #1217 and #1219–#1223),
 all found while testing.
+Then, in `v1.1.2-beta`: #1193 (a FIDE ID that isn't listed yet, PR #1208), #1213 (jump to the first form
+error, PR #1224) and #1225 (schedule items can't overlap, PR #1226).
+Then, in `v1.2.0-beta`: #1228 (one confirmation email per checkout, PR #1240), #1232 (one fee form and
+one details form for several players, PR #1242), #1234 (participant export for Swiss-Manager, PR #1241),
+#1180 (OKU status private, and OKU prizes, PR #1243), #1063 (admins can change an organization's plan, PR
+#1244), #1233 (guardians see the starting rank, PR #1237), #1229 (MCF columns only where they apply, PR
+#1239), #1227 (schedule titles first, PR #1238), #1230 (no What's new dialog on the 404 page, PR #1236)
+and #1055 (at most 10 application documents, PR #1235).
 
 ---
 
@@ -212,12 +222,12 @@ Needed before real money and real users. Staging testing covers some of these al
 
 | # | Issue | Notes |
 |---|---|---|
-| #632 | Automate db migrations for production | See above. Left by hand: the first push, then `GRANT INSERT ON public.waitlist TO anon, authenticated` straight after it, because `010_privileges.sql` revokes what `master`'s form needs ([steps](docs/wiki/database-migrations.md#first-push-once)). Then add `PRODUCTION_DATABASE_URL` to the `production` environment, and let that environment admit `v*` tags as well as `master`. On 2026-12-28 neither was done: the environment has no secrets and admits only `master`. |
+| #632 | Automate db migrations for production | See above. Left by hand: the first push, then `GRANT INSERT ON public.waitlist TO anon, authenticated` straight after it, because `010_privileges.sql` revokes what `master`'s form needs ([steps](docs/wiki/database-migrations.md#first-push-once)). Then add `PRODUCTION_DATABASE_URL` to the `production` environment, and let that environment admit `v*` tags as well as `master`. On 2026-12-30 neither was done: the environment has no secrets and admits only `master`. |
 | #790 | Update the site metadata at launch | The old tagline is already gone. At launch, remove the "Coming Soon" text with the waitlist page (#822), decide on the site description, and check the link preview on the production domain. |
 | #928 | Review and update CHIP Collect and Send webhooks for staging and production | Dashboard and secrets work. Collect needs the purchase, refund and chargeback events. Send needs `bank_account_status`, `send_instruction_status` and `budget_allocation_status`. Check each public key against its Worker secret, remove stale Netlify or preview hosts, and send a test delivery. A bad signature on the Send route returns 200 and is only logged. |
 | #1054 | CHIP Send proxy, production half *(counted in phase 1)* | Get `209.198.245.223` on CHIP's production allowlist, set production's `CHIP_SEND_PROXY_TOKEN`, and add a second machine at launch. |
 | #123 | Switch CHIP from sandbox to production | Blocked by the CHIP Send review (#383). |
-| #1058 | Pricing plans: 7% standard, 5% for sports bodies and the launch promotion | The plans are built. At launch, an admin schedules two changes to the standard plan at `/admin/commission`: 5% now, then back to 7% on the promotion's end date. Nothing sets this up automatically. #1068 has to ship before real money. #1062, #1063, #1067 and #1069 are in phase 3. |
+| #1058 | Pricing plans: 7% standard, 5% for sports bodies and the launch promotion | The plans are built. At launch, an admin schedules two changes to the standard plan at `/admin/commission`: 5% now, then back to 7% on the promotion's end date. Nothing sets this up automatically. #1068 has to ship before real money. #1063 has shipped. #1062, #1067 and #1069 are in phase 3. |
 | #127 | Create the admin account | |
 | #572 | Set up uptime monitoring for production | Check the site and the CHIP Send proxy (`https://mychesstour.fly.dev/healthz`, expecting 204). While the proxy is down, no payout goes out. Send alerts to the same place as Sentry's. |
 | #129 | Smoke test the full flow with a real (small) payment | Final gate after #123. |
@@ -228,7 +238,8 @@ Needed before real money and real users. Staging testing covers some of these al
 - **`IDENTITY_HASH_KEY` (#1037):** give the production Worker its own value, and keep a copy somewhere
   safe **before the first player signs up**. It can never change: a new key means asking every player
   for their document again.
-- **Scheduled jobs (#835):** at launch, point `cron-call.yml` at production. It needs an environment of
+- **Scheduled jobs (#835):** at launch, point `cron-call.yml` at production, and the refund sweep's new
+  scheduler too if #1253 is done. It needs an environment of
   its own that admits `staging` and holds production's `CRON_SECRET` and `NEXT_PUBLIC_SITE_URL`.
 - **MCF ratings (#1007):** once the jobs call production, run **Import MCF ratings** by hand. Until
   then its list is empty, and every MCF ID is saved as unconfirmed.
@@ -252,19 +263,21 @@ Needed before real money and real users. Staging testing covers some of these al
 
 The rules were decided in the #861 review and on 2026-12-26. The database part of several is already
 in place. They're listed roughly in build order; the notes say which ones need another first.
-#1037 (identity documents) shipped in `v1.1.0-beta`, before any real player signed up.
+#1037 (identity documents) shipped in `v1.1.0-beta`, before any real player signed up, and #1180 (OKU
+status private) in `v1.2.0-beta`. Age stays public on purpose. #1050 is merged, with #1041 ("Deleted
+player" for a deleted winner): the job runs on the 1st and the 15th, so an account goes 30 to 47 days
+after the request. One that has paid is closed instead, and its payment records are kept.
 
 | # | Issue | Notes |
 |---|---|---|
-| #1180 | Stop showing players' age and OKU status publicly | Approved OKU status is health data, and the consent players give says only organizers see it. Also adds OKU prizes, marked by the organizer and won only by verified players. |
 | #1181 | End organizers' access to players' data once results are final | The list and its export close on the 3rd day after the tournament ends. Needs a clause in the Organizer Agreement (#917). |
-| #1050 | Purge soft-deleted accounts 30 days after deletion starts | An account that has paid is closed instead, and its payment records are kept for 7 years. Until then, support follows the by-hand steps in `account-deletion.md`. |
 | #1051 | Cancel a pending account deletion by signing in within 30 days | Signing in already cancels it. Left: sign the user out everywhere, check that a token refresh doesn't count as a sign-in, and tell the user. |
-| #1052 | Email the user when account deletion starts, is cancelled, and completes | After #1050 and #1051. |
-| #1041 | Show "Deleted player" for a winner who was deleted | Only the display is left. Goes with #1050. |
-| #1038 | Let a new account claim an orphaned dependent profile, with admin approval | Can start: it needed #1037, which has shipped. The table and permissions exist. |
-| #1039 | Purge orphaned dependent profiles 30 days after they are orphaned | After #1038, so a pending claim is respected. Shares its rules with #1050. |
+| #1052 | Email the user when account deletion starts, is cancelled, and completes | After #1051. #1050 is merged. |
+| #1038 | Let a new account claim an orphaned dependent profile, with admin approval | Built in PR #1245, ready to merge. |
+| #1263 | Alert admins to new profile claims, and show players that their request was sent | Follow-up to #1038. The claim page tells players to contact support after 7 days without an answer, but nobody is told a claim is waiting. Also closes a leak: a signed-in user can read their own claim rows through the API, which shows whether a profile matched. |
+| #1039 | Purge orphaned dependent profiles 30 days after they are orphaned | After PR #1245, so a pending claim is respected. |
 | #1172 | Purge ended invitations after 30 days | Settle what happens to the address in the audit log first. |
+| #1231 | Link players in the starting rank to their public profile, at `/players/[playerId]` | No longer blocked: #1180 has shipped. |
 
 ### Database schema (from #861 and #1072)
 
@@ -282,8 +295,9 @@ schema was then written again from the result, one table per PR (#1122–#1170),
   the platform.
 - **Money:** every movement is now an entry in one `ledger`.
 - **Permissions** are split per operation (ADR 0037).
-- **Follow-ups:** #966 and #1053 have shipped. #959, #967 and #1055–#1057 are in phase 3.
-- **New migrations** are numbered from `501`. Staging has them up to `511`.
+- **Follow-ups:** #966, #1053 and #1055 have shipped. #959, #967, #1056 and #1057 are in phase 3.
+- **New migrations** are numbered from `501`. Staging has them up to
+  `520`, without `518` (PR #1245) and `519` (#1050, not released yet).
 
 The migrations don't create the `waitlist` table, which exists only in production. Decide at launch
 whether to email the list again (#290), then drop the table by hand.
@@ -300,6 +314,22 @@ no footer, so #883 only changed `staging`. #764 (production landing page), #792 
 graphic), #782 (Facebook), #783 (Instagram), #784 (LinkedIn) and #801 (footer Instagram link)
 are closed.
 
+### Refunds
+
+Found while testing cancellations with several players. None of these loses money, but players wait for
+hours, get one email per player, and see several refunds for one payment. In build order:
+
+| # | Issue | Notes |
+|---|---|---|
+| #1253 | Run the refund sweep on a reliable scheduler instead of GitHub Actions | Independent of the others, so it can go first. GitHub runs the 5-minute sweep about 8 hours apart, and once 26. Payouts and tournament requests also start 5 to 7 hours late. |
+| #1258 | Refund a checkout with several players in one CHIP refund, instead of one per player | Build before the issues below. CHIP's events don't say which player a refund is for, so with equal fees we can only guess. |
+| #1259 | After a date change, choose keep or refund once for the whole checkout, with no changes afterwards | After #1258. |
+| #1255 | Send refunds through a QStash queue as soon as they are queued | After #1258. Covers what #1252 and #1254 do, so **decide between them**: this one, or those two. Production's QStash plan has to be chosen before launch. |
+| #1252 | Start refunds as soon as a tournament cancellation is approved | Not needed if #1255 is built. |
+| #1254 | Send date-change, duplicate-payment and late-payment refunds as soon as they are queued | Not needed if #1255 is built. |
+
+The emails that go with them, #1250 and #1251, are in [phase 3](#ux-polish-1).
+
 ### Compliance
 
 | # | Issue | Notes |
@@ -312,7 +342,7 @@ are closed.
 **For a lawyer:** the English and Malay legal pages, whether they can have equal effect with no rule
 for settling a difference, the personal data rules in
 [business-rules.md](docs/wiki/business-rules.md#personal-data), and whether 60 months of inactivity
-is allowed (#1182). **For an accountant:** how the 7 years for payment records are counted (#1050).
+is allowed (#1182). **For an accountant:** how the 7 years for payment records are counted.
 
 #670 (every published legal version readable at its own URL, PR #914, ADR 0034) is closed. Before
 launch, a text change re-dates the document and every organization accepts the Agreement again.
@@ -327,6 +357,7 @@ closed. #668 (prize claim deadline) no longer applies.
 | # | Issue | Notes |
 |---|---|---|
 | #687 | Update the CHIP interfaces | The rate limits are documented. Left: the Collect, Send and webhook types. |
+| #1257 | Let players without a national rating ID register for national-rated tournaments | MCF-rated tournaments usually don't require the ID, so today we turn away players the organizer would accept. No migration. |
 
 #1007, #1174 and #1186 shipped in `v1.0.2-beta` and `v1.1.0-beta`.
 
@@ -373,7 +404,6 @@ FIDE and MCF IDs, PR #806) are closed.
 
 | # | Issue | Notes |
 |---|---|---|
-| #1228 | Send one confirmation email per checkout, with each player's fee and the total paid | Today the payer gets one email per player, and none shows the total. Paid and free checkouts. |
 | #847 | [User report] Invitations to existing accounts are only reachable by email | Organization invitations now show on `/my`. Left: helper invitations, in the same panel. |
 | #358 | Add info tooltip to Pending card in organiser tournament view | |
 
@@ -396,7 +426,6 @@ Each of these has a workable interim (manual process, Supabase dashboard, or sim
 | #1069 | Pricing page for organizers | Last, after #1068 and once the promotion's end date is set. Until then, the wizard shows the rate. Move it up if organizers are to be recruited with the promotion. |
 | #1067 | Tournament wizard and manage page: show the minimum commission and the organization's plan | Both already use the right rate and minimum. Left: labels, the break-even amount and the plan's name. |
 | #1062 | Say the organization's pricing plan in the approval email | Support tells the organizer. |
-| #1063 | Admin: set or remove the sports-body plan on an approved organization | Run `set_organization_pricing_plan` in the Supabase dashboard. |
 
 ### Features
 
@@ -407,13 +436,15 @@ Each of these has a workable interim (manual process, Supabase dashboard, or sim
 | #1211 | Let organizers send announcements to a tournament's registered players | Organizers have no way to reach their players. The organizer page promises this, so build it or take the text out by launch. Still to decide: the limit, when sending closes and where replies go. |
 | #1209 | Show registration trends on the organizer dashboard | The dashboard shows totals only. Also promised on the organizer page. |
 | #1176 | Let organizers delete tournament drafts, and delete drafts left unedited for 90 days | Drafts just stay. |
-| #959 | Let an organization owner transfer ownership | Support swaps the two roles by hand, in one transaction. #1050 will refuse to delete an owner's account, so owners need this or #676 to leave. |
+| #959 | Let an organization owner transfer ownership | Support swaps the two roles by hand, in one transaction. #1050 refuses to delete an owner's account, so owners need this or #676 to leave. |
 | #676 | Allow organizer to delete organization | Support handles it. The rules were decided on 2026-12-25. |
 | #110 | Admin transactions page: list + stats API, search, and CHIP references | Use the Supabase and CHIP dashboards. |
 | #91 | Registration stats tab with stats row and breakdown by fee tier | |
 | #967 | Admin page to view account handovers | Read `account_handover` in the Supabase dashboard. |
 | #1057 | Show document guidance on the organizer application form | The form already names the required document. Left: the "also helpful" list. |
 | #1044 | Show country names in the page's language | Country names show in English on `/ms`. |
+| #1260 | Give every player an MCT ID, and use it in the Swiss-Manager export when they have no national rating ID | Swiss-Manager skips players without an ID, so the organizer has to fix the file by hand. Move it up if the first organizers use Swiss-Manager, above all once #1257 lets such players in. First check that Swiss-Manager accepts letters in the ID. |
+| #1247 | Let players have a national rating ID per country, and say "national" instead of "MCF" | Every national ID is saved as Malaysian, which is fine while tournaments are in Malaysia. It moves the IDs to a new table, so it's easier before real players sign up. |
 
 #592 (new dates after players have paid, PR #931), #524 (tournament schedules, PR #932) and #620
 (archived tournaments page, PR #933) shipped in `v0.18.0-beta`. #582 (re-apply after rejection) has
@@ -422,18 +453,18 @@ and #117 are closed as not planned.
 
 ### UX polish
 
-Both came in through the bug report button on `v1.1.1-beta`.
-
 | # | Issue | Interim / notes |
 |---|---|---|
-| #1229 | [User report] Hide the MCF ID and rating in the starting rank of a tournament that isn't MCF-rated | Display only: the columns appear where they mean nothing. |
-| #1227 | [User report] Schedule titles should be on the left, followed by the times | Layout only. |
+| #1264 | Rename and regroup the time control, format, schedule and capacity fields in the tournament form | PR #1265, ready to merge. |
+| #1261 | Move the copyright and version into the footer's brand column, and remove its language switcher | PR #1262, ready to merge. |
+| #1250 | Send one email per person when a tournament is cancelled or rescheduled, listing all their players | The payer gets one email per player. Goes with #1259. |
+| #1251 | Send the payer one summary email for a tournament's refunds, instead of one per player | The payer gets one email per player. Simpler after #1258. |
 
 ### Infrastructure & compliance
 
 | # | Issue | Interim / notes |
 |---|---|---|
-| #1182 | Delete accounts after 60 months of inactivity | No account is that old yet. Needs #1050 first. |
+| #1182 | Delete accounts after 60 months of inactivity | No account is that old yet. #1050, which it needs, is merged. |
 | #1183 | Delete bug reports after 1 year, and remove personal details from them on request | The first reports turn 1 year old in late 2027. Until then, support removes personal details by hand, from the public GitHub issue too. |
 | #1056 | Sweep orphaned files from the organization-documents bucket | Files from failed or abandoned applications stay in the bucket. They can be identity documents, so do this soon after launch. |
 | #525 | LHDN MyInvois e-invoicing for commission and payouts | Check that revenue stays under the exemption threshold, and revisit as volume grows. |
@@ -447,7 +478,6 @@ cache for participant counts) is closed as not planned.
 
 | # | Issue | Interim / notes |
 |---|---|---|
-| #1055 | Limit documents to 10 in `create_organization_application` | The API already checks it. |
 | #279 | Refactor UI using shadcn | |
 | #1035 | Review Claude memory | No description. Not part of the launch. |
 
