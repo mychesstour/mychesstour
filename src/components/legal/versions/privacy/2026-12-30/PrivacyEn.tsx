@@ -214,7 +214,7 @@ export default function PrivacyEn({ variant }: LegalContentProps) {
                 <td>
                   Kept for 30 days after you ask us to delete your account, then
                   deleted in our next scheduled deletion, which runs every two
-                  weeks
+                  weeks. To cancel the deletion, sign in within the 30 days
                 </td>
               </tr>
               <tr>
