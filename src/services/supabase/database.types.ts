@@ -1444,14 +1444,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "closed_at": string | null,"created_at": string,"deleted_at": string | null,"deletion_cancelled_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"updated_at": string,"verified_at": string | null
+                    "closed_at": string | null,"created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deletion_cancelled_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
+                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"deletion_cancelled_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
+                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     

@@ -6,7 +6,6 @@ import { AuthProvider } from "@/components/AuthProvider";
 import { BugReport } from "@/components/BugReport";
 import Footer from "@/components/Footer";
 import { WhatsNew } from "@/components/WhatsNew";
-import { DeletionCancelledNotice } from "@/components/DeletionCancelledNotice";
 import { getNavUser } from "@/services/supabase/permission";
 import { toAuthUser } from "@/lib/auth/auth-user";
 import { isPreLaunch } from "@/lib/pre-launch";
@@ -68,7 +67,6 @@ export async function AppShell({
                 initialAvatar={initialAvatar}
                 initialOrganizations={initialOrganizations}
               >
-                {nav?.deletionCancelled && <DeletionCancelledNotice />}
                 <div className="flex flex-1 flex-col">{children}</div>
                 {withFooter && <Footer />}
                 <BugReport />

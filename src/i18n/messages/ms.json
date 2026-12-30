@@ -428,11 +428,6 @@
     "view": "Lihat →",
     "viewArchived": "Lihat kejohanan lama →"
   },
-  "DeletionCancelled": {
-    "title": "Permintaan pemadaman akaun anda telah dibatalkan.",
-    "body": "Anda telah log masuk, jadi akaun anda dikekalkan. Jika seorang pembantu menguruskan profil anda, jemput semula pembantu itu.",
-    "close": "Tutup"
-  },
   "Nudge": {
     "profileBody": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
     "profileCta": "Lengkapkan profil →",

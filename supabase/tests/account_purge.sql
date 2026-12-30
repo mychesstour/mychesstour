@@ -10,9 +10,8 @@
 --   B2  starting a deletion withdraws an application never approved
 --   S1  starting a deletion ends the user's sessions and no one else's. A
 --       refresh (the session row changes, last_sign_in_at doesn't) leaves the
---       deletion running; signing in on day 29 cancels it, notes when, and the
---       purge passes the account by. The helper's access stays ended, and a
---       second deletion clears the note
+--       deletion running; signing in on day 29 cancels it, and the purge
+--       passes the account by. The helper's access stays ended
 --   D1  only accounts asked for 30 days ago or more are due, and the purge
 --       refuses any other
 --   P1  an account that never paid is deleted with its player; invitations to
@@ -241,8 +240,8 @@ BEGIN
     RAISE EXCEPTION 'S1 FAIL: a refresh cancelled the deletion';
   END IF;
   UPDATE auth.users SET last_sign_in_at = now() WHERE id = v_new;
-  IF NOT EXISTS (SELECT 1 FROM users WHERE id = v_new AND deleted_at IS NULL AND deletion_cancelled_at IS NOT NULL) THEN
-    RAISE EXCEPTION 'S1 FAIL: signing in on day 29 didn''t cancel the deletion and note it';
+  IF (SELECT deleted_at FROM users WHERE id = v_new) IS NOT NULL THEN
+    RAISE EXCEPTION 'S1 FAIL: signing in on day 29 didn''t cancel the deletion';
   END IF;
   IF EXISTS (SELECT 1 FROM accounts_due_for_purge(100) WHERE user_id = v_new) THEN
     RAISE EXCEPTION 'S1 FAIL: an account that came back is due';
@@ -250,10 +249,6 @@ BEGIN
   PERFORM pg_temp.refused(format('SELECT purge_account(%L)', v_new), 'ACCOUNT_');
   IF EXISTS (SELECT 1 FROM guardianships WHERE dependent_player_id = test.pid(v_new) AND status = 'active') THEN
     RAISE EXCEPTION 'S1 FAIL: the helper''s access came back';
-  END IF;
-  EXECUTE pg_temp.start(v_new);
-  IF (SELECT deletion_cancelled_at FROM users WHERE id = v_new) IS NOT NULL THEN
-    RAISE EXCEPTION 'S1 FAIL: a second deletion keeps the note of the first';
   END IF;
   RAISE NOTICE 'S1 PASS: a deletion signs the user out, and only a sign-in cancels it';
 

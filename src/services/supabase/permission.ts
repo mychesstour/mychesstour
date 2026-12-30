@@ -61,7 +61,6 @@ export type NavUser = {
   claims: AuthIdentity;
   avatarUrl: string | null;
   organizations: UserOrganization[];
-  deletionCancelled: boolean;
 };
 
 const getUserOrganizations = cache(
@@ -89,16 +88,11 @@ export const getNavUser = cache(async (): Promise<NavUser | null> => {
   const claims = await getAuthClaims();
   if (!claims) return null;
   const supabase = await createClient();
-  const [{ data }, { data: account }, organizations] = await Promise.all([
+  const [{ data }, organizations] = await Promise.all([
     supabase
       .from("players")
       .select("avatar_path")
       .eq("user_id", claims.id)
-      .maybeSingle(),
-    supabase
-      .from("users")
-      .select("deletion_cancelled_at")
-      .eq("id", claims.id)
       .maybeSingle(),
     getUserOrganizations(claims.id),
   ]);
@@ -106,7 +100,6 @@ export const getNavUser = cache(async (): Promise<NavUser | null> => {
     claims,
     avatarUrl: avatarUrl(data?.avatar_path),
     organizations,
-    deletionCancelled: account?.deletion_cancelled_at != null,
   };
 });
 

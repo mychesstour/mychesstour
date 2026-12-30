@@ -428,11 +428,6 @@
     "view": "View →",
     "viewArchived": "View older tournaments →"
   },
-  "DeletionCancelled": {
-    "title": "Your account deletion request has been cancelled.",
-    "body": "You signed in, so we're keeping your account. If a helper managed your profile, invite them again.",
-    "close": "Dismiss"
-  },
   "Nudge": {
     "profileBody": "Complete your player profile to speed up tournament registration and unlock age, rated, and category entries.",
     "profileCta": "Complete profile →",
