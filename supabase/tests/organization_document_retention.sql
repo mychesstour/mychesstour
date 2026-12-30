@@ -231,7 +231,8 @@ BEGIN
   RAISE NOTICE 'D6 PASS — a rejected application''s documents are due after 30 days, unless it is sent again';
 
   -- ===== D7: one that published: 6 months ==================================
-  UPDATE organizations SET deleted_at = now() - interval '6 months' + interval '1 day' WHERE id = v_host;
+  -- 4 days, not 1: 6 months after 30 August is already 28 or 29 February.
+  UPDATE organizations SET deleted_at = now() - interval '6 months' + interval '4 days' WHERE id = v_host;
   IF v_host = ANY (pg_temp.due()) THEN
     RAISE EXCEPTION 'D7 FAIL: an organization that published is due before 6 months';
   END IF;
