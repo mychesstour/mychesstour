@@ -1323,7 +1323,7 @@ describe("PATCH /api/v1/organizations/[orgId]/tournaments/[id]", () => {
       const res = await patchListed({ venue_city: "" });
       expect(res.status).toBe(422);
       expect((await res.json()).error.details).toEqual([
-        "Venue city is required",
+        "City is required",
       ]);
       expect(mockTournamentUpdateBuilder.update).not.toHaveBeenCalled();
     });

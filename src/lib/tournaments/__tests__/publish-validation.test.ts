@@ -34,7 +34,7 @@ describe("validatePublishable", () => {
   it("reports blanked required fields", () => {
     expect(
       validatePublishable({ ...COMPLETE, venue_city: "  " }, opts),
-    ).toEqual(["Venue city is required"]);
+    ).toEqual(["City is required"]);
   });
 
   it("refuses a draft's unset dates and venue, but not an unset limit", () => {
@@ -51,7 +51,7 @@ describe("validatePublishable", () => {
         opts,
       ),
     ).toEqual([
-      "Venue name is required",
+      "Venue is required",
       "Start date must be a future date",
       "End date is required",
       "Registration deadline must be a future date",

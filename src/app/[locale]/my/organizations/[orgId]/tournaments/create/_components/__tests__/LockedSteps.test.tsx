@@ -326,8 +326,8 @@ describe("wizard steps under the edit policy", () => {
     renderStep(<BasicInfoStep />, "paid");
     await screen.findByText(/basic information/i);
     expect(field(/tournament name/i).disabled).toBe(false);
-    expect(field(/venue name/i).disabled).toBe(false);
-    expect(field(/venue city/i).disabled).toBe(false);
+    expect(field(/^venue/i).disabled).toBe(false);
+    expect(field(/^city/i).disabled).toBe(false);
     expect(field(/^country/i).disabled).toBe(true);
     expect(field(/^state/i).disabled).toBe(true);
   });
@@ -337,7 +337,7 @@ describe("wizard steps under the edit policy", () => {
     await screen.findByText(/basic information/i);
     expect(field(/description/i).disabled).toBe(true);
     expect(field(/tournament name/i).disabled).toBe(true);
-    expect(field(/venue name/i).disabled).toBe(true);
-    expect(field(/venue city/i).disabled).toBe(true);
+    expect(field(/^venue/i).disabled).toBe(true);
+    expect(field(/^city/i).disabled).toBe(true);
   });
 });

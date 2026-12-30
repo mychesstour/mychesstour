@@ -228,7 +228,7 @@ export default function BasicInfoStep() {
         />
       </div>
 
-      {/* Venue Name + City row */}
+      {/* Venue + City row */}
       <div className="input-row">
         <div className="form-group">
           <div className="label-row">
