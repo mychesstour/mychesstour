@@ -5,6 +5,12 @@
 - Issue: #1192
 - Update (2026-12-28): [ADR 0043](0043-a-fide-id-can-be-used-before-it-is-listed.md)
   does the same for FIDE IDs (#1193).
+- Update (2026-12-30): an MCF-rated tournament no longer needs an MCF ID at all
+  (#1257). Most don't require one, and a new player often has none. A player
+  without one isn't eligible for national rating calculation, which isn't the
+  same as unrated: an unrated player has an ID but no rating yet. We have no
+  rating to check for either, so a rated player can also get past a maximum
+  rating by leaving the ID out. We accept that, as we did for a made-up number.
 
 ## Context
 

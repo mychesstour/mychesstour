@@ -14,6 +14,7 @@ import {
   buildTiers,
   checkHardEligibility,
   getMissingProfileFields,
+  getOptionalProfileFields,
   ratingContextOf,
   type TierOption,
 } from "../_lib/tiers";
@@ -24,7 +25,7 @@ import DetailsForm, {
   type DetailsSection,
   type SavedDetails,
 } from "./DetailsForm";
-import type { CompletableField } from "../_lib/details";
+import type { CompletableField, IdField } from "../_lib/details";
 import { useFeeDescriber } from "@/app/[locale]/tournaments/_components/useFeeDescriber";
 import { countryName } from "@/lib/reference/countries";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
@@ -70,6 +71,7 @@ interface Entry {
   tier: TierOption;
   eligibilityError: string | null;
   missingFields: CompletableField[];
+  optionalFields: IdField[];
 }
 
 interface CheckoutErrorBody {
@@ -170,6 +172,7 @@ export default function RegisterForm({
   );
   const [tierBy, setTierBy] = useState<Record<string, number>>({});
   const [serverErrors, setServerErrors] = useState<Record<string, string>>({});
+  const [typedIds, setTypedIds] = useState<Record<string, boolean>>({});
   const [status, setStatus] = useState<FormStatus>("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [pending, setPending] = useState<PendingRegistration[] | null>(null);
@@ -210,6 +213,9 @@ export default function RegisterForm({
           missingFields: eligibilityError
             ? []
             : getMissingProfileFields(tournament, profile),
+          optionalFields: eligibilityError
+            ? []
+            : getOptionalProfileFields(tournament, profile),
         };
       });
   }, [
@@ -228,6 +234,9 @@ export default function RegisterForm({
   const totalCents = entries.reduce((sum, e) => sum + e.tier.amount_cents, 0);
   const anyIneligible = entries.some((e) => e.eligibilityError);
   const anyMissing = entries.some((e) => e.missingFields.length > 0);
+  const unsavedId = entries.find(
+    (e) => e.optionalFields.length > 0 && typedIds[e.player.id],
+  );
   const busy = status === "submitting" || status === "redirecting";
 
   useEffect(() => {
@@ -274,6 +283,11 @@ export default function RegisterForm({
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (busy || entries.length === 0 || anyIneligible || anyMissing) return;
+    if (unsavedId) {
+      setErrorMessage(t("profile.unsavedId"));
+      setStatus("error");
+      return;
+    }
     setStatus("submitting");
     setErrorMessage(null);
     setServerErrors({});
@@ -374,9 +388,12 @@ export default function RegisterForm({
     }),
   );
   const detailsSections = entries
-    .filter(({ missingFields }) => missingFields.length > 0)
+    .filter(
+      ({ missingFields, optionalFields }) =>
+        missingFields.length > 0 || optionalFields.length > 0,
+    )
     .map(
-      ({ player, missingFields }): DetailsSection => ({
+      ({ player, missingFields, optionalFields }): DetailsSection => ({
         id: player.id,
         heading: several ? player.name : null,
         playerName: player.isSelf ? null : player.firstName,
@@ -384,6 +401,7 @@ export default function RegisterForm({
           ? "/api/v1/profile"
           : `/api/v1/me/dependents/${player.id}`,
         missing: missingFields,
+        optional: optionalFields,
         dateOfBirth: profiles[player.id]?.date_of_birth ?? null,
         nationality: profiles[player.id]?.nationality ?? null,
       }),
@@ -446,7 +464,14 @@ export default function RegisterForm({
 
         <FeeForm rows={feeRows} describe={describe} now={now} />
 
-        <DetailsForm sections={detailsSections} onSaved={applySaved} />
+        <DetailsForm
+          sections={detailsSections}
+          onSaved={applySaved}
+          onOptionalTyped={(id, typed) => {
+            setTypedIds((prev) => ({ ...prev, [id]: typed }));
+            setStatus((prev) => (prev === "error" ? "idle" : prev));
+          }}
+        />
 
         {entries.length > 0 && (
           <div className="card flex flex-col gap-2 p-6">

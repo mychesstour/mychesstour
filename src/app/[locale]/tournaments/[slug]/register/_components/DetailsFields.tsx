@@ -8,6 +8,7 @@ import type {
   CompletableField,
   DetailsDraft,
   DetailsProblems,
+  IdField,
 } from "../_lib/details";
 
 const inputClass =
@@ -16,6 +17,7 @@ const inputClass =
 interface Props {
   idPrefix: string;
   missing: CompletableField[];
+  optional: IdField[];
   playerName: string | null;
   draft: DetailsDraft;
   problems: DetailsProblems;
@@ -26,6 +28,7 @@ interface Props {
 export default function DetailsFields({
   idPrefix,
   missing,
+  optional,
   playerName,
   draft,
   problems,
@@ -34,7 +37,9 @@ export default function DetailsFields({
 }: Props) {
   const t = useTranslations("Register.profile");
   const tChess = useTranslations("Chess");
-  const needs = (field: CompletableField) => missing.includes(field);
+  const isOptional = (field: IdField) => optional.includes(field);
+  const needs = (field: CompletableField) =>
+    missing.includes(field) || (optional as string[]).includes(field);
 
   function textOf(
     field: Exclude<CompletableField, "identity_document">,
@@ -58,15 +63,13 @@ export default function DetailsFields({
       </p>
     );
 
-  const idInput = (
-    field: "fide_id" | "national_rating_id",
-    label: string,
-    example: string,
-  ) =>
+  const idInput = (field: IdField, label: string, example: string) =>
     needs(field) && (
       <>
         <label className="flex flex-col gap-1">
-          <span className="font-lato text-text-secondary text-sm">{label}</span>
+          <span className="font-lato text-text-secondary text-sm">
+            {isOptional(field) ? t("optionalField", { label }) : label}
+          </span>
           <input
             type="text"
             inputMode="numeric"
@@ -82,6 +85,11 @@ export default function DetailsFields({
           />
         </label>
         {fieldError(field)}
+        {isOptional(field) && (
+          <p className="font-lato text-text-muted -mt-2 text-xs">
+            {t("mcfIdOptional")}
+          </p>
+        )}
       </>
     );
 

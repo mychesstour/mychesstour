@@ -16,7 +16,7 @@ import type { RatingContext } from "@/app/[locale]/tournaments/utils";
 import { missingRequiredDetails } from "@/lib/profile/required-details";
 import { nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
-import type { CompletableField } from "./details";
+import type { CompletableField, IdField } from "./details";
 
 type IneligibilityKey =
   keyof (typeof messages)["Register"]["ineligible"];
@@ -147,17 +147,24 @@ export function checkHardEligibility(
 }
 
 export function getMissingProfileFields(
-  tournament: Pick<TournamentDetail, "is_fide_rated" | "is_national_rated">,
+  tournament: Pick<TournamentDetail, "is_fide_rated">,
   profile: PlayerProfile | null,
 ): CompletableField[] {
   const missing: CompletableField[] = missingRequiredDetails(profile);
 
   if (tournament.is_fide_rated && profile?.fide_id == null)
     missing.push("fide_id");
-  if (tournament.is_national_rated && profile?.national_rating_id == null)
-    missing.push("national_rating_id");
 
   return missing;
+}
+
+export function getOptionalProfileFields(
+  tournament: Pick<TournamentDetail, "is_national_rated">,
+  profile: PlayerProfile | null,
+): IdField[] {
+  return tournament.is_national_rated && profile?.national_rating_id == null
+    ? ["national_rating_id"]
+    : [];
 }
 
 export function ratingContextOf(tournament: TournamentDetail): RatingContext {

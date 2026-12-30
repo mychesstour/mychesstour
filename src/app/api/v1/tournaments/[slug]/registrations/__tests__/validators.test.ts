@@ -891,7 +891,7 @@ describe("checkFeeTierEligibility", () => {
 // ---------------------------------------------------------------------------
 
 describe("checkRatedRequirements", () => {
-  const UNRATED = { is_fide_rated: false, is_national_rated: false };
+  const UNRATED = { is_fide_rated: false };
 
   it("returns null when the tournament is unrated", () => {
     expect(checkRatedRequirements(UNRATED, makeProfile())).toBeNull();
@@ -899,7 +899,7 @@ describe("checkRatedRequirements", () => {
 
   it("returns 422 when a FIDE-rated tournament player has no FIDE ID", async () => {
     const result = checkRatedRequirements(
-      { is_fide_rated: true, is_national_rated: false },
+      { is_fide_rated: true },
       makeProfile({ fide_id: null }),
     );
     expect(result?.status).toBe(422);
@@ -910,54 +910,14 @@ describe("checkRatedRequirements", () => {
   it("returns null when a FIDE-rated tournament player has a FIDE ID", () => {
     expect(
       checkRatedRequirements(
-        { is_fide_rated: true, is_national_rated: false },
+        { is_fide_rated: true },
         makeProfile({ fide_id: 5834567 }),
       ),
     ).toBeNull();
   });
 
-  it("returns 422 when an MCF-rated tournament player has no MCF ID", async () => {
-    const result = checkRatedRequirements(
-      { is_fide_rated: false, is_national_rated: true },
-      makeProfile({ national_rating_id: null }),
-    );
-    expect(result?.status).toBe(422);
-    const json = await result!.json();
-    expect(json.error.message).toMatch(/MCF ID/);
-  });
-
-  it("returns null when an MCF-rated tournament player has an MCF ID", () => {
-    expect(
-      checkRatedRequirements(
-        { is_fide_rated: false, is_national_rated: true },
-        makeProfile({ national_rating_id: 12345 }),
-      ),
-    ).toBeNull();
-  });
-
-  it("accepts an unconfirmed MCF ID for an MCF-rated tournament", () => {
-    expect(
-      checkRatedRequirements(
-        { is_fide_rated: false, is_national_rated: true },
-        makeProfile({ national_rating_id: 12345 }),
-      ),
-    ).toBeNull();
-  });
-
-  it("flags the missing FIDE ID first when both ratings are required", async () => {
-    const result = checkRatedRequirements(
-      { is_fide_rated: true, is_national_rated: true },
-      makeProfile({ fide_id: null, national_rating_id: null }),
-    );
-    const json = await result!.json();
-    expect(json.error.message).toMatch(/FIDE ID/);
-  });
-
   it("returns 422 for a missing profile on a rated tournament", () => {
-    const result = checkRatedRequirements(
-      { is_fide_rated: true, is_national_rated: false },
-      null,
-    );
+    const result = checkRatedRequirements({ is_fide_rated: true }, null);
     expect(result?.status).toBe(422);
   });
 });
@@ -1081,27 +1041,20 @@ describe("naming the player when a guardian registers them (#714)", () => {
     ).toMatch(/and Aina's profile has no FIDE rapid rating$/);
   });
 
-  it("names the dependent for a missing federation ID", async () => {
+  it("names the dependent for a missing FIDE ID", async () => {
     expect(
       await messageOf(
-        checkRatedRequirements(
-          { is_fide_rated: false, is_national_rated: true },
-          makeProfile(),
-          AINA,
-        ),
+        checkRatedRequirements({ is_fide_rated: true }, makeProfile(), AINA),
       ),
     ).toBe(
-      "Aina's profile is missing an MCF ID required for this MCF-rated tournament",
+      "Aina's profile is missing a FIDE ID required for this FIDE-rated tournament",
     );
   });
 
   it("still speaks to the player when they register themselves", async () => {
     expect(
       await messageOf(
-        checkRatedRequirements(
-          { is_fide_rated: true, is_national_rated: false },
-          makeProfile(),
-        ),
+        checkRatedRequirements({ is_fide_rated: true }, makeProfile()),
       ),
     ).toBe(
       "Your profile is missing a FIDE ID required for this FIDE-rated tournament",

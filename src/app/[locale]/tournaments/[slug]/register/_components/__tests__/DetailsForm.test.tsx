@@ -22,6 +22,7 @@ function section(changes: Partial<DetailsSection>): DetailsSection {
     playerName: null,
     saveUrl: "/api/v1/profile",
     missing: [],
+    optional: [],
     dateOfBirth: null,
     nationality: null,
     ...changes,
@@ -268,7 +269,7 @@ describe("DetailsForm for one player", () => {
     const onSaved = vi.fn();
     render(
       <DetailsForm
-        sections={[section({ missing: ["national_rating_id"] })]}
+        sections={[section({ optional: ["national_rating_id"] })]}
         onSaved={onSaved}
       />,
     );
@@ -280,7 +281,7 @@ describe("DetailsForm for one player", () => {
       });
 
     fireEvent.change(input, { target: { value: "261200098" } });
-    await save("Save & Continue");
+    await save("Save MCF ID");
     expect(screen.getByText("Please check the number.")).toBeDefined();
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: keep })).toBeDefined();
@@ -313,7 +314,9 @@ describe("DetailsForm for one player", () => {
     const onSaved = vi.fn();
     render(
       <DetailsForm
-        sections={[section({ missing: ["fide_id", "national_rating_id"] })]}
+        sections={[
+          section({ missing: ["fide_id"], optional: ["national_rating_id"] }),
+        ]}
         onSaved={onSaved}
       />,
     );
@@ -464,6 +467,77 @@ describe("DetailsForm for one player", () => {
     expect(document.getElementById(noteId ?? "")?.textContent).toMatch(
       /only support can change it/,
     );
+  });
+});
+
+describe("an optional MCF ID", () => {
+  it("can only be saved once a number is typed", () => {
+    const onOptionalTyped = vi.fn();
+    render(
+      <DetailsForm
+        sections={[section({ optional: ["national_rating_id"] })]}
+        onSaved={vi.fn()}
+        onOptionalTyped={onOptionalTyped}
+      />,
+    );
+    const save = screen.getByRole("button", { name: "Save MCF ID" });
+    const input = screen.getByLabelText("MCF ID (optional)");
+    expect(save).toHaveProperty("disabled", true);
+    fireEvent.change(input, { target: { value: "12345" } });
+    expect(save).toHaveProperty("disabled", false);
+    expect(onOptionalTyped).toHaveBeenLastCalledWith("u1", true);
+    fireEvent.change(input, { target: { value: "" } });
+    expect(save).toHaveProperty("disabled", true);
+    expect(onOptionalTyped).toHaveBeenLastCalledWith("u1", false);
+  });
+
+  it("is left out when another detail is saved without it", async () => {
+    const onSaved = vi.fn();
+    render(
+      <DetailsForm
+        sections={[
+          section({ missing: ["gender"], optional: ["national_rating_id"] }),
+        ]}
+        onSaved={onSaved}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText("Gender"), {
+      target: { value: "female" },
+    });
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save & Continue" }));
+    });
+    expect(JSON.parse(mockFetch.mock.calls[0][1].body)).toEqual({
+      gender: "female",
+    });
+    expect(onSaved).toHaveBeenCalledWith({ u1: { gender: "female" } }, true);
+  });
+
+  it("saves only the players who have something to save", async () => {
+    render(
+      <DetailsForm
+        sections={[
+          section({ heading: "Myself", optional: ["national_rating_id"] }),
+          section({
+            id: "aina",
+            heading: "Aina",
+            saveUrl: "/api/v1/me/dependents/aina",
+            optional: ["national_rating_id"],
+          }),
+        ]}
+        onSaved={vi.fn()}
+      />,
+    );
+    fireEvent.change(
+      within(screen.getByRole("group", { name: "Aina" })).getByRole("textbox"),
+      { target: { value: "12345" } },
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Save MCF ID" }));
+    });
+    expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
+      "/api/v1/me/dependents/aina",
+    ]);
   });
 });
 
