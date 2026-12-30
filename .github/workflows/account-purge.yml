@@ -1,0 +1,33 @@
+name: Account purge
+
+# Deletes the accounts whose deletion started 30 days ago or more
+# (src/app/api/v1/cron/accounts/route.ts, #1050). An account that has paid is
+# closed instead. The policy lives in accounts_due_for_purge() and
+# docs/wiki/account-deletion.md.
+#
+# Each call takes up to 20 accounts and answers `more: true` after a full
+# batch, so this keeps calling up to MAX_CALLS per run. What a run doesn't
+# finish, the next one picks up. Every two weeks, on the 1st and the 15th at
+# 04:00 UTC (12:00 MYT), clear of the daily runs. Also runnable on demand from
+# the Actions tab.
+on:
+  schedule:
+    - cron: "0 4 1,15 * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: account-purge
+  cancel-in-progress: false
+
+jobs:
+  purge:
+    name: Purge deleted accounts
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: accounts
+      max-time: 70
+      max-calls: 10
+      timeout-minutes: 10

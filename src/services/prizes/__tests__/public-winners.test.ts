@@ -90,6 +90,27 @@ describe("loadPublicWinners", () => {
     );
   });
 
+  it("keeps the prize of a winner who was deleted, or is being deleted, without a name", async () => {
+    mockRpc.mockResolvedValue({
+      data: [
+        row("p-1st", "u1", "Ann"),
+        {
+          prize_id: "p-2nd",
+          player_id: null,
+          first_name: null,
+          last_name: null,
+        },
+      ],
+      error: null,
+    });
+
+    const winners = await loadPublicWinners("t-1", PRIZES);
+    expect(winners.map((w) => [w.prize_id, w.winner])).toEqual([
+      ["p-1st", { player_id: "u1", name: "Ann T" }],
+      ["p-2nd", null],
+    ]);
+  });
+
   it("leaves out prizes without a winner to show", async () => {
     mockRpc.mockResolvedValue({
       data: [row("p-1st", "u1", "Ann")],

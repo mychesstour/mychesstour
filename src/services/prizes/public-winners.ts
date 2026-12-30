@@ -8,7 +8,7 @@ export interface PublicPrizeWinner {
   category: string;
   placement: number | null;
   cash_cents: number | null;
-  winner: { player_id: string; name: string };
+  winner: { player_id: string; name: string } | null;
 }
 
 export async function loadPublicWinners(
@@ -32,13 +32,15 @@ export async function loadPublicWinners(
   const byPrize = new Map(
     results.data.map((row): [string, PublicPrizeWinner["winner"]] => [
       row.prize_id,
-      { player_id: row.player_id, name: winnerDisplayName(row) },
+      row.player_id
+        ? { player_id: row.player_id, name: winnerDisplayName(row) }
+        : null,
     ]),
   );
 
   return options.flatMap((o) => {
     const winner = byPrize.get(o.id);
-    return winner
+    return winner !== undefined
       ? [
           {
             prize_id: o.id,

@@ -353,16 +353,16 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 **Accounts**
 
-- **Planned (#1050):** an account is deleted 30 days after its owner asks. Until then, signing in brings it back (#1051).
-- **Planned (#1050):** an account that has paid is closed after 30 days instead. Only what proves its payments is kept, and that is deleted when those records can be (see Records below).
+- An account is kept for 30 days after its owner asks for its deletion, then deleted by the next purge, which runs every two weeks (the 1st and the 15th). Until then, signing in brings it back (#1051).
+- An account that has paid is closed by that purge instead. Only what proves its payments is kept, and that is deleted when those records can be (see Records below).
 - **Planned (#1182):** an account inactive for 60 months is deleted. Its owner is emailed 90 days, 30 days and 1 day before, and signing in keeps the account.
-- An account can't be deleted while it acts for a dependent. **Planned (#1050):** nor while it owns an organization. The owner first transfers it (#959) or deletes it (#676).
+- An account can't be deleted while it acts for a dependent, owns an organization, holds a platform role, or has a payment, a refund or a tournament entry still to come. An owner first transfers the organization (#959) or deletes it (#676). An application still under review doesn't stop it: it's withdrawn.
 
 **Players**
 
-- **Planned (#1050):** a player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID.
+- A player is deleted completely with their account, whether or not they have a FIDE ID or a national rating ID.
 - Our copy of their FIDE and national rating records stays. It is deleted only when someone emails privacy@mychesstour.com and asks for that. The MCF record comes back with the next import until MCF takes them off its list.
-- **Planned (#1050):** past entries stay without a name, and a prize they won shows "Deleted player".
+- Past entries stay without a name. From the moment the deletion starts, a prize they won shows the public "Deleted player".
 - **Planned (#1039):** the same goes for a dependent with no guardian and no account, after 30 days, or 30 days after their last tournament if that's later.
 
 **Organizations**

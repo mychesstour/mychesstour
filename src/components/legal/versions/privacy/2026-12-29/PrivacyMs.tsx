@@ -227,7 +227,11 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             <tbody>
               <tr>
                 <td>Data profil peribadi</td>
-                <td>30 hari selepas permintaan pemadaman akaun</td>
+                <td>
+                  Disimpan selama 30 hari selepas anda meminta akaun anda
+                  dipadamkan, kemudian dipadamkan dalam pemadaman berjadual kami
+                  yang seterusnya, yang dijalankan setiap dua minggu
+                </td>
               </tr>
               <tr>
                 <td>Profil pemain awam</td>

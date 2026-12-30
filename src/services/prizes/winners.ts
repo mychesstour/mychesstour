@@ -4,8 +4,8 @@ import { parseSentinel } from "@/services/payouts/format";
 
 export interface TournamentWinnerView {
   prize_id: string;
-  player_id: string;
-  winner_name: string;
+  player_id: string | null;
+  winner_name: string | null;
   winner_entered_at: string;
 }
 
@@ -30,18 +30,18 @@ export async function listTournamentWinners(
       "id, winner, winner_entered_at, player:players!winner(first_name, last_name)",
     )
     .eq("tournament_id", tournamentId)
-    .not("winner", "is", null)
+    .not("winner_entered_at", "is", null)
     .order("winner_entered_at", { ascending: true });
   if (error) return { ok: false, error };
   return {
     ok: true,
     winners: (data ?? []).flatMap((row) =>
-      row.winner && row.winner_entered_at
+      row.winner_entered_at
         ? [
             {
               prize_id: row.id,
               player_id: row.winner,
-              winner_name: winnerDisplayName(row.player),
+              winner_name: row.winner ? winnerDisplayName(row.player) : null,
               winner_entered_at: row.winner_entered_at,
             },
           ]
