@@ -86,7 +86,7 @@ DECLARE
 BEGIN
   PERFORM test.grant(v_owner, 'owner', v_org);
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
-  v_child := (test.create_dependent(v_guardian, 'Child', 'Kid', DATE '2015-05-01',
+  v_child := (test.create_dependent(v_guardian, 'Child', 'Kid', (v_today - interval '10 years')::date,
     'parent', 'minor', '2026-12-29') ->> 'dependent_id')::uuid;
 
   INSERT INTO oku_verifications (player_id, document_path, submitted_by, status, reviewed_at)

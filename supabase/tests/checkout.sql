@@ -142,17 +142,18 @@ BEGIN
   v_rated := test.dependent('Ray', 'CK', DATE '1990-01-01');
   v_strong := test.dependent('Sam', 'CK', DATE '1990-01-01');
   v_unrated := test.dependent('Una', 'CK', DATE '1990-01-01');
-  v_teen := test.dependent('Tia', 'CK', DATE '2010-06-01');
-  v_eighteen := test.dependent('Eli', 'CK', DATE '2008-12-31');
+  v_teen := test.dependent('Tia', 'CK', (current_date - interval '16 years')::date);
+  -- Turned 18 the day before 1 January of the tournament's year.
+  v_eighteen := test.dependent('Eli', 'CK',
+    make_date(extract(year FROM current_date + 30)::integer - 19, 12, 31));
   UPDATE players SET fide_id = 9100001, fide_rating_verified = true WHERE id = v_gm;
   UPDATE players SET fide_id = 9100002, fide_rating_verified = true WHERE id = v_rated;
   UPDATE players SET fide_id = 9100003, fide_rating_verified = true WHERE id = v_strong;
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
   SELECT v_payer, p, 'carer', 'authorised', 'player_invite'
-  FROM unnest(ARRAY[v_gm, v_rated, v_strong, v_unrated]) p;
+  FROM unnest(ARRAY[v_gm, v_rated, v_strong, v_unrated, v_eighteen]) p;
   INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method)
-  SELECT v_payer, p, 'parent', 'minor', NULL
-  FROM unnest(ARRAY[v_teen, v_eighteen]) p;
+  VALUES (v_payer, v_teen, 'parent', 'minor', NULL);
 
   -- ===== P1: the price ======================================================
   v_res := start_checkout(v_payer, v_t, pg_temp.cart(v_rated, 1));
@@ -300,7 +301,7 @@ BEGIN
       RAISE EXCEPTION 'P2 FAIL: born % should be under 12 on %', v_earliest, v_cut.cutoff;
     END IF;
   END LOOP;
-  UPDATE player_details SET date_of_birth = '2010-06-01' WHERE player_id = v_teen;
+  UPDATE player_details SET date_of_birth = (current_date - interval '16 years')::date WHERE player_id = v_teen;
   RAISE NOTICE 'P2 PASS — titled, rating range, nationality, OKU and age conditions, on each cutoff';
 
   -- ===== P3: invalid carts =================================================
