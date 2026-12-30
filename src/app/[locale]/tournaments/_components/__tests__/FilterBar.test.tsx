@@ -31,11 +31,11 @@ function defaultProps() {
 
 // ── displayLabel branches ─────────────────────────────────────
 
-describe("displayLabel — Format dropdown", () => {
-  it("shows 'Format' label when nothing is selected", () => {
+describe("displayLabel — Time Control dropdown", () => {
+  it("shows 'Time Control' label when nothing is selected", () => {
     render(<FilterBar {...defaultProps()} />);
     const btn = screen.getAllByRole("button")[0];
-    expect(btn.textContent).toBe("Format");
+    expect(btn.textContent).toBe("Time Control");
   });
 
   it("shows item label when 1 item is selected", () => {
@@ -50,7 +50,7 @@ describe("displayLabel — Format dropdown", () => {
     expect(btn.textContent).toBe("Rapid, Blitz");
   });
 
-  it("shows 'Format (3)' when 3 or more items are selected", () => {
+  it("shows 'Time Control (3)' when 3 or more items are selected", () => {
     render(
       <FilterBar
         {...defaultProps()}
@@ -58,7 +58,7 @@ describe("displayLabel — Format dropdown", () => {
       />,
     );
     const btn = screen.getAllByRole("button")[0];
-    expect(btn.textContent).toBe("Format (3)");
+    expect(btn.textContent).toBe("Time Control (3)");
   });
 });
 
@@ -205,7 +205,7 @@ describe("dropdown open/close", () => {
     expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
   });
 
-  it("shows checkboxes after clicking the Format button", async () => {
+  it("shows checkboxes after clicking the Time Control button", async () => {
     render(<FilterBar {...defaultProps()} />);
     const btn = screen.getAllByRole("button")[0];
 

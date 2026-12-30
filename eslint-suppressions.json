@@ -326,7 +326,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/FormatStep.tsx": {
     "local/no-comments": {
-      "count": 19
+      "count": 17
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/create/_components/steps/PayoutStep.tsx": {

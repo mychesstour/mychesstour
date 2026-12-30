@@ -85,7 +85,7 @@ export default function ArchiveView({
           </select>
         </label>
         <label className="font-lato text-text-muted flex flex-col gap-1 text-xs">
-          {t("format")}
+          {t("timeControl")}
           <select name="format" defaultValue={filters.format} className="input">
             <option value="">{t("any")}</option>
             {ARCHIVE_FORMATS.map((format) => (
