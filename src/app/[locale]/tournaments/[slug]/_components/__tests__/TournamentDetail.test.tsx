@@ -177,10 +177,17 @@ describe("tournament details section", () => {
     expect(html).toContain("W.P. Kuala Lumpur");
   });
 
-  it("renders the format type and rounds", () => {
+  it("shows the format with the rounds, and the category with the time control", () => {
     const html = render();
-    expect(html).toContain("Rapid");
-    expect(html).toContain("7");
+    expect(html).toContain("Swiss · 7 rounds");
+    expect(html).toContain("Rapid · 15 min + 10 sec");
+  });
+
+  it("names a round robin", () => {
+    const html = render({
+      format: { type: "classical", system: "round_robin", rounds: 9 },
+    });
+    expect(html).toContain("Round Robin · 9 rounds");
   });
 
   it("renders the time control with increment", () => {
@@ -212,7 +219,7 @@ describe("tournament details section", () => {
       const html = render({
         time_control: { base_minutes: 90, increment_seconds, delay_seconds },
       });
-      expect(html).toContain(`>${text}<`);
+      expect(html).toContain(`>Rapid · ${text}<`);
     },
   );
 

@@ -19,7 +19,6 @@ import {
   resolveTimeZone,
 } from "@/lib/tournaments/datetime";
 import { countryName } from "@/lib/reference/countries";
-import { pairingSystemLabel } from "@/lib/tournaments/format";
 import { registrationStatus as computeRegistrationStatus } from "@/lib/tournaments/registration-status";
 import TournamentTabs from "./TournamentTabs";
 import StartingRankTab from "./StartingRankTab";
@@ -148,6 +147,14 @@ export default function TournamentDetail({
       .filter(Boolean)
       .join(" · ");
 
+  const systemKey = (
+    {
+      swiss: "swiss",
+      round_robin: "roundRobin",
+      knockout: "knockout",
+    } as const
+  )[t.format?.system as "swiss" | "round_robin" | "knockout"];
+
   let spotsClass = "text-gold-bright";
   if (isFull) spotsClass = "text-red-500";
   else if (spots && spots.ratio <= 0.2) spotsClass = "text-amber-400";
@@ -188,24 +195,28 @@ export default function TournamentDetail({
             />
             <InfoRow
               label={tr("format")}
-              value={tr("formatValue", {
-                format: formatLabel(t.format?.type),
-                system: tChess("system", {
-                  system: pairingSystemLabel(t.format?.system),
-                }),
-                rounds: tChess("rounds", { count: t.format?.rounds ?? 0 }),
-              })}
+              value={[
+                systemKey ? tChess(`systems.${systemKey}`) : t.format?.system,
+                tChess("rounds", { count: t.format?.rounds ?? 0 }),
+              ]
+                .filter(Boolean)
+                .join(" · ")}
             />
             <InfoRow
               label={tr("timeControl")}
               value={
-                t.time_control
-                  ? tChess("timeControl", {
-                      base: t.time_control.base_minutes,
-                      increment: t.time_control.increment_seconds,
-                      delay: t.time_control.delay_seconds,
-                    })
-                  : "—"
+                [
+                  t.format?.type ? formatLabel(t.format.type) : "",
+                  t.time_control
+                    ? tChess("timeControl", {
+                        base: t.time_control.base_minutes,
+                        increment: t.time_control.increment_seconds,
+                        delay: t.time_control.delay_seconds,
+                      })
+                    : "",
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || "—"
               }
             />
             <InfoRow

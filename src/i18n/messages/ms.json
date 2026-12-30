@@ -373,7 +373,6 @@
     "timeControl": "{base} min{increment, plural, =0 {} other { + {increment} saat}}{delay, plural, =0 {} other { + lengah {delay} saat}}",
     "rounds": "{count} pusingan",
     "standardFee": "Standard",
-    "system": "Sistem {system}",
     "gender": {
       "male": "Lelaki",
       "female": "Perempuan"
@@ -444,7 +443,6 @@
     "date": "Tarikh",
     "venue": "Tempat",
     "format": "Format",
-    "formatValue": "{format} — {system}, {rounds}",
     "timeControl": "Kawalan Masa",
     "deadline": "Tarikh Tutup Pendaftaran",
     "capacity": "Kapasiti",
@@ -1608,7 +1606,7 @@
         "scheduleOverlap": "Item ini bermula sebelum item yang lebih awal tamat.",
         "deadlineEarlier": "Tarikh akhir kejohanan yang telah diterbitkan hanya boleh dilewatkan."
       },
-      "scheduleIntro": "Pilihan. Senaraikan pusingan dan sesi lain supaya pemain tahu bila perlu tiba. Masa adalah mengikut waktu tempat ({zone}).",
+      "scheduleIntro": "Senaraikan pusingan dan sesi lain supaya pemain tahu bila perlu tiba. Masa adalah mengikut waktu tempat ({zone}).",
       "scheduleNeedsDates": "Tetapkan tarikh mula dan tamat dahulu.",
       "scheduleItem": "Item",
       "scheduleItemPlaceholder": "Pusingan 1",
