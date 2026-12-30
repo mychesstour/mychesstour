@@ -405,8 +405,12 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
             ada anda OKU yang disahkan, dan boleh memuat turunnya sebagai
             senarai peserta. Mereka menggunakannya untuk pasangan, untuk
             kategori umur, jantina dan OKU serta hadiah khas, dan untuk
-            pensijilan. Kad OKU anda, sebarang permohonan OKU yang belum selesai
-            atau ditolak, dan butiran hubungan anda tidak dikongsi.
+            pensijilan. Mereka boleh memuat turun senarai itu sehingga hari
+            kedua selepas hari terakhir kejohanan, dan masih boleh melihatnya di
+            platform selepas itu. Mereka mesti menggunakan data anda hanya untuk
+            menjalankan kejohanan itu, dan kemudian memadamkan salinan mereka.
+            Kad OKU anda, sebarang permohonan OKU yang belum selesai atau
+            ditolak, dan butiran hubungan anda tidak dikongsi.
           </li>
           <li>
             <strong>CHIP (chip-in.asia)</strong> — pemproses pembayaran berlesen

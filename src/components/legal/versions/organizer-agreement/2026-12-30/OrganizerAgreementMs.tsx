@@ -277,7 +277,26 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>12. Pemproses Pembayaran</Heading>
+        <Heading>12. Data Peribadi Pemain</Heading>
+        <p>
+          Bagi setiap kejohanan yang anda jalankan, anda menerima data peribadi
+          pemain yang menyertainya. Anda hanya boleh menggunakannya untuk
+          menjalankan kejohanan itu, termasuk memasukkan keputusannya dan
+          menghantarnya untuk penarafan.
+        </p>
+        <p>
+          Anda boleh memuat turun senarai peserta sehingga hari kedua selepas
+          hari terakhir kejohanan, mengikut zon waktu tempat kejohanan. Mulai
+          hari ketiga, apabila keputusan menjadi muktamad, anda hanya boleh
+          melihatnya di platform. Bagi kejohanan yang dibatalkan, tempoh ini
+          dikira dari hari terakhir yang dirancang. Anda kemudian mesti
+          memadamkan setiap salinan yang anda pegang, termasuk salinan yang anda
+          berikan kepada pegawai kejohanan anda.
+        </p>
+      </section>
+
+      <section>
+        <Heading>13. Pemproses Pembayaran</Heading>
         <p>
           Kutipan daripada pemain dan pembayaran kepada anda dilaksanakan oleh
           CHIP (chip-in.asia), pemproses pembayaran berlesen kami. Dana dipegang
@@ -289,7 +308,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>13. Penahanan dan Penggantungan</Heading>
+        <Heading>14. Penahanan dan Penggantungan</Heading>
         <p>
           Kami boleh menahan pembayaran, menggantung keupayaan anda untuk
           menerbitkan kejohanan, atau kedua-duanya, jika:
@@ -321,7 +340,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>14. Pindaan dan Penerimaan Semula</Heading>
+        <Heading>15. Pindaan dan Penerimaan Semula</Heading>
         <p>
           Perjanjian ini mempunyai versi dan bertarikh. Apabila kami menerbitkan
           versi baharu, kami akan memaklumkan anda, dan organisasi anda mesti
@@ -335,7 +354,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>15. Undang-Undang Yang Mentadbir dan Hubungan</Heading>
+        <Heading>16. Undang-Undang Yang Mentadbir dan Hubungan</Heading>
         <p>
           Perjanjian ini ditadbir oleh undang-undang Malaysia, dan mahkamah
           Malaysia mempunyai bidang kuasa eksklusif ke atas sebarang pertikaian
@@ -345,7 +364,7 @@ export default function OrganizerAgreementMs({ variant }: LegalContentProps) {
       </section>
 
       <section>
-        <Heading>16. Bahasa</Heading>
+        <Heading>17. Bahasa</Heading>
         <p>
           Perjanjian ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia.
           Kedua-dua versi mempunyai kesan undang-undang yang sama.

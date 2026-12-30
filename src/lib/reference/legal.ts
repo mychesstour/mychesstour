@@ -57,7 +57,7 @@ export const TERMS_HISTORY: readonly LegalVersion[] = [
 
 export const ORGANIZER_AGREEMENT_HISTORY: readonly LegalVersion[] = [
   {
-    version: "2026-12-27",
+    version: "2026-12-30",
     changes: {
       en: [
         "Entry fees are an administration fee for running the event. They never fund prizes: every prize you declare must be funded from outside them — by a sponsor, a grant, or your own funds.",
@@ -70,6 +70,7 @@ export const ORGANIZER_AGREEMENT_HISTORY: readonly LegalVersion[] = [
         "You pay your winners directly and are responsible for every prize you declare. MY Chess Tour never collects, holds or pays prize money.",
         "On an approved cancellation, every confirmed player is refunded in full, your revenue for that tournament goes to zero, and MY Chess Tour gives up its commission.",
         "Entry fees and prizes lock once a player has paid; everything else locks at tournament start.",
+        "You use players' personal data only to run the tournament they entered. You can export the participant list until the second day after the tournament, and you then delete your copies.",
         "Bank details and verification documents are your responsibility, and failed transfers caused by wrong details are your cost.",
         "This Agreement is available in English and Bahasa Malaysia. Both versions have equal legal effect.",
       ],
@@ -84,6 +85,7 @@ export const ORGANIZER_AGREEMENT_HISTORY: readonly LegalVersion[] = [
         "Anda membayar pemenang anda secara terus dan bertanggungjawab atas setiap hadiah yang anda isytiharkan. MY Chess Tour tidak sekali-kali mengutip, menyimpan atau membayar wang hadiah.",
         "Apabila pembatalan diluluskan, setiap pemain yang disahkan menerima bayaran balik sepenuhnya, hasil anda bagi kejohanan itu menjadi sifar, dan MY Chess Tour melepaskan komisennya.",
         "Yuran penyertaan dan hadiah dikunci sebaik sahaja seorang pemain telah membayar; semua yang lain dikunci apabila kejohanan bermula.",
+        "Anda menggunakan data peribadi pemain hanya untuk menjalankan kejohanan yang mereka sertai. Anda boleh mengeksport senarai peserta sehingga hari kedua selepas kejohanan, dan anda kemudian memadamkan salinan anda.",
         "Butiran bank dan dokumen pengesahan adalah tanggungjawab anda, dan pindahan yang gagal akibat butiran yang salah adalah tanggungan anda.",
         "Perjanjian ini disediakan dalam bahasa Inggeris dan Bahasa Malaysia. Kedua-dua versi mempunyai kesan undang-undang yang sama.",
       ],
