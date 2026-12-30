@@ -424,9 +424,11 @@
     "view": "View →",
     "viewArchived": "View older tournaments →"
   },
-  "ProfileNudge": {
-    "body": "Complete your player profile to speed up tournament registration and unlock age, rated, and category entries.",
-    "cta": "Complete profile →",
+  "Nudge": {
+    "profileBody": "Complete your player profile to speed up tournament registration and unlock age, rated, and category entries.",
+    "profileCta": "Complete profile →",
+    "claimBody": "Did someone else register you for tournaments before you had an account? Claim your old profile to keep its entries and results.",
+    "claimCta": "Claim your old profile →",
     "dismiss": "Dismiss"
   },
   "TournamentDetail": {

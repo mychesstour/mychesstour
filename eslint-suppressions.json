@@ -426,7 +426,7 @@
   },
   "src/app/[locale]/page.tsx": {
     "local/no-comments": {
-      "count": 11
+      "count": 8
     }
   },
   "src/app/[locale]/profile/_components/PublicProfile.tsx": {
@@ -517,11 +517,6 @@
   "src/app/[locale]/tournaments/_components/FilterBar.tsx": {
     "local/no-comments": {
       "count": 3
-    }
-  },
-  "src/app/[locale]/tournaments/_components/ProfileNudge.tsx": {
-    "local/no-comments": {
-      "count": 7
     }
   },
   "src/app/[locale]/tournaments/_components/TournamentCard.tsx": {

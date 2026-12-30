@@ -424,9 +424,11 @@
     "view": "Lihat →",
     "viewArchived": "Lihat kejohanan lama →"
   },
-  "ProfileNudge": {
-    "body": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
-    "cta": "Lengkapkan profil →",
+  "Nudge": {
+    "profileBody": "Lengkapkan profil pemain anda untuk mempercepat pendaftaran kejohanan dan membuka penyertaan mengikut umur, rating dan kategori.",
+    "profileCta": "Lengkapkan profil →",
+    "claimBody": "Pernahkah orang lain mendaftarkan anda untuk kejohanan sebelum anda mempunyai akaun? Tuntut profil lama anda untuk mengekalkan penyertaan dan keputusannya.",
+    "claimCta": "Tuntut profil lama anda →",
     "dismiss": "Tutup"
   },
   "TournamentDetail": {

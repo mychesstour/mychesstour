@@ -7,6 +7,7 @@ import IdentityDocumentFields, {
   type IdentityFormValue,
 } from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
+import { CLAIM_NUDGE_KEY, rememberDismissed } from "@/lib/nudges";
 import { Link } from "@/i18n/navigation";
 import {
   errorAttributes,
@@ -113,6 +114,7 @@ export default function ClaimProfileForm() {
       showFirstError();
       return;
     }
+    rememberDismissed(CLAIM_NUDGE_KEY);
     setReceived(true);
   }
 

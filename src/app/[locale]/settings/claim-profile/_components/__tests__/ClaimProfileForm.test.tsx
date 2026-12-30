@@ -8,6 +8,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
+import { CLAIM_NUDGE_KEY } from "@/lib/nudges";
 import ClaimProfileForm from "../ClaimProfileForm";
 
 const mockFetch = vi.fn();
@@ -31,6 +32,7 @@ const send = () =>
   fireEvent.click(screen.getByRole("button", { name: "Send request" }));
 
 beforeEach(() => {
+  window.localStorage.clear();
   vi.stubGlobal("fetch", mockFetch);
   Element.prototype.scrollIntoView = vi.fn();
 });
@@ -58,6 +60,7 @@ describe("ClaimProfileForm", () => {
       id_number: "900101145678",
     });
     expect(screen.getByText(/If the details match/)).toBeDefined();
+    expect(window.localStorage.getItem(CLAIM_NUDGE_KEY)).toBe("1");
   });
 
   it("asks for what is missing and focuses the first field", async () => {

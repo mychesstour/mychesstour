@@ -5,14 +5,11 @@ import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import TournamentsClient from "./tournaments/_components/TournamentsClient";
 import TournamentsGridSkeleton from "./tournaments/_components/TournamentsGridSkeleton";
-import ProfileNudge from "./tournaments/_components/ProfileNudge";
+import NudgeSlot from "./tournaments/_components/NudgeSlot";
 import type { Tournament } from "./tournaments/types";
 import { ONE_DAY_SECONDS, TOURNAMENTS_LIST_TAG } from "@/lib/tournaments/cache-tags";
-import { getAuthClaims } from "@/services/supabase/permission";
-import { createClient } from "@/services/supabase/server";
 import { GET as listTournaments } from "@/app/api/v1/tournaments/route";
 import { callRoute } from "@/lib/http/call-route";
-import { missingRequiredDetails } from "@/lib/profile/required-details";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -61,32 +58,13 @@ async function TournamentsData() {
   return <TournamentsClient tournaments={tournaments} now={now} />;
 }
 
-// Signed-in players with a half-empty profile get a dismissible nudge above the
-// list. "Incomplete" = missing a detail every registration needs; FIDE/MCF IDs
-// are situational and handled at registration.
-async function ProfileNudgeSlot() {
-  const claims = await getAuthClaims();
-  if (!claims) return null;
-
-  const supabase = await createClient();
-  const { data: profile } = await supabase
-    .from("players")
-    .select("gender, nationality, ...player_details(date_of_birth, id_last4)")
-    .eq("user_id", claims.id)
-    .maybeSingle();
-
-  if (missingRequiredDetails(profile).length === 0) return null;
-
-  return <ProfileNudge />;
-}
-
 export default function HomePage() {
   return (
     <div className="bg-bg-base flex-1">
       <NavBar />
       <div className="mx-auto w-full max-w-6xl px-4">
         <Suspense fallback={null}>
-          <ProfileNudgeSlot />
+          <NudgeSlot />
         </Suspense>
       </div>
       <Suspense fallback={<TournamentsGridSkeleton />}>
