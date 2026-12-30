@@ -15,6 +15,8 @@ vi.mock("next/cache", () => ({ unstable_cache: mockUnstableCache }));
 
 import { GITHUB_RELEASES_TAG, getChangelog, loadChangelog } from "../releases";
 
+const cacheCallsAtImport = [...mockUnstableCache.mock.calls];
+
 function release(tag: string, publishedAt: string | null, body = "") {
   return {
     tag_name: tag,
@@ -35,11 +37,13 @@ describe("getChangelog", () => {
   });
 
   it("is cached with no time limit under the releases tag", () => {
-    expect(mockUnstableCache).toHaveBeenCalledWith(
-      expect.any(Function),
-      ["github-releases"],
-      { tags: [GITHUB_RELEASES_TAG], revalidate: false },
-    );
+    expect(cacheCallsAtImport).toEqual([
+      [
+        expect.any(Function),
+        ["github-releases"],
+        { tags: [GITHUB_RELEASES_TAG], revalidate: false },
+      ],
+    ]);
   });
 
   it("lists every page of the repo's releases", async () => {
