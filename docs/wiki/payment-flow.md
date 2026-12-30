@@ -18,7 +18,7 @@ Every movement of money into or out of the platform's CHIP account is one row of
 | `type` | Sign | Books | Points at | CHIP id on the source |
 |---|---|---|---|---|
 | `checkout` | + | a paid purchase, once (`uq_ledger_checkout`) | `checkout_attempt_id` | `chip_purchase_id` |
-| `refund` | − | a settled refund, for its line's gross, once (`uq_ledger_refund`) | `refund_id`, `payment_id` | `chip_refund_id` |
+| `refund` | − | a settled refund, for its line's gross, once (`uq_ledger_refund`) | `refund_id`, `payment_id` | `checkout_refunds.chip_refund_id` |
 | `payout` | − | a paid payout, for what CHIP says left, once (`uq_ledger_payout`) | `payout_id` | `chip_send_instruction_id` |
 | `chargeback` | − | a charged-back line, once per dispute (`uq_ledger_chargeback_line`) | `chargeback_id`, `payment_id` | `chip_payment_id` |
 | `chargeback_reversal` | + | the same line, back, when the dispute is won | `chargeback_id`, `payment_id` | |

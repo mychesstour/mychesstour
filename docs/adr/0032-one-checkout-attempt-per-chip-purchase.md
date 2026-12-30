@@ -83,7 +83,8 @@ purchase id in the same column.
   purchase has one product line per player, and its `reference` is the
   attempt id. The return pages take `?checkout=<attempt id>` and show every
   player on it.
-- **Refunds return one line.** `claim_refund_fire` hands back the line's
+- **Refunds return one line** (replaced: since #1258 one refund returns every
+  line being refunded, [ADR 0044](0044-one-chip-refund-per-checkout.md))**.** `claim_refund_fire` hands back the line's
   amount, the purchase total and what other refunds on that purchase already
   returned. `fireRefund` sends a partial refund when the line is less than the
   purchase, and the reconcile on a re-fire compares CHIP's refunded total

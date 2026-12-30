@@ -33,7 +33,7 @@ Only the dates move. The venue country and state stay locked, because the countr
      Refused after the deadline, after a refund, once the tournament is cancelled, or when the registration is no longer confirmed.
    - **A free entry has no refund option.** There is nothing to refund, so `refund` is refused (`RESCHEDULE_CHOICE_CLOSED: nothing_to_refund`, 409 "This entry was free…"), and `/my` doesn't show the choice for it: `GET /api/v1/me/registrations` marks the reschedule `refundable: false` when the current line charged nothing, and the card just notes the move. The place is kept, as with no answer.
    - **Neither does a charged-back entry.** The payer's bank already returned the money, so `refund` is refused (`RESCHEDULE_CHOICE_CLOSED: charged_back`) and `/my` doesn't offer it, unless the dispute is won before the deadline.
-6. **Fire.** The refund sweep fires the refund. `list_unfired_cancellation_refunds` lists refunds on cancelled tournaments **or** with `reason = 'tournament_rescheduled'`. Settlement, outcome emails and the stuck-refund tools are the cancellation flow's ([refund-flow.md](./refund-flow.md)).
+6. **Fire.** The refund sweep fires the refund. Players of one checkout who choose a refund before it is sent share one CHIP refund (#1258). `list_unfired_cancellation_refunds` lists refunds on cancelled tournaments **or** with `reason = 'tournament_rescheduled'`. Settlement, outcome emails and the stuck-refund tools are the cancellation flow's ([refund-flow.md](./refund-flow.md)).
 
 ## Guards
 

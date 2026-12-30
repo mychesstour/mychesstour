@@ -253,7 +253,8 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 **Refunds**
 
 - A player is refunded only when the tournament is cancelled, its dates change, or the entry was paid for twice. A venue change doesn't give a refund, and neither does a player withdrawing.
-- Each payment is refunded once.
+- Each entry is refunded once.
+- Players paid for in one checkout get their money back in one refund, for the total. It succeeds or fails as a whole. Separate checkouts are refunded separately.
 - A player whose bank already returned the money isn't refunded, for a cancellation or for new dates. If the dispute is later won, they are owed the refund again: a refund that was already waiting is then sent, otherwise an admin makes it by hand in CHIP.
 
 **New dates after a player has paid**

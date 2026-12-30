@@ -7,6 +7,9 @@
   registration has at most one refund. `liveRefund` became `registrationRefund`.
 - Update (2026-12-22): since #1072 the migrations are one file per table and
   step; `refund_fire_due` is in `423_refunds_functions.sql`.
+- Update (2026-12-30): since #1258 the timestamps are on `checkout_refunds`, the
+  one refund we ask CHIP for per checkout
+  ([ADR 0044](0044-one-chip-refund-per-checkout.md)). The states are the same.
 
 ## Context
 
