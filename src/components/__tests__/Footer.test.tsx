@@ -36,10 +36,9 @@ describe("Footer", () => {
     expect(html).toContain("MY Chess Tour");
   });
 
-  it("renders the company name and SSM registration number", () => {
+  it("renders the SSM registration number", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain("Owned by Abstrct Strat Ventures");
-    expect(html).toContain("202603137384 (003854916-A)");
+    expect(html).toContain("SSM No: 202603137384</p>");
   });
 
   it("renders the tagline instead of the old one", () => {
@@ -48,10 +47,10 @@ describe("Footer", () => {
     expect(html).not.toContain("premier competitive chess circuit");
   });
 
-  it("sets the owner and registration number in italics", () => {
+  it("puts the registration number below the copyright notice, in italics", () => {
     const html = renderToStaticMarkup(<Footer />);
     expect(html).toMatch(
-      /class="[^"]*italic[^"]*"><p>Owned by Abstrct Strat Ventures/,
+      /class="[^"]*italic[^"]*"><p>© [\d-]+ Abstrct Strat Ventures\. All rights reserved\.<\/p><p>SSM No: 202603137384/,
     );
   });
 
@@ -112,9 +111,22 @@ describe("Footer", () => {
     expect(html).toContain("Abstrct Strat Ventures. All rights reserved.");
   });
 
-  it("renders the current year in the copyright notice", () => {
+  it.each([
+    ["2026-12-30", "© 2026 Abstrct"],
+    ["2027-06-15", "© 2026-2027 Abstrct"],
+    ["2030-06-15", "© 2026-2030 Abstrct"],
+  ])("on %s shows the copyright years as %s", (today, expected) => {
+    vi.useFakeTimers({ now: new Date(today) });
+    try {
+      expect(renderToStaticMarkup(<Footer />)).toContain(expected);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("leaves the language switcher to the navbar", () => {
     const html = renderToStaticMarkup(<Footer />);
-    expect(html).toContain(String(new Date().getFullYear()));
+    expect(html).not.toContain("Bahasa Malaysia");
   });
 
   it("applies footer-link class to nav links", () => {
@@ -168,6 +180,14 @@ describe("Footer", () => {
       const html = renderToStaticMarkup(<Footer />);
       expect(html).toMatch(/href="\/changelogs"[^>]*>dev<\/a>/);
       expect(html).not.toContain('href="/changelogs#');
+    });
+
+    it("puts the version below the registration number", () => {
+      vi.stubEnv("APP_VERSION", "v0.10.0-alpha");
+      const html = renderToStaticMarkup(<Footer />);
+      expect(html).toMatch(
+        /202603137384<\/p><\/div><p[^>]*><a href="\/changelogs#v0\.10\.0-alpha"/,
+      );
     });
 
     it("puts the Full changelog link next to the version, after a pipe", () => {

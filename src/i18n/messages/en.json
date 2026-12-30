@@ -29,7 +29,6 @@
   },
   "Footer": {
     "tagline": "Malaysia's finest chess tournament hub.",
-    "ownedBy": "Owned by {company}",
     "fullChangelog": "Full changelog",
     "legal": "Legal",
     "legalNavigation": "Legal navigation",
@@ -38,6 +37,7 @@
     "organizerAgreement": "Organizer Agreement",
     "followUs": "Follow Us",
     "copyright": "© {year} {company}. All rights reserved.",
+    "registrationNumber": "SSM No: {number}",
     "versionLabel": "Version {version}: see what changed"
   },
   "NotFound": {

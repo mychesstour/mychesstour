@@ -1,6 +1,5 @@
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { LanguageSwitcher } from "@/components/LanguageSwitcher";
 import {
   FacebookIcon,
   InstagramIcon,
@@ -21,9 +20,15 @@ function releaseLabel(): { text: string; href: string } | null {
   };
 }
 
+const FIRST_YEAR = 2026;
+
+function copyrightYears(): string {
+  const year = new Date().getFullYear();
+  return year > FIRST_YEAR ? `${FIRST_YEAR}-${year}` : String(FIRST_YEAR);
+}
+
 export default function Footer() {
   const t = useTranslations("Footer");
-  const year = new Date().getFullYear();
   const release = releaseLabel();
 
   return (
@@ -34,9 +39,34 @@ export default function Footer() {
             <span className="text--brand">MY Chess Tour</span>
             <p className="text--meta mt-0.5">{t("tagline")}</p>
             <div className="text--meta mt-1 leading-snug italic">
-              <p>{t("ownedBy", { company: COMPANY_NAME })}</p>
-              <p>202603137384 (003854916-A)</p>
+              <p>
+                {t("copyright", {
+                  year: copyrightYears(),
+                  company: COMPANY_NAME,
+                })}
+              </p>
+              <p>{t("registrationNumber", { number: "202603137384" })}</p>
             </div>
+            <p className="text--meta mt-1 flex flex-wrap gap-x-3">
+              {release && (
+                <>
+                  <Link
+                    href={release.href}
+                    className="hover:text-gold-bright transition-colors"
+                    aria-label={t("versionLabel", { version: release.text })}
+                  >
+                    {release.text}
+                  </Link>
+                  <span aria-hidden="true">|</span>
+                </>
+              )}
+              <Link
+                href="/changelogs"
+                className="hover:text-gold-bright transition-colors"
+              >
+                {t("fullChangelog")}
+              </Link>
+            </p>
           </div>
 
           <div className="flex flex-col gap-3">
@@ -93,32 +123,6 @@ export default function Footer() {
             </div>
           </div>
         </div>
-      </div>
-      <div className="border-border border-t-2 py-4">
-        <LanguageSwitcher className="mb-3 justify-center" />
-        <p className="text--meta text-center">
-          {t("copyright", { year, company: COMPANY_NAME })}
-        </p>
-        <p className="text--meta mt-1 flex flex-wrap justify-center gap-x-3">
-          {release && (
-            <>
-              <Link
-                href={release.href}
-                className="hover:text-gold-bright transition-colors"
-                aria-label={t("versionLabel", { version: release.text })}
-              >
-                {release.text}
-              </Link>
-              <span aria-hidden="true">|</span>
-            </>
-          )}
-          <Link
-            href="/changelogs"
-            className="hover:text-gold-bright transition-colors"
-          >
-            {t("fullChangelog")}
-          </Link>
-        </p>
       </div>
     </footer>
   );
