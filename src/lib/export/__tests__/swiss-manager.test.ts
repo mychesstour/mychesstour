@@ -8,6 +8,7 @@ const ALICE: RosterEntry = {
   player_id: "p1",
   first_name: "Alice",
   last_name: "Tan",
+  mct_id: "MY10000123",
   title: "WIM",
   gender: "female",
   date_of_birth: "2008-03-14",
@@ -77,7 +78,7 @@ describe("swissManagerRows", () => {
     ]);
   });
 
-  it("lists a player with no IDs, ratings or title, as unrated", () => {
+  it("lists a player with no national or FIDE ID under their MCT ID, as unrated", () => {
     const [player] = exported({
       national_rating_id: null,
       national_rating: null,
@@ -88,7 +89,7 @@ describe("swissManagerRows", () => {
       is_oku: false,
     });
     expect(player).toMatchObject({
-      ID_No: null,
+      ID_No: "MY10000123",
       Fide_No: null,
       Rtg_Nat: 0,
       Rtg_Int: 0,
@@ -96,6 +97,35 @@ describe("swissManagerRows", () => {
       Sex: null,
       Group: null,
     });
+  });
+
+  it("gives players who share an unconfirmed national ID their MCT IDs", () => {
+    const shared = { national_rating_id: 99, national_rating_verified: false };
+    expect(
+      exported(
+        { ...shared, mct_id: "MY10000001" },
+        { ...shared, mct_id: "MY10000002" },
+        { mct_id: "MY10000003" },
+      ).map((row) => row.ID_No),
+    ).toEqual(["MY10000001", "MY10000002", 1234]);
+  });
+
+  it("lets the player whose shared national ID is confirmed keep it", () => {
+    expect(
+      exported(
+        { national_rating_verified: false, mct_id: "MY10000001" },
+        { national_rating_verified: true, mct_id: "MY10000002" },
+      ).map((row) => row.ID_No),
+    ).toEqual(["MY10000001", 1234]);
+  });
+
+  it("keeps a national ID that only somebody left out of the file shares", () => {
+    expect(
+      exported(
+        { national_rating_verified: false },
+        { national_rating_verified: false, status: "pending_payment" },
+      ).map((row) => row.ID_No),
+    ).toEqual([1234]);
   });
 
   it("leaves out players who haven't paid or were charged back", () => {
