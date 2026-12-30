@@ -17,6 +17,8 @@ import {
   type ApplicationHistoryEntry,
 } from "@/services/organizations/application";
 import type { OrgEntityType } from "@/lib/reference/org-entity";
+import { orgApplyTranslator } from "@/i18n/translator";
+import { documentGuidance } from "@/lib/organizations/document-guidance";
 import { loadPlanHistory } from "@/services/organizations/pricing-plan";
 import PricingPlanCard from "./_components/PricingPlanCard";
 
@@ -307,6 +309,14 @@ export default async function AdminApplicationDetailPage({
             documents,
             history: applicationHistory(applicationRows ?? []),
           } as ApplicationDetail
+        }
+        guidance={
+          application?.entity_type
+            ? documentGuidance(
+                orgApplyTranslator("en"),
+                application.entity_type,
+              )
+            : null
         }
         pricingPlan={
           plans && (

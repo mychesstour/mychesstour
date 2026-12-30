@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import ApplicationDetailClient from "../ApplicationDetailClient";
+import type { DocumentGuidance } from "@/lib/organizations/document-guidance";
 import type { ApplicationDetail, RegistrationNumberMatch } from "../../page";
 
 vi.mock("next/navigation", () => ({
@@ -11,7 +12,10 @@ vi.mock("next/navigation", () => ({
 
 afterEach(cleanup);
 
-function renderWith(matches: RegistrationNumberMatch[]) {
+function renderWith(
+  matches: RegistrationNumberMatch[],
+  guidance: DocumentGuidance | null = null,
+) {
   const application: ApplicationDetail = {
     id: "org-1",
     name: "Kelab Catur",
@@ -33,7 +37,9 @@ function renderWith(matches: RegistrationNumberMatch[]) {
     documents: [],
     history: [],
   };
-  render(<ApplicationDetailClient application={application} />);
+  render(
+    <ApplicationDetailClient application={application} guidance={guidance} />,
+  );
 }
 
 describe("registration number warning", () => {
@@ -65,5 +71,24 @@ describe("registration number warning", () => {
   it("shows nothing without a match", () => {
     renderWith([]);
     expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("document guidance", () => {
+  it("shows what the applicant was asked for, next to the documents", () => {
+    renderWith([], {
+      required: "ROS registration certificate",
+      helpful: "authorization letter from the president",
+    });
+    expect(screen.getByText("ROS registration certificate")).toBeDefined();
+    expect(
+      screen.getByText("authorization letter from the president"),
+    ).toBeDefined();
+  });
+
+  it("leaves out the helpful documents when there are none", () => {
+    renderWith([], { required: "MyKad or passport", helpful: null });
+    expect(screen.getByText("MyKad or passport")).toBeDefined();
+    expect(screen.queryByText("Also Helpful")).toBeNull();
   });
 });

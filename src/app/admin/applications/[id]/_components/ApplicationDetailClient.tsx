@@ -14,6 +14,7 @@ import type {
   PlayerProfile,
   RegistrationNumberMatch,
 } from "../page";
+import type { DocumentGuidance } from "@/lib/organizations/document-guidance";
 import { ORG_ENTITY_LABELS } from "@/lib/reference/org-entity";
 
 const ENTITY_LABELS: Record<string, string> = ORG_ENTITY_LABELS;
@@ -192,11 +193,13 @@ function getPlayerProfile(
 
 interface Props {
   application: ApplicationDetail;
+  guidance?: DocumentGuidance | null;
   pricingPlan?: React.ReactNode;
 }
 
 export default function ApplicationDetailClient({
   application,
+  guidance,
   pricingPlan,
 }: Props) {
   const router = useRouter();
@@ -537,6 +540,12 @@ export default function ApplicationDetailClient({
               <span className="text-text-muted">Not given</span>
             )}
           </DetailRow>
+          {guidance && (
+            <DetailRow label="Required">{guidance.required}</DetailRow>
+          )}
+          {guidance?.helpful && (
+            <DetailRow label="Also Helpful">{guidance.helpful}</DetailRow>
+          )}
           <DetailRow label="Documents">
             {application.documents.length === 0 ? (
               <span className="text-text-muted">
