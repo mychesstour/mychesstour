@@ -5,9 +5,9 @@
 --   * review_tournament_reschedule refuses a request that no longer applies,
 --     moves the dates, deadline, early close and fee validity together, opens
 --     a choice for each confirmed paid player, and sets the choice deadline
---   * choose_reschedule_option: keep, then refund (queued, registration
---     withdrawn, seat freed), refused after a refund, for a stranger, and
---     after the deadline
+--   * choose_reschedule_options: a refund (queued, registration withdrawn,
+--     seat freed), refused for a stranger, a second time, and after the
+--     deadline
 --   * the refund sweep's work list picks up a reschedule refund on a live
 --     tournament, and an open choice blocks payouts
 --
@@ -17,6 +17,15 @@
 -- =============================================================================
 
 BEGIN;
+
+-- The payer's answer for a checkout with one player.
+CREATE FUNCTION pg_temp.choose(p_reg uuid, p_actor uuid, p_choice text) RETURNS jsonb
+LANGUAGE sql AS $$
+  SELECT choose_reschedule_options(p.checkout_attempt_id, p_actor,
+    jsonb_build_array(jsonb_build_object('registration_id', p_reg, 'choice', p_choice)))
+  FROM registrations r JOIN payments p ON p.id = r.current_payment_id
+  WHERE r.id = p_reg;
+$$;
 
 DO $$
 DECLARE
@@ -289,23 +298,17 @@ BEGIN
   END IF;
   RAISE NOTICE 'R6 PASS — the choice closes at the new start when that is sooner';
 
-  -- ===== R7: keep, then refund ==============================================
+  -- ===== R7: a refund =======================================================
   BEGIN
-    PERFORM choose_reschedule_option(v_reg_a, v_stranger, 'refund');
+    PERFORM pg_temp.choose(v_reg_a, v_stranger, 'refund');
     RAISE EXCEPTION 'R7 FAIL: a stranger chose for A';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM <> 'RESCHEDULE_CHOICE_FORBIDDEN' THEN RAISE; END IF;
   END;
 
-  v_res := choose_reschedule_option(v_reg_a, v_user_a, 'keep');
-  IF (SELECT choice FROM tournament_reschedule_responses WHERE registration_id = v_reg_a) <> 'keep'
-     OR (SELECT status FROM registrations WHERE id = v_reg_a) <> 'confirmed' THEN
-    RAISE EXCEPTION 'R7 FAIL: keep was not recorded, or changed the registration';
-  END IF;
-
   v_seats := count_taken_seats(v_t);
-  v_res := choose_reschedule_option(v_reg_a, v_user_a, 'refund');
-  v_refund := (v_res->>'refund_id')::integer;
+  v_res := pg_temp.choose(v_reg_a, v_user_a, 'refund');
+  SELECT refund_id INTO v_refund FROM tournament_reschedule_responses WHERE registration_id = v_reg_a;
   IF v_refund IS NULL
      OR (SELECT p.gross_amount_cents FROM refunds f JOIN payments p ON p.id = f.payment_id WHERE f.id = v_refund) <> v_gross
      OR (SELECT reason FROM refunds WHERE id = v_refund) <> 'tournament_rescheduled'
@@ -320,13 +323,13 @@ BEGIN
     RAISE EXCEPTION 'R7 FAIL: the seat was not freed (% then %)', v_seats, count_taken_seats(v_t);
   END IF;
   BEGIN
-    PERFORM choose_reschedule_option(v_reg_a, v_user_a, 'keep');
-    RAISE EXCEPTION 'R7 FAIL: a refunded player changed their choice';
+    PERFORM pg_temp.choose(v_reg_a, v_user_a, 'keep');
+    RAISE EXCEPTION 'R7 FAIL: a choice was changed';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
-    IF SQLERRM <> 'RESCHEDULE_CHOICE_CLOSED: already_refunded' THEN RAISE; END IF;
+    IF SQLERRM <> 'RESCHEDULE_CHOICE_CLOSED: already_answered' THEN RAISE; END IF;
   END;
   BEGIN
-    PERFORM choose_reschedule_option(v_reg_c, v_user_c, 'refund');
+    PERFORM pg_temp.choose(v_reg_c, v_user_c, 'refund');
     RAISE EXCEPTION 'R7 FAIL: an unpaid registration was given a choice';
   EXCEPTION WHEN SQLSTATE 'P0002' THEN
     NULL;
@@ -337,7 +340,7 @@ BEGIN
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM NOT LIKE 'ALREADY_REGISTERED:%' THEN RAISE; END IF;
   END;
-  RAISE NOTICE 'R7 PASS — keep can become refund, and a refund withdraws the player for good';
+  RAISE NOTICE 'R7 PASS — a refund withdraws the player for good, and a choice is final';
 
   -- ===== R8: the sweep fires it on a live tournament ========================
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE checkout_refund_id = test.checkout_refund(v_refund)) THEN
@@ -353,7 +356,7 @@ BEGIN
   UPDATE tournament_reschedule_requests SET choice_deadline = now() - interval '1 second'
     WHERE tournament_id = v_t AND status = 'approved';
   BEGIN
-    PERFORM choose_reschedule_option(v_reg_b, v_user_b, 'refund');
+    PERFORM pg_temp.choose(v_reg_b, v_user_b, 'refund');
     RAISE EXCEPTION 'R9 FAIL: a choice was taken after the deadline';
   EXCEPTION WHEN SQLSTATE 'P0001' THEN
     IF SQLERRM <> 'RESCHEDULE_CHOICE_CLOSED: deadline_passed' THEN RAISE; END IF;
