@@ -79,13 +79,13 @@ export default function TournamentsClient({ tournaments, now }: Props) {
       // Rating
       if (ratings.length > 0) {
         const matchFide = ratings.includes("fide") && tournament.is_fide_rated;
-        const matchMcf =
-          ratings.includes("mcf") && tournament.is_national_rated;
+        const matchNational =
+          ratings.includes("national") && tournament.is_national_rated;
         const matchUnrated =
           ratings.includes("unrated") &&
           !tournament.is_fide_rated &&
           !tournament.is_national_rated;
-        if (!matchFide && !matchMcf && !matchUnrated) return false;
+        if (!matchFide && !matchNational && !matchUnrated) return false;
       }
 
       // Date — "YYYY-MM-DD" strings compare chronologically as strings, so the

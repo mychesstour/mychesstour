@@ -404,6 +404,7 @@ export default function RegisterForm({
         optional: optionalFields,
         dateOfBirth: profiles[player.id]?.date_of_birth ?? null,
         nationality: profiles[player.id]?.nationality ?? null,
+        ratingCountry: tournament.venue.country,
       }),
     );
 

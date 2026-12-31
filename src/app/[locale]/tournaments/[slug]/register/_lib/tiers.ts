@@ -18,8 +18,7 @@ import { nationalityMatches } from "@/lib/reference/countries";
 import type { PlayerProfile } from "../types";
 import type { CompletableField, IdField } from "./details";
 
-type IneligibilityKey =
-  keyof (typeof messages)["Register"]["ineligible"];
+type IneligibilityKey = keyof (typeof messages)["Register"]["ineligible"];
 
 export interface Ineligibility {
   key: IneligibilityKey;
@@ -111,7 +110,7 @@ export function checkHardEligibility(
               min: ratingMin ?? 0,
               list: rating.isFideRated
                 ? "fide"
-                : rating.isMcfRated
+                : rating.isNationalRated
                   ? "national"
                   : "either",
               format: ratingListForFormat(rating.formatType),
@@ -171,7 +170,7 @@ export function ratingContextOf(tournament: TournamentDetail): RatingContext {
   return {
     formatType: tournament.format.type,
     isFideRated: tournament.is_fide_rated,
-    isMcfRated: tournament.is_national_rated,
+    isNationalRated: tournament.is_national_rated,
   };
 }
 

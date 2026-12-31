@@ -69,14 +69,12 @@ describe("ratingColumnsOf", () => {
         fide_rating_verified: true,
         fide,
         fide_player,
-        mcf: { rating: 1900 },
       }),
     ).toEqual({
       title: "FM",
       fide_standard_rating: 2100,
       fide_rapid_rating: 2050,
       fide_blitz_rating: null,
-      national_rating: 1900,
     });
   });
 
@@ -89,14 +87,12 @@ describe("ratingColumnsOf", () => {
           fide_rating_verified: true,
           fide,
           fide_player: record,
-          mcf: { rating: 1900 },
         }),
       ).toEqual({
         title: null,
         fide_standard_rating: null,
         fide_rapid_rating: null,
         fide_blitz_rating: null,
-        national_rating: 1900,
       });
     }
   });
@@ -119,7 +115,6 @@ describe("ratingColumnsOf", () => {
       fide_standard_rating: null,
       fide_rapid_rating: null,
       fide_blitz_rating: null,
-      national_rating: null,
     };
     expect(
       ratingColumnsOf({
@@ -128,7 +123,6 @@ describe("ratingColumnsOf", () => {
         fide_rating_verified: true,
         fide: null,
         fide_player: null,
-        mcf: null,
       }),
     ).toEqual(empty);
     expect(ratingColumnsOf(null)).toEqual(empty);

@@ -19,7 +19,7 @@ organizers receive about a player.
 `loadRoster` (`src/services/registrations/roster.ts`) is the one source for
 both the manage page and the export, so they always agree on who's on it.
 
-- **Only what the policy lists**: name, title, FIDE and MCF ids and ratings,
+- **Only what the policy lists**: name, title, FIDE and national ids and ratings,
   gender, date of birth, nationality and whether the player is verified OKU,
   plus the registration's own fields. Never contact details. OKU is true only
   for a verified card; a pending or rejected application reads as false, so an

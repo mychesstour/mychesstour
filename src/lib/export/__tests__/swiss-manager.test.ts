@@ -99,7 +99,7 @@ describe("swissManagerRows", () => {
     });
   });
 
-  it("gives players who share an unconfirmed national ID their MCT IDs", () => {
+  it("gives players who share an unconfirmed national rating ID their MCT IDs", () => {
     const shared = { national_rating_id: 99, national_rating_verified: false };
     expect(
       exported(
@@ -110,7 +110,7 @@ describe("swissManagerRows", () => {
     ).toEqual(["MY10000001", "MY10000002", 1234]);
   });
 
-  it("lets the player whose shared national ID is confirmed keep it", () => {
+  it("lets the player whose shared national rating ID is confirmed keep it", () => {
     expect(
       exported(
         { national_rating_verified: false, mct_id: "MY10000001" },
@@ -119,7 +119,7 @@ describe("swissManagerRows", () => {
     ).toEqual(["MY10000001", 1234]);
   });
 
-  it("keeps a national ID that only somebody left out of the file shares", () => {
+  it("keeps a national rating ID that only somebody left out of the file shares", () => {
     expect(
       exported(
         { national_rating_verified: false },

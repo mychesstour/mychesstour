@@ -156,7 +156,7 @@ export default function WizardShell({
       formatData.maxParticipants === "" ? null : formatData.maxParticipants;
 
     body.is_fide_rated = formatData.fideRated;
-    body.is_national_rated = formatData.mcfRated;
+    body.is_national_rated = formatData.nationalRated;
 
     body.restrictions = toPersistedRestrictions(formatData.restrictions);
 

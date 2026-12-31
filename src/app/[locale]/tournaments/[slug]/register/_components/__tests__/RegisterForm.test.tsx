@@ -71,7 +71,7 @@ function makeTournament(additional: EntryFee[] = []): TournamentDetail {
     id: TOURNAMENT_ID,
     slug: "test-open-2026",
     name: "Test Open 2026",
-    venue: { name: "Chess Club", state: "Selangor" },
+    venue: { name: "Chess Club", state: "Selangor", country: "MY" },
     timezone: "Asia/Kuala_Lumpur",
     start_date: "2026-07-01",
     end_date: "2026-07-02",
@@ -870,7 +870,7 @@ describe("RegisterForm", () => {
       expect(screen.queryByText(/no FIDE/)).toBeNull();
     });
 
-    it("judges an MCF-rated tournament on the national rating", async () => {
+    it("judges a national-rated tournament on the national rating", async () => {
       const { container } = render(
         <RegisterForm
           tournament={{
@@ -1373,7 +1373,7 @@ describe("RegisterForm", () => {
       ).toBeNull();
     });
 
-    it("lets a player without an MCF ID check out of an MCF-rated tournament", async () => {
+    it("lets a player without a national rating ID check out of a national-rated tournament", async () => {
       mockFetch.mockResolvedValueOnce({
         ok: false,
         json: vi.fn().mockResolvedValue({ error: { message: "stop here" } }),
@@ -1385,14 +1385,16 @@ describe("RegisterForm", () => {
           playerProfile={MALE_PROFILE}
         />,
       );
-      expect(screen.getByLabelText("MCF ID (optional)")).toBeDefined();
+      expect(
+        screen.getByLabelText("National rating ID (optional)"),
+      ).toBeDefined();
       await act(async () => {
         fireEvent.click(screen.getByRole("button", { name: "Confirm & Pay" }));
       });
       expect(mockFetch.mock.calls[0][0]).toMatch(/checkout$/);
     });
 
-    it("doesn't check out with an MCF ID typed but not saved", async () => {
+    it("doesn't check out with a national rating ID typed but not saved", async () => {
       render(
         <RegisterForm
           tournament={{ ...makeTournament(), is_national_rated: true }}
@@ -1400,7 +1402,7 @@ describe("RegisterForm", () => {
           playerProfile={MALE_PROFILE}
         />,
       );
-      const input = screen.getByLabelText("MCF ID (optional)");
+      const input = screen.getByLabelText("National rating ID (optional)");
       fireEvent.change(input, { target: { value: "12345" } });
       const pay = () =>
         act(async () => {
@@ -1433,7 +1435,11 @@ describe("RegisterForm", () => {
         />,
       );
       expect(screen.getByLabelText("FIDE ID")).toBeDefined();
-      expect(screen.getByLabelText("MCF ID (optional)")).toBeDefined();
+      expect(
+        screen.getByLabelText("National rating ID (optional)"),
+      ).toBeDefined();
+      expect(screen.getByText("National rating country")).toBeDefined();
+      expect(screen.getByText("Malaysia")).toBeDefined();
       expect(
         screen.queryByRole("button", { name: "Confirm & Pay" }),
       ).toBeNull();

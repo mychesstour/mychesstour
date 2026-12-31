@@ -58,7 +58,7 @@ const INITIAL: PersistedState = {
     registrationDeadline: "2099-08-25T23:59",
     maxParticipants: 150,
     fideRated: false,
-    mcfRated: true,
+    nationalRated: true,
     restrictions: [],
     ageCutoff: "january_1",
     schedule: [],

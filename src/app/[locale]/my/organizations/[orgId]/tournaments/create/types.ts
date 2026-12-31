@@ -91,7 +91,7 @@ export interface FormatData {
   registrationDeadline: string;
   maxParticipants: number | "";
   fideRated: boolean;
-  mcfRated: boolean;
+  nationalRated: boolean;
   restrictions: Restriction[];
   ageCutoff: AgeCutoff;
   schedule: ScheduleRow[];

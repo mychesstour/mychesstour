@@ -30,6 +30,7 @@ import {
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
 import { ratingColumnsOf } from "@/lib/fide/rating";
+import { nationalColumnsFor } from "@/lib/national-ratings/ids";
 
 // Must be a literal — Next statically analyzes this export. Mirrors ONE_DAY_SECONDS (86400).
 export const revalidate = 86400;
@@ -64,12 +65,13 @@ async function fetchTournament(
 async function fetchStartingRank(
   tournamentId: string,
   formatType: string,
+  ratingCountry: string,
 ): Promise<StartingRankPlayer[]> {
   const supabase = await createClient();
   const { data: profiles, error } = await supabase
     .rpc("tournament_starting_list", { p_tournament_id: tournamentId })
     .select(
-      "id, first_name, last_name, fide_id, fide_rating_verified, nationality, national_rating_id, national_rating_verified, gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title), mcf:current_mcf_rating(rating)",
+      "id, first_name, last_name, fide_id, fide_rating_verified, nationality, national_rating_ids:player_national_rating_ids(country, national_rating_id, verified, current:current_national_rating(rating)), gender, fide:current_fide_rating(standard, rapid, blitz), fide_player:fide_players!fide_id(name, title)",
     );
 
   if (error) {
@@ -82,6 +84,10 @@ async function fetchStartingRank(
 
   const players = profiles.map((profile) => {
     const ratings = ratingColumnsOf(profile);
+    const national = nationalColumnsFor(
+      profile.national_rating_ids,
+      ratingCountry,
+    );
     const standard = ratings.fide_standard_rating;
     const rapid = ratings.fide_rapid_rating;
     const blitz = ratings.fide_blitz_rating;
@@ -98,10 +104,10 @@ async function fetchStartingRank(
       title: ratings.title,
       fide_id: profile.fide_rating_verified ? profile.fide_id : null,
       fide_rating,
-      national_rating: ratings.national_rating,
+      national_rating: national.national_rating,
       nationality: profile?.nationality ?? null,
-      national_rating_id: profile.national_rating_verified
-        ? profile.national_rating_id
+      national_rating_id: national.national_rating_verified
+        ? national.national_rating_id
         : null,
       gender: profile?.gender ?? null,
     };
@@ -110,15 +116,16 @@ async function fetchStartingRank(
   players.sort((a, b) => {
     const hasFideA = a.fide_rating != null;
     const hasFideB = b.fide_rating != null;
-    const hasMcfA = a.national_rating != null;
-    const hasMcfB = b.national_rating != null;
+    const hasNationalA = a.national_rating != null;
+    const hasNationalB = b.national_rating != null;
 
     if (hasFideA && hasFideB) return b.fide_rating! - a.fide_rating!;
     if (hasFideA) return -1;
     if (hasFideB) return 1;
-    if (hasMcfA && hasMcfB) return b.national_rating! - a.national_rating!;
-    if (hasMcfA) return -1;
-    if (hasMcfB) return 1;
+    if (hasNationalA && hasNationalB)
+      return b.national_rating! - a.national_rating!;
+    if (hasNationalA) return -1;
+    if (hasNationalB) return 1;
     return a.name.localeCompare(b.name);
   });
 
@@ -174,7 +181,7 @@ export async function generateMetadata({
       state: tournament.venue.state,
       start: startDate,
       end: endDate,
-    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_national_rated ? t("metaMcf") : ""}`;
+    })}${tournament.is_fide_rated ? t("metaFide") : ""}${tournament.is_national_rated ? t("metaNational") : ""}`;
 
   const ogTitle = `${tournament.name} | MY Chess Tour`;
 
@@ -276,7 +283,11 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
   const listIsOpen = registrationClosed || isAtCapacity || isConfirmed;
   const visiblePlayers =
     listIsOpen || claims
-      ? await fetchStartingRank(tournamentId, tournament.format.type)
+      ? await fetchStartingRank(
+          tournamentId,
+          tournament.format.type,
+          tournament.venue.country,
+        )
       : [];
   const canViewStartingRank = listIsOpen || visiblePlayers.length > 0;
   const startingRank = canViewStartingRank ? visiblePlayers : null;

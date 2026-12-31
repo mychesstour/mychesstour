@@ -1,17 +1,19 @@
 -- =============================================================================
--- Regression test: FIDE and national (MCF) ratings by month (#1005).
+-- Regression test: FIDE and national ratings by month (#1005).
 --
 -- Covers:
 --   R1  two syncs in one month leave one row with the later values; a sync in
 --       the next month adds a row
 --   R2  current_fide_ratings / current_national_ratings and the computed
---       relationships current_fide_rating / current_mcf_rating return the
+--       relationships current_fide_rating / current_national_rating return the
 --       latest month
 --   R3  the CHECKs (positive ids and ratings, month on its first day), and a
 --       FIDE rating needs FIDE's record in fide_players
 --   R4  clients can read the tables and views but not write them
 --   R5  players carries no rating columns, no stored FIDE name check (the
---       readers match the name against fide_players, #1082) and no mcf_id
+--       readers match the name against fide_players, #1082) and no national
+--       id, which is in player_national_rating_ids (#1247); and nothing in the
+--       database is named after one federation
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. Runs inside a transaction that ROLLBACKs and keeps
@@ -60,6 +62,7 @@ DECLARE
   v_player  players;
   v_this    date := date_trunc('month', current_date::timestamp)::date;
   v_next    date := (date_trunc('month', current_date::timestamp) + interval '1 month')::date;
+  v_id      player_national_rating_ids;
   v_row     fide_ratings;
   v_failed  boolean;
 BEGIN
@@ -98,21 +101,23 @@ BEGIN
   END IF;
 
   v_user := test.account('rh-player@test.local', 'Rh', 'Player');
-  UPDATE players SET fide_id = 900001, fide_rating_verified = true, national_rating_id = 700001, national_rating_country = 'MY',
-                     national_rating_verified = true
+  UPDATE players SET fide_id = 900001, fide_rating_verified = true
    WHERE user_id = v_user
     RETURNING * INTO v_player;
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
+  VALUES (v_player.id, 'MY', 700001, true)
+    RETURNING * INTO v_id;
   IF (SELECT standard FROM current_fide_rating(v_player)) <> 1540
      OR (SELECT count(*) FROM current_fide_rating(v_player)) <> 1
-     OR (SELECT rating FROM current_mcf_rating(v_player)) <> 1250 THEN
+     OR (SELECT rating FROM current_national_rating(v_id)) <> 1250 THEN
     RAISE EXCEPTION 'R2 FAIL: the computed relationships are not the latest month';
   END IF;
-  UPDATE players SET fide_id = NULL, fide_rating_verified = false, national_rating_id = NULL, national_rating_country = NULL,
-                     national_rating_verified = false
+  UPDATE players SET fide_id = NULL, fide_rating_verified = false
    WHERE id = v_player.id
     RETURNING * INTO v_player;
-  IF EXISTS (SELECT 1 FROM current_fide_rating(v_player)) OR EXISTS (SELECT 1 FROM current_mcf_rating(v_player)) THEN
-    RAISE EXCEPTION 'R2 FAIL: a profile with no ids has ratings';
+  UPDATE player_national_rating_ids SET country = 'SG' WHERE player_id = v_player.id RETURNING * INTO v_id;
+  IF EXISTS (SELECT 1 FROM current_fide_rating(v_player)) OR EXISTS (SELECT 1 FROM current_national_rating(v_id)) THEN
+    RAISE EXCEPTION 'R2 FAIL: a profile with no FIDE id, or the same number in another country, has a rating';
   END IF;
   RAISE NOTICE 'R2 PASS — the views and computed relationships give the latest month';
 
@@ -131,16 +136,16 @@ BEGIN
     format('INSERT INTO fide_ratings (id, month) VALUES (900002, %L)', v_this + 3));
   PERFORM pg_temp.expect_check('R3 zero FIDE rating', 'chk_fide_ratings_positive',
     format('INSERT INTO fide_ratings (id, month, blitz) VALUES (900002, %L, 0)', v_this));
-  PERFORM pg_temp.expect_check('R3 zero MCF id', 'chk_national_players_id_positive',
+  PERFORM pg_temp.expect_check('R3 zero national rating id', 'chk_national_players_id_positive',
     'INSERT INTO national_players (id, country, name) VALUES (0, ''MY'', ''Zero'')');
   BEGIN
     INSERT INTO national_ratings (id, country, month) VALUES (700003, 'MY', v_this);
-    RAISE EXCEPTION 'R3 FAIL: a rating was stored for a national id with no national_players row';
+    RAISE EXCEPTION 'R3 FAIL: a rating was stored for a national rating id with no national_players row';
   EXCEPTION WHEN foreign_key_violation THEN NULL;
   END;
-  PERFORM pg_temp.expect_check('R3 MCF mid-month', 'chk_national_ratings_month_first_day',
+  PERFORM pg_temp.expect_check('R3 national mid-month', 'chk_national_ratings_month_first_day',
     format('INSERT INTO national_ratings (id, country, month) VALUES (700002, ''MY'', %L)', v_this + 3));
-  PERFORM pg_temp.expect_check('R3 zero MCF rating', 'chk_national_ratings_positive',
+  PERFORM pg_temp.expect_check('R3 zero national rating', 'chk_national_ratings_positive',
     format('INSERT INTO national_ratings (id, country, month, rating) VALUES (700002, ''MY'', %L, 0)', v_this));
   RAISE NOTICE 'R3 PASS — ids and ratings positive, month on its first day, FIDE id known';
 
@@ -167,11 +172,18 @@ BEGIN
     SELECT 1 FROM pg_attribute
     WHERE attrelid = 'players'::regclass AND NOT attisdropped
       AND attname IN ('fide_standard_rating', 'fide_rapid_rating', 'fide_blitz_rating', 'title', 'national_rating',
-                      'fide_name_verified', 'fide_verified_name', 'fide_rating_synced_at', 'mcf_id')
+                      'fide_name_verified', 'fide_verified_name', 'fide_rating_synced_at', 'mcf_id',
+                      'national_rating_id', 'national_rating_country', 'national_rating_verified')
   ) THEN
     RAISE EXCEPTION 'R5 FAIL: players still has rating columns';
   END IF;
-  RAISE NOTICE 'R5 PASS — players keeps only the ids';
+  IF EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname ILIKE '%mcf%')
+     OR EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND policyname ILIKE '%mcf%')
+     OR EXISTS (SELECT 1 FROM information_schema.columns
+                 WHERE table_schema = 'public' AND (table_name ILIKE '%mcf%' OR column_name ILIKE '%mcf%')) THEN
+    RAISE EXCEPTION 'R5 FAIL: a function, policy, table or column is named after one federation';
+  END IF;
+  RAISE NOTICE 'R5 PASS — players keeps only the FIDE id';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

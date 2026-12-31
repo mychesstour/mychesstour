@@ -67,6 +67,13 @@ describe("placeholders", () => {
 });
 
 describe("message catalogues", () => {
+  it("say national federation, never MCF", () => {
+    const naming = [...english, ...malay].filter(([key, text]) =>
+      /mcf/i.test(key + text),
+    );
+    expect(naming).toEqual([]);
+  });
+
   it("have the same keys in English and Bahasa Malaysia", () => {
     expect([...malay.keys()].sort()).toEqual([...english.keys()].sort());
   });

@@ -10,7 +10,8 @@
 --   R3  a closed account can't claim
 --   A1  approving links the account to the old record, keeps its id, details
 --       and entries, and moves the newer record's entry, prize, Terms, card,
---       consent, helper and gaps in the details onto it
+--       consent, helper and gaps in the details onto it, and its national rating ids
+--       for the countries the old record has none for
 --   A2  an approval is refused without the permission, when already reviewed,
 --       when somebody acts for the player again, when both hold an entry in one
 --       tournament, and when a file changed
@@ -129,6 +130,9 @@ BEGIN
   VALUES (v_guardian, v_old, 'other', 'authorised', 'guardian_attestation', 'revoked', now()),
          (v_user, v_old, 'other', 'authorised', 'guardian_attestation', 'revoked', now());
 
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
+  VALUES (v_old, 'MY', 1, false), (v_new, 'MY', 2, false), (v_new, 'SG', 77, true);
+
   -- ===== A2 ===============================================================
   PERFORM pg_temp.refused(format('SELECT approve_profile_claim(%L, %L, %L, %L)', v_req, v_guardian, v_oku,
     'players/' || v_new || '/me.png'), 'FORBIDDEN');
@@ -157,6 +161,12 @@ BEGIN
      OR v_row.nationality <> 'MY' OR v_row.id_hash <> v_hash OR v_row.contact_email IS NOT NULL
      OR v_row.avatar_path <> 'players/' || v_old || '/me.png' THEN
     RAISE EXCEPTION 'A1 FAIL: the old record holds %', v_row;
+  END IF;
+
+  SELECT string_agg(country || national_rating_id || verified, ',' ORDER BY country) INTO v_hash
+  FROM player_national_rating_ids WHERE player_id = v_old;
+  IF v_hash IS DISTINCT FROM 'MY1false,SG77true' THEN
+    RAISE EXCEPTION 'A1 FAIL: the old record''s national rating ids are %', v_hash;
   END IF;
 
   SELECT count(*) INTO v_count FROM registrations WHERE id IN (v_r_old, v_r_new) AND player_id = v_old;

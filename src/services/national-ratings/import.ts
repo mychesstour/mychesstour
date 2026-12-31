@@ -3,7 +3,7 @@ import {
   toCalendarDateInTimeZone,
 } from "@/lib/tournaments/datetime";
 import { matchesNationalName } from "@/lib/fide/name";
-import { MCF_COUNTRY } from "@/lib/reference/mcf";
+import { MCF_COUNTRY } from "@/lib/reference/national-ratings";
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { fetchMcfRatingList, type NationalListPlayer } from "./mcf";
 
@@ -18,21 +18,25 @@ export interface NationalImportResult {
   verified: number;
 }
 
-async function loadUnverifiedPlayers(country: string) {
-  const players = [];
+async function loadUnverifiedIds(country: string) {
+  const ids = [];
   for (let from = 0; ; from += PAGE_SIZE) {
     const { data, error } = await supabaseAdmin
-      .from("players")
-      .select("id, first_name, last_name, national_rating_id")
-      .eq("national_rating_country", country)
-      .eq("national_rating_verified", false)
-      .order("id")
+      .from("player_national_rating_ids")
+      .select(
+        "player_id, national_rating_id, player:players(first_name, last_name)",
+      )
+      .eq("country", country)
+      .eq("verified", false)
+      .order("player_id")
       .range(from, from + PAGE_SIZE - 1);
     if (error) {
-      throw new Error(`Unverified national ids not loaded: ${error.message}`);
+      throw new Error(
+        `Unverified national rating ids not loaded: ${error.message}`,
+      );
     }
-    players.push(...data);
-    if (data.length < PAGE_SIZE) return players;
+    ids.push(...data);
+    if (data.length < PAGE_SIZE) return ids;
   }
 }
 
@@ -41,22 +45,26 @@ async function verifyListedIds(
   listed: NationalListPlayer[],
 ): Promise<number> {
   const nameById = new Map(listed.map(({ id, name }) => [id, name]));
-  const claims = (await loadUnverifiedPlayers(country)).flatMap(
-    ({ id: player_id, first_name, last_name, national_rating_id: id }) => {
-      const name = id === null ? undefined : nameById.get(id);
+  const claims = (await loadUnverifiedIds(country)).flatMap(
+    ({ player_id, national_rating_id: id, player }) => {
+      const name = nameById.get(id);
       return name !== undefined &&
-        matchesNationalName(first_name, last_name, name)
+        matchesNationalName(player.first_name, player.last_name, name)
         ? [{ player_id, id }]
         : [];
     },
   );
   if (claims.length === 0) return 0;
 
-  const { data, error } = await supabaseAdmin.rpc("verify_national_ids", {
-    p_country: country,
-    p_claims: claims,
-  });
-  if (error) throw new Error(`National ids not verified: ${error.message}`);
+  const { data, error } = await supabaseAdmin.rpc(
+    "verify_national_rating_ids",
+    {
+      p_country: country,
+      p_claims: claims,
+    },
+  );
+  if (error)
+    throw new Error(`National rating ids not verified: ${error.message}`);
   return data;
 }
 

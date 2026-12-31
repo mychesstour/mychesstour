@@ -254,7 +254,11 @@ async function loadTournamentManageData(
     return internalError(`failed to load tournament ${id}`, tErr);
   }
 
-  const roster = await loadRoster(id, tournament.time_control_category);
+  const roster = await loadRoster(
+    id,
+    tournament.time_control_category,
+    tournament.venue_country,
+  );
   if (!roster.ok) {
     return internalError(
       `failed to load ${roster.context} for ${id}`,

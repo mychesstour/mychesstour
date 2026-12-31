@@ -9,6 +9,7 @@ export type ApiResult<T> =
       ok: false;
       error: string | null;
       code?: string;
+      country?: string;
       fallback: ApiFailure;
     };
 
@@ -46,6 +47,7 @@ async function send<T>(
         ok: false,
         error: json?.error?.message ?? null,
         code: json?.error?.code,
+        country: json?.error?.country,
         fallback,
       };
     }

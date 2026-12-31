@@ -53,7 +53,7 @@ const TOURNAMENT: TournamentDetailType = {
   slug: "kl-open",
   name: "KL Open 2026",
   description: "Annual rapid championship.",
-  venue: { name: "Dewan Bandaraya", state: "W.P. Kuala Lumpur" },
+  venue: { name: "Dewan Bandaraya", state: "W.P. Kuala Lumpur", country: "MY" },
   timezone: "Asia/Kuala_Lumpur",
   start_date: "2027-06-01",
   age_cutoff: null,

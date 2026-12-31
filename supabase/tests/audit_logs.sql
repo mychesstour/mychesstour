@@ -43,6 +43,7 @@ BEGIN
     ('user_global_roles', 'user_id'),
     ('players', ''),
     ('player_details', 'player_id'),
+    ('player_national_rating_ids', 'player_id'),
     ('oku_verifications', 'player_id'),
     ('guardianships', ''),
     ('helper_invitations', ''),
@@ -82,7 +83,7 @@ BEGIN
     RAISE EXCEPTION 'L2 FAIL: a row with organization_id was logged under %', v_org_id;
   END IF;
   IF EXISTS (SELECT 1 FROM audit_logs
-              WHERE table_name IN ('users', 'players', 'player_details')
+              WHERE table_name IN ('users', 'players', 'player_details', 'player_national_rating_ids')
                 AND record_id IN (v_ana::text, test.pid(v_ana)::text)
                 AND organization_id IS NOT NULL) THEN
     RAISE EXCEPTION 'L2 FAIL: a person''s row was logged under an organization';
@@ -92,6 +93,7 @@ BEGIN
   -- ===== L3 ===============================================================
   UPDATE players SET nationality = 'MY' WHERE id = test.pid(v_ana);
   UPDATE player_details SET date_of_birth = DATE '1990-02-02' WHERE player_id = test.pid(v_ana);
+  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id) VALUES (test.pid(v_ana), 'MY', 930000001);
   UPDATE users SET locale = 'ms' WHERE id = v_ana;
   UPDATE players SET nationality = 'MY' WHERE id = test.pid(v_ben);
 
@@ -100,7 +102,7 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_count FROM audit_logs
    WHERE (table_name = 'users' AND record_id = v_ana::text)
-      OR (table_name IN ('players', 'player_details') AND record_id = test.pid(v_ana)::text);
+      OR (table_name IN ('players', 'player_details', 'player_national_rating_ids') AND record_id = test.pid(v_ana)::text);
   RESET ROLE;
   IF v_count < 3 THEN
     RAISE EXCEPTION 'L3 FAIL: Ana sees % of her own audit rows', v_count;

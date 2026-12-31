@@ -25,6 +25,7 @@ function section(changes: Partial<DetailsSection>): DetailsSection {
     optional: [],
     dateOfBirth: null,
     nationality: null,
+    ratingCountry: "MY",
     ...changes,
   };
 }
@@ -259,11 +260,14 @@ describe("DetailsForm for one player", () => {
     );
   });
 
-  it("saves an unlisted MCF ID after the player confirms the number", async () => {
+  it("saves an unlisted national rating ID after the player confirms the number", async () => {
     mockFetch.mockResolvedValueOnce({
       ok: false,
       json: vi.fn().mockResolvedValue({
-        error: { code: "MCF_ID_UNLISTED", message: "Please check the number." },
+        error: {
+          code: "NATIONAL_RATING_ID_UNLISTED",
+          message: "Please check the number.",
+        },
       }),
     });
     const onSaved = vi.fn();
@@ -281,7 +285,7 @@ describe("DetailsForm for one player", () => {
       });
 
     fireEvent.change(input, { target: { value: "261200098" } });
-    await save("Save MCF ID");
+    await save("Save national rating ID");
     expect(screen.getByText("Please check the number.")).toBeDefined();
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.getByRole("button", { name: keep })).toBeDefined();
@@ -292,8 +296,9 @@ describe("DetailsForm for one player", () => {
     fireEvent.change(input, { target: { value: "261200098" } });
     await save(keep);
     expect(JSON.parse(mockFetch.mock.calls[1][1].body)).toEqual({
-      national_rating_id: 261200098,
-      accept_unlisted_national_rating_id: true,
+      national_rating_ids: [
+        { country: "MY", national_rating_id: 261200098, accept_unlisted: true },
+      ],
     });
     expect(onSaved).toHaveBeenCalledWith(
       {
@@ -305,7 +310,7 @@ describe("DetailsForm for one player", () => {
     );
   });
 
-  it("saves unlisted FIDE and MCF IDs once the player confirms each number", async () => {
+  it("saves unlisted FIDE and national rating IDs once the player confirms each number", async () => {
     const refuse = (code: string) =>
       mockFetch.mockResolvedValueOnce({
         ok: false,
@@ -325,11 +330,11 @@ describe("DetailsForm for one player", () => {
         fireEvent.click(screen.getByRole("button", { name }));
       });
     const keep = "The number is right, save it";
-    const [fide, mcf] = screen.getAllByRole("textbox");
+    const [fide, national] = screen.getAllByRole("textbox");
     fireEvent.change(fide, { target: { value: "35700001" } });
-    fireEvent.change(mcf, { target: { value: "261200098" } });
+    fireEvent.change(national, { target: { value: "261200098" } });
 
-    refuse("MCF_ID_UNLISTED");
+    refuse("NATIONAL_RATING_ID_UNLISTED");
     await save("Save & Continue");
     refuse("FIDE_ID_UNLISTED");
     await save(keep);
@@ -340,8 +345,9 @@ describe("DetailsForm for one player", () => {
     expect(JSON.parse(mockFetch.mock.calls[2][1].body)).toEqual({
       fide_id: 35700001,
       accept_unlisted_fide_id: true,
-      national_rating_id: 261200098,
-      accept_unlisted_national_rating_id: true,
+      national_rating_ids: [
+        { country: "MY", national_rating_id: 261200098, accept_unlisted: true },
+      ],
     });
     expect(onSaved).toHaveBeenCalledWith(
       {
@@ -470,7 +476,7 @@ describe("DetailsForm for one player", () => {
   });
 });
 
-describe("an optional MCF ID", () => {
+describe("an optional national rating ID", () => {
   it("can only be saved once a number is typed", () => {
     const onOptionalTyped = vi.fn();
     render(
@@ -480,8 +486,10 @@ describe("an optional MCF ID", () => {
         onOptionalTyped={onOptionalTyped}
       />,
     );
-    const save = screen.getByRole("button", { name: "Save MCF ID" });
-    const input = screen.getByLabelText("MCF ID (optional)");
+    const save = screen.getByRole("button", {
+      name: "Save national rating ID",
+    });
+    const input = screen.getByLabelText("National rating ID (optional)");
     expect(save).toHaveProperty("disabled", true);
     fireEvent.change(input, { target: { value: "12345" } });
     expect(save).toHaveProperty("disabled", false);
@@ -533,7 +541,9 @@ describe("an optional MCF ID", () => {
       { target: { value: "12345" } },
     );
     await act(async () => {
-      fireEvent.click(screen.getByRole("button", { name: "Save MCF ID" }));
+      fireEvent.click(
+        screen.getByRole("button", { name: "Save national rating ID" }),
+      );
     });
     expect(mockFetch.mock.calls.map(([url]) => url)).toEqual([
       "/api/v1/me/dependents/aina",

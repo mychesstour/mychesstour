@@ -688,7 +688,7 @@ export default function TournamentManageClient({
                           {p.national_rating_id != null &&
                             !p.national_rating_verified && (
                               <span className="font-lato text-text-muted block text-xs">
-                                {tChess("mcfIdUnconfirmedNote", {
+                                {tChess("nationalRatingIdUnconfirmedNote", {
                                   id: String(p.national_rating_id),
                                 })}
                               </span>

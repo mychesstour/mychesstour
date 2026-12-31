@@ -21,23 +21,23 @@ const CUTOFF = ageCountingOf({
 });
 
 // Which rating list a check reads. A FIDE-rated event is judged on the FIDE
-// list for its format and an MCF-rated one on the national rating, with no
+// list for its format and a national-rated one on the national rating, with no
 // substitution between them; an event rated by neither takes whichever the
 // player has.
 const FIDE = (formatType: string): RatingContext => ({
   formatType,
   isFideRated: true,
-  isMcfRated: false,
+  isNationalRated: false,
 });
-const MCF = (formatType: string): RatingContext => ({
+const NATIONAL = (formatType: string): RatingContext => ({
   formatType,
   isFideRated: false,
-  isMcfRated: true,
+  isNationalRated: true,
 });
 const UNRATED_EVENT = (formatType: string): RatingContext => ({
   formatType,
   isFideRated: false,
-  isMcfRated: false,
+  isNationalRated: false,
 });
 
 // On CUTOFF, DOB_18 yields age 18, DOB_17 yields age 17
@@ -379,7 +379,7 @@ describe("checkRestrictions", () => {
       expect(result).toBeNull();
     });
 
-    it("reads the national rating on an MCF-rated tournament", () => {
+    it("reads the national rating on a national-rated tournament", () => {
       const result = checkRestrictions(
         { max_rating: 1800 },
         makeProfile({
@@ -388,7 +388,7 @@ describe("checkRestrictions", () => {
           fide_blitz_rating: null,
           national_rating: 1900,
         }),
-        MCF("rapid"),
+        NATIONAL("rapid"),
         CUTOFF,
       );
       expect(result!.status).toBe(422);
@@ -758,7 +758,7 @@ describe("checkFeeTierEligibility", () => {
       expect((await result!.json()).error.message).toContain("FIDE standard");
     });
 
-    it("judges an MCF-rated tournament on the national rating", async () => {
+    it("judges a national-rated tournament on the national rating", async () => {
       const profile = makeProfile({
         fide_standard_rating: 1400,
         fide_rapid_rating: null,
@@ -770,7 +770,7 @@ describe("checkFeeTierEligibility", () => {
         feeRow({ max_rating: 1500 }),
         profile,
         CUTOFF,
-        MCF("classical"),
+        NATIONAL("classical"),
       );
       expect(result!.status).toBe(400);
     });
@@ -1062,23 +1062,23 @@ describe("naming the player when a guardian registers them (#714)", () => {
   });
 });
 
-describe("an unconfirmed MCF ID and a maximum rating", () => {
+describe("an unconfirmed national rating ID and a maximum rating", () => {
   it("counts the player as unrated, so the limit lets them in", () => {
     const profile = makeProfile({ national_rating_id: 12345 });
-    const mcfRated = {
+    const nationalRated = {
       formatType: "rapid",
       isFideRated: false,
-      isMcfRated: true,
+      isNationalRated: true,
     };
     expect(
-      checkRestrictions({ max_rating: 1800 }, profile, mcfRated, CUTOFF),
+      checkRestrictions({ max_rating: 1800 }, profile, nationalRated, CUTOFF),
     ).toBeNull();
     expect(
       checkFeeTierEligibility(
         feeRow({ max_rating: 1800 }),
         profile,
         CUTOFF,
-        mcfRated,
+        nationalRated,
       ),
     ).toBeNull();
   });

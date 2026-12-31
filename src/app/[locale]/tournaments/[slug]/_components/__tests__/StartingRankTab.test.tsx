@@ -201,7 +201,7 @@ describe("player table", () => {
     expect(alice.indexOf(">2100<")).toBeLessThan(alice.indexOf(">10001<"));
   });
 
-  it("leaves MCF IDs and ratings out when the tournament isn't MCF-rated", () => {
+  it("leaves national rating IDs and ratings out when the tournament isn't national-rated", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -240,7 +240,7 @@ describe("player table", () => {
     expect(html).toContain("2100");
   });
 
-  it("renders MCF rating value for player with national_rating", () => {
+  it("renders national rating value for player with national_rating", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -282,7 +282,7 @@ describe("player table", () => {
     expect(html).not.toContain("123456");
   });
 
-  it("renders MCF ID when present", () => {
+  it("renders national rating ID when present", () => {
     const html = render({
       startingRank: samplePlayers,
       canViewStartingRank: true,
@@ -338,7 +338,7 @@ describe("player table", () => {
     const t = malayTranslator("StartingRank");
     expect(t("fideId")).toBe("ID FIDE");
     expect(t("fideRating")).toBe("RTG FIDE");
-    expect(t("nationalId")).toBe("ID NAT");
+    expect(t("nationalRatingId")).toBe("ID NAT");
     expect(t("nationalRating")).toBe("RTG NAT");
   });
 

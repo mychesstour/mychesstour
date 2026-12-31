@@ -308,7 +308,7 @@ describe("generateMetadata", () => {
     });
   });
 
-  it("builds auto description with FIDE and MCF labels when both are rated", async () => {
+  it("builds auto description with FIDE and national labels when both are rated", async () => {
     mockCallRoute.mockResolvedValue({
       ok: true,
       json: async () =>
@@ -325,7 +325,7 @@ describe("generateMetadata", () => {
     });
 
     expect(result.description).toContain(" FIDE rated.");
-    expect(result.description).toContain(" MCF rated.");
+    expect(result.description).toContain(" National rated.");
   });
 
   it("builds auto description without rating labels when neither is rated", async () => {
@@ -345,7 +345,7 @@ describe("generateMetadata", () => {
     });
 
     expect(result.description).not.toContain("FIDE rated");
-    expect(result.description).not.toContain("MCF rated");
+    expect(result.description).not.toContain("National rated");
   });
 
   it("includes openGraph article type and twitter summary card when tournament exists", async () => {
@@ -490,9 +490,15 @@ describe("fetchStartingRank coverage", () => {
             title: "FM",
             fide_id: 111,
             fide_rating: { rapid: 1800, standard: 1850 },
-            national_rating: null,
             nationality: "Malaysia",
-            national_rating_id: 9001,
+            national_rating_ids: [
+              {
+                country: "MY",
+                national_rating_id: 9001,
+                verified: true,
+                current: { rating: null },
+              },
+            ],
             gender: "male",
           },
         ],
@@ -522,9 +528,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: { blitz: 1600 },
-            national_rating: null,
             nationality: null,
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
         ],
@@ -554,9 +559,15 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: 1200,
             nationality: "Singapore",
-            national_rating_id: null,
+            national_rating_ids: [
+              {
+                country: "MY",
+                national_rating_id: 9002,
+                verified: true,
+                current: { rating: 1200 },
+              },
+            ],
             gender: "female",
           },
         ],
@@ -566,7 +577,7 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("sorts FIDE-rated players first, MCF-only second, then unrated alphabetically", async () => {
+  it("sorts FIDE-rated players first, national-only second, then unrated alphabetically", async () => {
     sessionRpc.mockImplementation(
       startingList(
         {
@@ -584,9 +595,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: { rapid: 1500 },
-            national_rating: null,
             nationality: "Malaysia",
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: "male",
           },
           {
@@ -594,9 +604,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: null,
             nationality: null,
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -604,9 +613,8 @@ describe("fetchStartingRank coverage", () => {
             title: "GM",
             fide_id: 99,
             fide_rating: { rapid: 2600 },
-            national_rating: null,
             nationality: "Russia",
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: "male",
           },
         ],
@@ -636,9 +644,8 @@ describe("fetchStartingRank coverage", () => {
             title: "IM",
             fide_id: 5551234,
             fide_rating: { standard: 2250 },
-            national_rating: null,
             nationality: "Malaysia",
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: "female",
           },
         ],
@@ -648,13 +655,13 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("sorts MCF-only player above unrated player", async () => {
+  it("sorts national-only player above unrated player", async () => {
     sessionRpc.mockImplementation(
       startingList(
         { data: [{ player_id: "u1" }, { player_id: "u2" }], error: null },
         [
           { id: "u1", first_name: "Unrated", last_name: "Player" },
-          { id: "u2", first_name: "MCF", last_name: "Rated" },
+          { id: "u2", first_name: "National", last_name: "Rated" },
         ],
         [
           {
@@ -662,9 +669,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: null,
             nationality: null,
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -672,9 +678,15 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: 1400,
             nationality: "Malaysia",
-            national_rating_id: 9999,
+            national_rating_ids: [
+              {
+                country: "MY",
+                national_rating_id: 9999,
+                verified: true,
+                current: { rating: 1400 },
+              },
+            ],
             gender: "female",
           },
         ],
@@ -684,9 +696,9 @@ describe("fetchStartingRank coverage", () => {
     expect(await TournamentDetailData({ slug: SLUG })).toBeDefined();
   });
 
-  it("covers sort branch: unrated player compared against MCF-rated player", async () => {
-    // Array order [FIDE, unrated, MCF] forces the sort to compare (unrated, MCF),
-    // which hits the `if (hasMcfB) return 1` branch (line 141).
+  it("covers sort branch: unrated player compared against national-rated player", async () => {
+    // Array order [FIDE, unrated, national] forces the sort to compare (unrated, national),
+    // which hits the `if (hasNationalB) return 1` branch (line 141).
     sessionRpc.mockImplementation(
       startingList(
         {
@@ -696,7 +708,7 @@ describe("fetchStartingRank coverage", () => {
         [
           { id: "u1", first_name: "FIDE", last_name: "Player" },
           { id: "u2", first_name: "Unrated", last_name: "Player" },
-          { id: "u3", first_name: "MCF", last_name: "Player" },
+          { id: "u3", first_name: "National", last_name: "Player" },
         ],
         [
           {
@@ -704,9 +716,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: 111,
             fide_rating: { rapid: 1800 },
-            national_rating: null,
             nationality: "Malaysia",
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -714,9 +725,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: null,
             nationality: null,
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -724,9 +734,15 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: 1300,
             nationality: "Malaysia",
-            national_rating_id: 8888,
+            national_rating_ids: [
+              {
+                country: "MY",
+                national_rating_id: 8888,
+                verified: true,
+                current: { rating: 1300 },
+              },
+            ],
             gender: null,
           },
         ],
@@ -737,7 +753,7 @@ describe("fetchStartingRank coverage", () => {
   });
 
   it("covers sort branch: two unrated players sorted alphabetically", async () => {
-    // Both players have no FIDE or MCF rating, so they are sorted alphabetically,
+    // Both players have no FIDE or national rating, so they are sorted alphabetically,
     // hitting the `return a.name.localeCompare(b.name)` branch (line 142).
     sessionRpc.mockImplementation(
       startingList(
@@ -752,9 +768,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: null,
             nationality: null,
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
           {
@@ -762,9 +777,8 @@ describe("fetchStartingRank coverage", () => {
             title: null,
             fide_id: null,
             fide_rating: null,
-            national_rating: null,
             nationality: null,
-            national_rating_id: null,
+            national_rating_ids: [],
             gender: null,
           },
         ],

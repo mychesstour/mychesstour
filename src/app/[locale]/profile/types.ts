@@ -1,5 +1,9 @@
 import type { FideRatings } from "@/lib/fide/rating";
 import type { IdentityOnFile } from "@/lib/identity/document";
+import type {
+  NationalRatingId,
+  NationalRatingIdChange,
+} from "@/lib/national-ratings/ids";
 
 export type ChessTitle =
   | "GM"
@@ -38,9 +42,7 @@ export type PlayerProfile = IdentityOnFile & {
   // Raw name FIDE reported ("Last, First"), shown to admins on a mismatch.
   fide_name: string | null;
   title: ChessTitle | null;
-  national_rating_id: number | null;
-  national_rating_verified: boolean;
-  national_rating: number | null;
+  national_rating_ids: NationalRatingId[];
 };
 
 // Public-facing subset of a player's profile. Excludes private fields
@@ -58,8 +60,7 @@ export type PublicPlayerProfile = {
   fide_id: number | null;
   fide_rating: FideRatings | null;
   title: ChessTitle | null;
-  national_rating_id: number | null;
-  national_rating: number | null;
+  national_rating_ids: NationalRatingId[];
   tournaments_joined: number;
 };
 
@@ -68,5 +69,5 @@ export type UpdateProfilePayload = {
   gender?: Gender | null;
   nationality?: string | null;
   fide_id?: number | null;
-  national_rating_id?: number | null;
+  national_rating_ids?: NationalRatingIdChange[];
 };

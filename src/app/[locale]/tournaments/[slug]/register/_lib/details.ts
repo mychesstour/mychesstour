@@ -17,6 +17,7 @@ export interface MissingDetails {
   optional: IdField[];
   dateOfBirth: string | null;
   nationality: string | null;
+  ratingCountry: string;
 }
 
 export interface DetailsDraft {
@@ -45,7 +46,7 @@ export interface DetailsProblems {
   nationality?: "nationalityRequired";
   identity_document?: IdentityProblem;
   fide_id?: "fideDigits";
-  national_rating_id?: "mcfDigits";
+  national_rating_id?: "nationalDigits";
 }
 
 export function fieldsToSave(
@@ -109,7 +110,7 @@ export function findProblems(
     problems.fide_id = "fideDigits";
   }
   if (needs("national_rating_id") && !/^\d+$/.test(draft.national_rating_id)) {
-    problems.national_rating_id = "mcfDigits";
+    problems.national_rating_id = "nationalDigits";
   }
   return problems;
 }
@@ -137,16 +138,21 @@ export function toProfileUpdate(
   if (needs("date_of_birth")) updated.date_of_birth = draft.date_of_birth;
   if (needs("nationality")) updated.nationality = draft.nationality;
   if (needs("fide_id")) updated.fide_id = parseInt(draft.fide_id, 10);
+  const payload: Record<string, unknown> = { ...updated };
   if (needs("national_rating_id")) {
     updated.national_rating_id = parseInt(draft.national_rating_id, 10);
+    payload.national_rating_ids = [
+      {
+        country: details.ratingCountry,
+        national_rating_id: updated.national_rating_id,
+        ...(acceptsUnlisted(details, draft, "national_rating_id") && {
+          accept_unlisted: true,
+        }),
+      },
+    ];
   }
-
-  const payload: Record<string, unknown> = { ...updated };
   if (acceptsUnlisted(details, draft, "fide_id")) {
     payload.accept_unlisted_fide_id = true;
-  }
-  if (acceptsUnlisted(details, draft, "national_rating_id")) {
-    payload.accept_unlisted_national_rating_id = true;
   }
   if (needs("identity_document")) {
     Object.assign(payload, draft.identity);

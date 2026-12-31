@@ -11,6 +11,9 @@
   same as unrated: an unrated player has an ID but no rating yet. We have no
   rating to check for either, so a rated player can also get past a maximum
   rating by leaving the ID out. We accept that, as we did for a made-up number.
+- Update (2026-12-30): [ADR 0045](0045-one-national-rating-id-per-country.md) moves the
+  ID to `player_national_rating_ids`, one per country (#1247). The rules here apply to
+  each of them.
 
 ## Context
 
@@ -26,7 +29,7 @@ then the ID was refused, and an MCF-rated tournament refused the player.
   false. `national_players` holds only what MCF published, so there is no
   foreign key to it.
 - **The import confirms it** when the ID is listed under the player's name
-  (`verify_national_ids`), with the name check from ADR 0040. Listed under
+  (`verify_national_rating_ids`), with the name check from ADR 0040. Listed under
   another name, it stays unconfirmed.
 - **It carries no rating and isn't shown on public pages.** The number may be
   listed as somebody else.
@@ -51,5 +54,5 @@ then the ID was refused, and an MCF-rated tournament refused the player.
 - Anyone can read `players`, so an unconfirmed ID isn't secret. It's only left
   out of our pages.
 - The database no longer checks that a confirmed ID is on the list. The profile
-  routes and `verify_national_ids` do.
+  routes and `verify_national_rating_ids` do.
 - FIDE IDs have the same gap (#1193) and aren't covered here.

@@ -48,6 +48,7 @@ const TOURNAMENT = {
   name: "KL Rapid Open 2026",
   slug: "kl-rapid-open-2026",
   time_control_category: "rapid",
+  venue_country: "MY",
   rounds: 7,
   format: "swiss",
   end_date: "2026-11-10",
@@ -214,7 +215,7 @@ describe("GET participants/export", () => {
 
   it("rates players by the tournament's format", async () => {
     await call();
-    expect(mockLoadRoster).toHaveBeenCalledWith(TOUR_ID, "rapid");
+    expect(mockLoadRoster).toHaveBeenCalledWith(TOUR_ID, "rapid", "MY");
   });
 
   it("passes on the manager gate's refusal", async () => {

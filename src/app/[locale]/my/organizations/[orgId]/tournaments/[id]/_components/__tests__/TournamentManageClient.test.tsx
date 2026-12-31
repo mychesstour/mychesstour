@@ -90,12 +90,12 @@ describe("TournamentManageClient", () => {
     expect(screen.queryByText(/Organized by/)).toBeNull();
   });
 
-  it("marks a participant whose MCF ID isn't confirmed", () => {
+  it("marks a participant whose national rating ID isn't confirmed", () => {
     renderClient("organizer", TOURNAMENT, [
       { ...PARTICIPANTS[0], national_rating_id: 261200098 },
     ]);
     expect(
-      screen.getByText("MCF ID 261200098, not confirmed by MCF yet"),
+      screen.getByText("National rating ID 261200098, not confirmed yet"),
     ).toBeTruthy();
   });
 

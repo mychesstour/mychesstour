@@ -44,6 +44,7 @@ export interface TournamentDetail {
     name: string;
     state: string;
     city?: string | null;
+    country: string;
   };
   /** IANA timezone of the venue — the zone the dates below are read in. */
   timezone: string;

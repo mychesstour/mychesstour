@@ -638,7 +638,7 @@ export default function TournamentDetail({
               <span className="badge-fide">{tChess("fideRated")}</span>
             )}
             {t.is_national_rated && (
-              <span className="badge-mcf">{tChess("mcfRated")}</span>
+              <span className="badge-national">{tChess("nationalRated")}</span>
             )}
             {!t.is_fide_rated && !t.is_national_rated && (
               <span className="badge-unrated">{tChess("unrated")}</span>

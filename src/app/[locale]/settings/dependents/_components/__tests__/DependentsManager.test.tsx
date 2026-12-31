@@ -36,10 +36,15 @@ function dependent(overrides: Partial<DependentView> = {}): DependentView {
     id_last4: null,
     fide_id: null,
     fide_rating_verified: false,
-    national_rating_id: 12345,
-    national_rating_verified: true,
+    national_rating_ids: [
+      {
+        country: "MY",
+        national_rating_id: 12345,
+        verified: true,
+        rating: null,
+      },
+    ],
     title: null,
-    national_rating: null,
     oku_status: "none",
     oku_review_note: null,
     oku_prize_consent: false,
@@ -460,8 +465,13 @@ describe("DependentsManager", () => {
       fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
 
       expect(screen.queryByLabelText("Gender")).toBeNull();
-      expect(screen.queryByLabelText("MCF ID")).toBeNull();
-      expect(screen.getAllByText("Contact support to change.")).toHaveLength(2);
+      expect(
+        screen.queryByLabelText("National rating ID (Malaysia)"),
+      ).toBeNull();
+      expect(screen.getAllByText("Contact support to change.")).toHaveLength(1);
+      expect(
+        screen.getByText(/^Confirmed\. Contact .* to change it\.$/),
+      ).toBeDefined();
       expect(screen.getByLabelText("Nationality")).toBeDefined();
 
       fireEvent.change(screen.getByLabelText("FIDE ID"), {
@@ -532,34 +542,54 @@ describe("DependentsManager", () => {
       );
     });
 
-    it("keeps an unconfirmed MCF ID editable, and saves an unlisted one when confirmed", async () => {
+    it("keeps an unconfirmed national rating ID editable, and saves an unlisted one when confirmed", async () => {
       await renderWith([
         dependent({
-          national_rating_id: 261200098,
-          national_rating_verified: false,
+          national_rating_ids: [
+            {
+              country: "MY",
+              national_rating_id: 261200098,
+              verified: false,
+              rating: null,
+            },
+          ],
         }),
       ]);
       expect(screen.getByText("261200098 (not confirmed yet)")).toBeDefined();
       fireEvent.click(screen.getByRole("button", { name: "Edit Aina Rahman" }));
-      const input = screen.getByLabelText("MCF ID") as HTMLInputElement;
+      const input = screen.getByLabelText(
+        "National rating ID (Malaysia)",
+      ) as HTMLInputElement;
       expect(input.value).toBe("261200098");
       fireEvent.change(input, { target: { value: "261200099" } });
       mockFetch.mockImplementationOnce(() =>
         reply(409, {
-          error: { code: "MCF_ID_UNLISTED", message: "Please check it." },
+          error: {
+            code: "NATIONAL_RATING_ID_UNLISTED",
+            message: "Please check it.",
+            country: "MY",
+          },
         }),
       );
       fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
       const keep = await screen.findByRole("button", {
         name: "The number is right, save it",
       });
-      expect(lastCall("PATCH").body).toEqual({ national_rating_id: 261200099 });
+      expect(lastCall("PATCH").body).toEqual({
+        national_rating_ids: [{ country: "MY", national_rating_id: 261200099 }],
+      });
 
       mockFetch.mockImplementationOnce(() =>
         reply(200, {
           data: dependent({
-            national_rating_id: 261200099,
-            national_rating_verified: false,
+            national_rating_ids: [
+              {
+                country: "MY",
+                national_rating_id: 261200099,
+                verified: false,
+                rating: null,
+              },
+            ],
           }),
         }),
       );
@@ -568,8 +598,13 @@ describe("DependentsManager", () => {
         await screen.findByText("261200099 (not confirmed yet)"),
       ).toBeDefined();
       expect(lastCall("PATCH").body).toEqual({
-        national_rating_id: 261200099,
-        accept_unlisted_national_rating_id: true,
+        national_rating_ids: [
+          {
+            country: "MY",
+            national_rating_id: 261200099,
+            accept_unlisted: true,
+          },
+        ],
       });
     });
 
