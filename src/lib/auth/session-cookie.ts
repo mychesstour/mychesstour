@@ -6,6 +6,14 @@ type CookieToSet = {
   options?: Record<string, unknown>;
 };
 
+export function isSessionOnly(
+  cookies: ReadonlyArray<{ name: string; value: string }>,
+): boolean {
+  return cookies.some(
+    ({ name, value }) => name === SESSION_ONLY_COOKIE && value === "1",
+  );
+}
+
 export function stripPersistence<T extends CookieToSet>(
   cookiesToSet: T[],
 ): T[] {
