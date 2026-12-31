@@ -15,6 +15,7 @@
   accounts now. A verdict for an account that was replaced in the meantime is
   ignored, and a replaced account is deleted, or masked when a payout points at
   it.
+- Update (2026-12-31): #1282 renamed it again, to `gateway_bank_holder_name`.
 
 ## Context
 

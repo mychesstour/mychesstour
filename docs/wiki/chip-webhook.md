@@ -124,7 +124,7 @@ Each instruction delivery is logged with its state, CHIP id, reference, outcome 
 ### Matching a delivery to our rows
 
 - **Bank accounts:** by `reference` (our row id) in `organization_bank_accounts`, then by CHIP's `id`. CHIP may give two registrations of the same real account the same id, so a match by CHIP id takes the newest row.
-- **Send instructions:** `payouts` by `reference` (the payout id), then by `chip_send_instruction_id`.
+- **Send instructions:** `payouts` by `reference` (the payout id), then by `gateway_payout_id`.
 - A verdict on a player's account runs `onPlayerBankVerdict` after the response, so CHIP never waits on our own send.
 - A delivery that matches nothing is acknowledged and logged.
 

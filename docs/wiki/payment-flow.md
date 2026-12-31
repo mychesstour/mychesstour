@@ -8,7 +8,7 @@ One checkout can cover several players in the same tournament (#506): a guardian
 
 Three tables track a purchase (`391_checkout_attempts_table.sql`, `401_payments_table.sql`, `381_registrations_table.sql`):
 
-- **`checkout_attempts`**: one row per CHIP purchase. The payer (`payer_user_id`), the tournament, `total_gross_cents`, the CHIP purchase id (`chip_purchase_id`, unique) and link (`checkout_url`), the `payment_method` CHIP reports, `due_at`, and the attempt's `status` (`payment_status`: `pending` → `paid` | `failed`). A cart never spans tournaments, so one purchase never pays two organisers.
+- **`checkout_attempts`**: one row per CHIP purchase. The payer (`payer_user_id`), the tournament, `total_gross_cents`, the CHIP purchase id (`gateway_transaction_id`, unique) and link (`checkout_url`), the `payment_method` CHIP reports, `due_at`, and the attempt's `status` (`payment_status`: `pending` → `paid` | `failed`). A cart never spans tournaments, so one purchase never pays two organisers.
 - **`payments`**: one entry-fee line per player per attempt (#1112), pointing at its attempt (`checkout_attempt_id`), its registration and the fee row it was charged at (`tournament_id, entry_fee_id` → `tournament_entry_fees`), with that player's amounts (`gross/platform_fee/net`, `net = gross - platform_fee` by CHECK). Its `id` is a `bigint`. A line has **no state of its own**: a paid line is a line of a paid attempt, and the payer, method and times are the attempt's. Fee history and fee counts come from here, not from `registrations`. A refund or chargeback adds a `refunds` row and a ledger entry instead of changing a line.
 
 ### The ledger
@@ -17,10 +17,10 @@ Every movement of money into or out of the platform's CHIP account is one row of
 
 | `type` | Sign | Books | Points at | CHIP id on the source |
 |---|---|---|---|---|
-| `checkout` | + | a paid purchase, once (`uq_ledger_checkout`) | `checkout_attempt_id` | `chip_purchase_id` |
-| `refund` | − | a settled refund, for its line's gross, once (`uq_ledger_refund`) | `refund_id`, `payment_id` | `checkout_refunds.chip_refund_id` |
-| `payout` | − | a paid payout, for what CHIP says left, once (`uq_ledger_payout`) | `payout_id` | `chip_send_instruction_id` |
-| `chargeback` | − | a charged-back line, once per dispute (`uq_ledger_chargeback_line`) | `chargeback_id`, `payment_id` | `chip_payment_id` |
+| `checkout` | + | a paid purchase, once (`uq_ledger_checkout`) | `checkout_attempt_id` | `gateway_transaction_id` |
+| `refund` | − | a settled refund, for its line's gross, once (`uq_ledger_refund`) | `refund_id`, `payment_id` | `checkout_refunds.gateway_refund_id` |
+| `payout` | − | a paid payout, for what CHIP says left, once (`uq_ledger_payout`) | `payout_id` | `gateway_payout_id` |
+| `chargeback` | − | a charged-back line, once per dispute (`uq_ledger_chargeback_line`) | `chargeback_id`, `payment_id` | `gateway_chargeback_id` |
 | `chargeback_reversal` | + | the same line, back, when the dispute is won | `chargeback_id`, `payment_id` | |
 | `adjustment` | + | money an organizer paid back, with its `manual_reference` | | |
 | `gateway_fee` | − | [CHIP's fee](#chips-fees-1283) on one purchase, refund, payout, dispute or bank account verification, once (`uq_ledger_gateway_fee`) | one of `checkout_attempt_id`, `checkout_refund_id`, `payout_id`, `chargeback_id`, `organization_bank_account_id` | |
@@ -99,7 +99,7 @@ An attempt's `total_gross_cents` is the sum of its lines' `gross`. A cart's payo
 
    **Prices come from the fee table, not the route.** Each player's fee row must be the tournament's (`INVALID_CART`) and the player must meet its conditions, else `FEE_NOT_ELIGIBLE`, which the route answers with 422 `FEE_NOT_ELIGIBLE`: `titled_players` needs a FIDE title in `titles`; `rating_based` needs the rating the tournament is rated on (the FIDE list for its time control if FIDE-rated, else national if national-rated, else FIDE then national) within `min_rating..max_rating`, and an unrated player qualifies only for a tier with no `min_rating`; `age_based` uses the whole-year age by `age_cutoff`, `min_age` inclusive and `max_age` exclusive; `nationality` needs the fee's country; `oku` needs an approved OKU card (`oku_verified`). A player who qualifies for none of them pays `standard`. The price is `amount_cents`, less `early_bird_discount_cents` before `early_bird_until`, plus `late_fee_cents` from `late_from`, fixed on the line. If the total is now higher than the one the payer was shown (the early bird ended, or the late fee started, while the page was open), it raises `PRICE_CHANGED` and nothing is written; the route answers 409 `PRICE_CHANGED` with the new `total_cents` and `now`, and the form shows the new price and waits for the payer to confirm again. A lower total goes through. Continuing a live attempt keeps the price it was started at. Commission is the tournament's fixed terms (`tournament_details`). The route still runs the restriction and tier checks first, so a player gets a specific message rather than the database's code; the CHIP line names the standard fee "Early Bird" while its early bird runs. Capacity is all or nothing: the `check_tournament_capacity` INSERT trigger checks new registrations, a final `count_taken_seats` covers resumed ones, and a cart that doesn't fit rolls back with nothing created. The route answers 422 `CAPACITY_FULL`: "Tournament is full", or, when some spots are left but fewer than the cart's players, how many are left (#1216). The refused cart's own seats are mixed into the database's count, so the route counts again with `count_taken_seats`, and leaves out seats held by the payer's earlier attempt that this cart would have replaced.
 4. **Initiate CHIP** — `payForCheckout()` (`_lib/purchase.ts`) builds one CHIP purchase with **one product line per player** (`<tournament> · Player: <name> · <Tier> entry`, at that line's gross), `client.email` (the payer), `reference = attempt id`, success/failure redirects to `/register/success|failure?checkout=<attempt id>`, a `cancel_redirect` to `/register`, and a `due` (purchase expiry, see below), and hands it to `createChipPurchase()` (`src/services/chip/chip.ts`). It stores the purchase id and link on the attempt and returns the `checkout_url`. The browser is sent to CHIP.
-5. **Settle (webhook)** — CHIP calls `POST /api/v1/webhooks/chip` (`src/app/api/v1/webhooks/chip/route.ts`). It verifies the RSA signature over the raw body, finds the attempt by `chip_purchase_id` (falling back to `reference`, the attempt id; `findCheckoutAttempt`), maps the event via `chipOutcome()`, and calls `settle_checkout_attempt()`.
+5. **Settle (webhook)** — CHIP calls `POST /api/v1/webhooks/chip` (`src/app/api/v1/webhooks/chip/route.ts`). It verifies the RSA signature over the raw body, finds the attempt by `gateway_transaction_id` (falling back to `reference`, the attempt id; `findCheckoutAttempt`), maps the event via `chipOutcome()`, and calls `settle_checkout_attempt()`.
 6. **Confirm** — `settle_checkout_attempt(attempt_id, paid, amount_cents)` takes a share lock on the tournament, then locks the attempt (the order `start_checkout` uses), then:
   - `paid=true` → if the attempt isn't paid yet and `amount_cents` matches `total_gross_cents`: the attempt becomes `paid` (with `payment_method`), the purchase is booked as one `checkout` entry on the [ledger](#the-ledger) for its total (none for a free one), and every registration not yet confirmed becomes `confirmed` (+`confirmed_at`), pointing `current_payment_id` at its line. That includes registrations whose attempt was superseded or expired in the meantime: the **"real money wins"** guarantee. A mismatch changes nothing and returns `amount_mismatch` for ops to reconcile. A paid attempt is a no-op (idempotent).
   - `paid=false` → only a still-`pending` attempt fails; each registration becomes `cancelled` (`payment_failed`) **only if** that line is its current payment.
@@ -115,7 +115,7 @@ The single-registration forms `create_registration_with_payment`, `start_new_pay
 
 ## Outcome mapping
 
-`chipOutcome(status?, eventType?)` (`chip.ts`) is shared by the webhook and the return-page resolver so they can't drift:
+`chipOutcome(status?, eventType?)` (`chip.ts`) is shared by the webhook and, through `getPurchase()` (`src/services/gateway/purchases.ts`), the return-page resolver, so they can't drift:
 
 - **paid**: status `paid`, or event `purchase.paid` / `purchase.captured`.
 - **failed**: status `error` / `cancelled`, or event `purchase.payment_failure` / `purchase.cancelled`.
@@ -127,7 +127,7 @@ The CHIP redirect to `…/register/success?checkout=<attempt id>` or `…/regist
 
 - only the attempt's payer sees it; anyone else gets "No registration found";
 - a paid attempt short-circuits to `confirmed`;
-- otherwise it fetches the live purchase via `getChipPurchase()` and settles through the **same** `settle_checkout_attempt` the webhook uses, so the page is authoritative even if the webhook is late or missing. A failed attempt is reconciled too, because a payer can retry on the same CHIP purchase after a decline;
+- otherwise it fetches the live purchase via `getPurchase()` and settles through the **same** `settle_checkout_attempt` the webhook uses, so the page is authoritative even if the webhook is late or missing. A failed attempt is reconciled too, because a payer can retry on the same CHIP purchase after a decline;
 - past the hold, a purchase CHIP still reports as open expires the cart (`expire_stale_pending_payments`);
 - it degrades to `pending` on any CHIP/network error (never claims a false result).
 
@@ -148,7 +148,7 @@ Otherwise (lapsed pending, `cancelled`, or new players) the route calls `start_c
 
 1. **supersedes** the pending attempts the cart's registrations are on, as a whole: the attempt and its pending lines become `failed`, so their webhooks can't settle the live attempt (a late `paid` still can: real money wins). A registration on a superseded attempt that the new cart leaves out is released to `cancelled` with reason `checkout_superseded`, so it doesn't keep holding a seat;
 2. **appends a fresh attempt** with a fresh line per player (the ledger is append-only — old rows are never reset or re-priced), points each `current_payment_id` at its new line, with a new `due_at` (a new hold window). `created_at` is left alone: it is when the player first registered;
-3. returns the superseded CHIP purchase ids, which the route **cancels** (`cancelChipPurchase`, best-effort double-charge guard) before creating the new purchase.
+3. returns the superseded CHIP purchase ids, which the route **cancels** (`cancelPurchase`, best-effort double-charge guard) before creating the new purchase.
 
 A concurrent double-submit that hits the `UNIQUE(player_id, tournament_id)` constraint (`23505`) is retried once from the top, so it finds the winner's attempt and either reuses its link or refuses with `PAYMENT_IN_PROGRESS`.
 
@@ -259,6 +259,7 @@ Drive a real checkout and inspect the rows (`registrations.status`, `payments.st
 
 ## Files
 
+- `src/services/gateway/purchases.ts` — `createPurchase`, `getPurchase`, `cancelPurchase` and `refundPurchase`: what the app calls ([ADR 0048](../adr/0048-only-the-gateway-service-knows-chip.md)).
 - `src/services/chip/chip.ts` — CHIP client (`createChipPurchase`, `getChipPurchase`, `cancelChipPurchase`), `chipOutcome`, expiry constants.
 - `src/services/chip/interfaces/` — CHIP API payload types (`purchases-request.ts`, `purchases-response.ts`, shared `common.ts`).
 - `src/app/api/v1/tournaments/[slug]/checkout/route.ts` — parses the cart, checks every player, reuses or refuses a live attempt, calls `start_checkout`, cancels superseded purchases. `_lib/items.ts` (request parsing), `_lib/eligibility.ts` (per-player checks), `_lib/purchase.ts` (CHIP purchase with one line per player, or the free settle).
