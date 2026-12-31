@@ -1804,3 +1804,98 @@ export async function sendProfileClaimReviewedEmail(
     throw new Error(`Failed to send profile claim email: ${error.message}`);
   }
 }
+
+async function sendAccountDeletionEmail(
+  email: string,
+  step: "requested" | "cancelled" | "deleted",
+  template: string,
+  recipientName: string,
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const html = template
+    .replace(/\{\{recipientName\}\}/g, () =>
+      escapeHtml(greeting(recipientName, t)),
+    )
+    .replace(/\{\{siteUrl\}\}/g, pageUrl("/", locale));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t(`accountDeletion.${step}`),
+    html,
+  });
+
+  if (error) {
+    throw new Error(
+      `Failed to send account deletion email (${step}): ${error.message}`,
+    );
+  }
+}
+
+export async function sendAccountDeletionRequestedEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    keptUntil: string;
+    helperAccessEnded: boolean;
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const template = loadTemplate("account-deletion-requested.html", locale)
+    .replace(
+      /\{\{helperLine\}\}/g,
+      params.helperAccessEnded
+        ? ` ${escapeHtml(t("accountDeletion.helperEnded"))}`
+        : "",
+    )
+    .replace(
+      /\{\{keptUntil\}\}/g,
+      escapeHtml(
+        formatInstantDate(params.keptUntil, undefined, {
+          withZone: false,
+          locale,
+        }),
+      ),
+    )
+    .replace(/\{\{loginUrl\}\}/g, pageUrl("/auth/login", locale));
+  await sendAccountDeletionEmail(
+    email,
+    "requested",
+    template,
+    params.recipientName,
+    locale,
+  );
+}
+
+export async function sendAccountDeletionCancelledEmail(
+  email: string,
+  recipientName: string,
+  locale: Locale,
+) {
+  const template = loadTemplate(
+    "account-deletion-cancelled.html",
+    locale,
+  ).replace(/\{\{resetUrl\}\}/g, pageUrl("/auth/forgot-password", locale));
+  await sendAccountDeletionEmail(
+    email,
+    "cancelled",
+    template,
+    recipientName,
+    locale,
+  );
+}
+
+export async function sendAccountDeletedEmail(
+  email: string,
+  recipientName: string,
+  locale: Locale,
+) {
+  await sendAccountDeletionEmail(
+    email,
+    "deleted",
+    loadTemplate("account-deleted.html", locale),
+    recipientName,
+    locale,
+  );
+}
