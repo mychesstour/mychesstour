@@ -3,6 +3,7 @@ import {
   INTERNAL_ERROR_MESSAGE,
   logInternalError,
 } from "@/lib/http/internal-error";
+import { sendDueRefundSummaries } from "@/services/refunds/summaries";
 import { sweepUnfiredRefunds } from "@/services/refunds/sweep";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
@@ -47,8 +48,11 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   }
 
   try {
-    const stats = await sweepUnfiredRefunds();
-    if (stats.fired > 0) {
+    const stats = {
+      ...(await sweepUnfiredRefunds()),
+      summaries: await sendDueRefundSummaries(),
+    };
+    if (stats.fired > 0 || stats.summaries > 0) {
       console.info(`Refund sweep: ${JSON.stringify(stats)}`);
     }
     return NextResponse.json({ data: stats }, { status: 200 });

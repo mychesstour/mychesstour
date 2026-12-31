@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, tables, mockSendOutcome } = vi.hoisted(() => {
+const { mockFrom, mockRpc, tables, mockSendOutcome, mockSendSummary } = vi.hoisted(() => {
   const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
 
   function makeBuilder(table: string) {
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "order", "single"]) {
+    for (const m of ["select", "in", "order"]) {
       b[m] = vi.fn(() => b);
     }
     b.then = (
@@ -22,19 +22,22 @@ const { mockFrom, tables, mockSendOutcome } = vi.hoisted(() => {
   return {
     tables,
     mockFrom: vi.fn((table: string) => makeBuilder(table)),
+    mockRpc: vi.fn(),
     mockSendOutcome: vi.fn(),
+    mockSendSummary: vi.fn(),
   };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
-  supabaseAdmin: { from: mockFrom },
+  supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
 vi.mock("@/services/email/email", () => ({
   sendRefundOutcomeEmail: mockSendOutcome,
+  sendRefundSummaryEmail: mockSendSummary,
 }));
 
-import { notifyRefundSettlement } from "../notify";
+import { notifyRefundSettlement, sendRefundSummary } from "../notify";
 
 const REFUND = 55;
 
@@ -53,31 +56,39 @@ function line(
   };
 }
 
+const CHECKOUT = {
+  payment_method: "razer_grabpay",
+  payer_user_id: "farid-id",
+  tournament_id: "t-1",
+  payer: { email: "farid@example.com", first_name: "Farid" },
+  tournament: { name: "KL Open" },
+};
+
 function givenRefund(
   checkout: Record<string, unknown> = {},
-  refunds: unknown[] = [line()],
+  refunds: Record<string, unknown>[] = [line()],
+  outcome = "completed",
 ) {
-  tables.checkout_refunds = [
-    {
-      data: {
-        checkout_attempt: {
-          payment_method: "razer_grabpay",
-          payer_user_id: "farid-id",
-          payer: { email: "farid@example.com", first_name: "Farid" },
-          tournament: { name: "KL Open" },
-          ...checkout,
-        },
-        refunds,
-      },
-      error: null,
-    },
+  const data = refunds.map((refund, i) => ({
+    id: i + 1,
+    checkout_refund: { checkout_attempt: { ...CHECKOUT, ...checkout } },
+    ...refund,
+  }));
+  tables.refunds = [
+    { data, error: null },
+    { data, error: null },
   ];
+  mockRpc.mockResolvedValue({
+    data: data.map(({ id }) => ({ refund_id: id, outcome })),
+    error: null,
+  });
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of Object.keys(tables)) delete tables[k];
   mockSendOutcome.mockResolvedValue(undefined);
+  mockSendSummary.mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
@@ -132,20 +143,81 @@ describe("notifyRefundSettlement", () => {
     );
   });
 
-  it("sends one email for everybody in the refund, with the total", async () => {
+  it("sends one summary for every refund the payer has in the tournament (#1251)", async () => {
     givenRefund({}, [
       line(FARID, "tournament_cancelled", 5500),
+      {
+        ...line(AINA, "tournament_cancelled", 2100),
+        checkout_refund: {
+          checkout_attempt: { ...CHECKOUT, payment_method: "fpx" },
+        },
+      },
+    ]);
+    mockRpc.mockResolvedValue({
+      data: [
+        { refund_id: 1, outcome: "completed" },
+        { refund_id: 2, outcome: "failed" },
+      ],
+      error: null,
+    });
+    await notifyRefundSettlement(REFUND, { newly_settled: true });
+
+    expect(mockRpc).toHaveBeenCalledWith("claim_refund_summary", {
+      p_payer_user_id: "farid-id",
+      p_tournament_id: "t-1",
+      p_max_wait: "24 hours",
+    });
+    expect(mockSendOutcome).not.toHaveBeenCalled();
+    expect(mockSendSummary.mock.calls).toEqual([
+      [
+        "farid@example.com",
+        {
+          recipientName: "Farid",
+          tournamentName: "KL Open",
+          refunds: [
+            {
+              playerName: "Farid Hamzah",
+              amountCents: 5500,
+              paymentMethod: "GrabPay",
+              outcome: "completed",
+            },
+            {
+              playerName: "Aina Rahman",
+              amountCents: 2100,
+              paymentMethod: expect.any(String),
+              outcome: "failed",
+            },
+          ],
+        },
+        "en",
+      ],
+    ]);
+  });
+
+  it("sends nothing while the payer's other refunds are unfinished", async () => {
+    givenRefund();
+    mockRpc.mockResolvedValue({ data: [], error: null });
+    await notifyRefundSettlement(REFUND, { newly_settled: true });
+
+    expect(mockSendOutcome).not.toHaveBeenCalled();
+    expect(mockSendSummary).not.toHaveBeenCalled();
+  });
+
+  it("keeps a second payment's refund in its own email, for all its players", async () => {
+    givenRefund({}, [
+      line(FARID, "duplicate_payment", 5500),
       line(AINA, "duplicate_payment", 2100),
     ]);
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
-    expect(mockSendOutcome).toHaveBeenCalledTimes(1);
+    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockSendSummary).not.toHaveBeenCalled();
     expect(mockSendOutcome).toHaveBeenCalledWith(
       "farid@example.com",
       expect.objectContaining({
         aboutPlayers: ["Farid Hamzah", "Aina Rahman"],
         amountCents: 7600,
-        duplicate: false,
+        duplicate: true,
       }),
       "en",
     );
@@ -162,7 +234,7 @@ describe("notifyRefundSettlement", () => {
   });
 
   it("emails a failed refund when this call recorded the first failure", async () => {
-    givenRefund();
+    givenRefund({}, [line()], "failed");
     await notifyRefundSettlement(REFUND, { newly_settled: false, newly_failed: true });
 
     expect(mockSendOutcome).toHaveBeenCalledWith(
@@ -213,7 +285,7 @@ describe("notifyRefundSettlement", () => {
   });
 
   it("swallows a load error", async () => {
-    tables.checkout_refunds = [{ data: null, error: { message: "db down" } }];
+    tables.refunds = [{ data: null, error: { message: "db down" } }];
     await expect(
       notifyRefundSettlement(REFUND, { newly_settled: true }),
     ).resolves.toBeUndefined();
@@ -226,5 +298,20 @@ describe("notifyRefundSettlement", () => {
     await expect(
       notifyRefundSettlement(REFUND, { newly_settled: true }),
     ).resolves.toBeUndefined();
+  });
+});
+
+describe("sendRefundSummary", () => {
+  it.each([
+    ["the claim fails", { data: null, error: { message: "db down" } }],
+    ["nothing is due any more", { data: [], error: null }],
+  ])("sends nothing when %s", async (_label, claim) => {
+    givenRefund();
+    mockRpc.mockResolvedValue(claim);
+    await expect(sendRefundSummary("farid-id", "t-1")).resolves.toBeUndefined();
+
+    expect(mockFrom).not.toHaveBeenCalled();
+    expect(mockSendOutcome).not.toHaveBeenCalled();
+    expect(mockSendSummary).not.toHaveBeenCalled();
   });
 });

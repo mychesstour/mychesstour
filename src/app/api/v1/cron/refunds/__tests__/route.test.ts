@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const { mockSweep } = vi.hoisted(() => ({
+const { mockSweep, mockSummaries } = vi.hoisted(() => ({
   mockSweep: vi.fn(),
+  mockSummaries: vi.fn(),
 }));
 
 vi.mock("@/services/refunds/sweep", () => ({
   sweepUnfiredRefunds: mockSweep,
+}));
+
+vi.mock("@/services/refunds/summaries", () => ({
+  sendDueRefundSummaries: mockSummaries,
 }));
 
 import { POST } from "../route";
@@ -27,6 +32,7 @@ describe("POST /api/v1/cron/refunds", () => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", SECRET);
     mockSweep.mockResolvedValue({ fired: 0, outcomes: {}, more: false });
+    mockSummaries.mockResolvedValue(0);
     vi.spyOn(console, "info").mockImplementation(() => {});
     vi.spyOn(console, "error").mockImplementation(() => {});
   });
@@ -54,15 +60,16 @@ describe("POST /api/v1/cron/refunds", () => {
     expect(mockSweep).not.toHaveBeenCalled();
   });
 
-  it("runs one sweep and returns its counts", async () => {
+  it("runs one sweep, then sends the refund summaries that are due", async () => {
     const stats = { fired: 7, outcomes: { refunded: 6, error: 1 }, more: true };
     mockSweep.mockResolvedValue(stats);
+    mockSummaries.mockResolvedValue(2);
 
     const res = await authed();
 
     expect(res.status).toBe(200);
     expect(mockSweep).toHaveBeenCalledTimes(1);
-    expect(await res.json()).toEqual({ data: stats });
+    expect(await res.json()).toEqual({ data: { ...stats, summaries: 2 } });
   });
 
   it("is a 500 when the sweep can't load its work list", async () => {
