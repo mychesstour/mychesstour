@@ -529,6 +529,20 @@ describe("prizes section", () => {
 // ── Restrictions section ──────────────────────────────────────
 
 describe("restrictions section", () => {
+  it.each([
+    [{ min_age: 50 }, "50+ years", "31 Dec 1976 or earlier"],
+    [{ max_age: 12 }, "Under 12 years", "1 Jan 2015 or later"],
+    [
+      { min_age: 8, max_age: 12 },
+      "8 – 11 years",
+      "1 Jan 2015 – 31 Dec 2018",
+    ],
+  ])("says who may enter by birth date for %o (#1277)", (ages, years, born) => {
+    const html = render({ restrictions: ages, age_cutoff: "december_31" });
+    expect(html).toContain(years);
+    expect(html).toContain(born);
+  });
+
   it("renders restrictions section when restrictions are present", () => {
     const html = render({ restrictions: { max_rating: 2200 } });
     expect(html).toContain("2200");

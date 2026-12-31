@@ -498,6 +498,8 @@
     "scheduleZone": "Times are at the venue ({zone}).",
     "born": "Born",
     "bornFrom": "{date} or later",
+    "bornUntil": "{date} or earlier",
+    "bornBetween": "{from} – {to}",
     "agesCountedOn": "Ages for fees are counted on {date}."
   },
   "OkuPrizes": {

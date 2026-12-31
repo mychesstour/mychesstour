@@ -1,4 +1,8 @@
-import { ageCountingOf, earliestBirthDate } from "@/lib/tournaments/age-cutoff";
+import {
+  ageCountingOf,
+  earliestBirthDate,
+  latestBirthDate,
+} from "@/lib/tournaments/age-cutoff";
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import type {
@@ -131,6 +135,22 @@ export default function TournamentDetail({
   // "Started" is a calendar question at the venue: the starting rank opens when
   // the start date has arrived there, not when it arrives for the reader.
   const tournamentStarted = t.start_date <= getTodayInTimeZone(timeZone);
+
+  const bornLimit = (
+    limit: typeof earliestBirthDate,
+    age: number | null | undefined,
+  ) =>
+    age != null && t.age_cutoff
+      ? formatCalendarDate(limit(age, ageCountingOf(t)), undefined, locale)
+      : null;
+  const bornFrom = bornLimit(earliestBirthDate, t.restrictions?.max_age);
+  const bornUntil = bornLimit(latestBirthDate, t.restrictions?.min_age);
+  const born =
+    bornFrom && bornUntil
+      ? tr("bornBetween", { from: bornFrom, to: bornUntil })
+      : bornFrom
+        ? tr("bornFrom", { date: bornFrom })
+        : bornUntil && tr("bornUntil", { date: bornUntil });
 
   const prizeCategories = (t.prizes ?? []).filter(
     (c) => !isSpecialCategory(c) && c.prizes.length > 0,
@@ -380,21 +400,7 @@ export default function TournamentDetail({
                   }
                 />
               )}
-              {t.restrictions.max_age != null && t.age_cutoff && (
-                <InfoRow
-                  label={tr("born")}
-                  value={tr("bornFrom", {
-                    date: formatCalendarDate(
-                      earliestBirthDate(
-                        t.restrictions.max_age,
-                        ageCountingOf(t),
-                      ),
-                      undefined,
-                      locale,
-                    ),
-                  })}
-                />
-              )}
+              {born && <InfoRow label={tr("born")} value={born} />}
               {t.restrictions.gender && (
                 <InfoRow
                   label={tr("gender")}

@@ -498,6 +498,8 @@
     "scheduleZone": "Masa adalah mengikut waktu tempat ({zone}).",
     "born": "Tarikh lahir",
     "bornFrom": "{date} atau selepasnya",
+    "bornUntil": "{date} atau sebelumnya",
+    "bornBetween": "{from} – {to}",
     "agesCountedOn": "Umur bagi yuran dikira pada {date}."
   },
   "OkuPrizes": {
