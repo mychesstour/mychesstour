@@ -8,6 +8,10 @@
 --       pending payment, an unprocessed refund and an upcoming entry, and
 --       works once each is settled; other staff and a lapsed hold don't block
 --   B2  starting a deletion withdraws an application never approved
+--   S1  starting a deletion ends the user's sessions and no one else's. A
+--       refresh (the session row changes, last_sign_in_at doesn't) leaves the
+--       deletion running; signing in on day 29 cancels it, and the purge
+--       passes the account by. The helper's access stays ended
 --   D1  only accounts asked for 30 days ago or more are due, and the purge
 --       refuses any other
 --   P1  an account that never paid is deleted with its player; invitations to
@@ -213,6 +217,40 @@ BEGIN
     RAISE EXCEPTION 'P2 FAIL: a shell with no paid attempt isn''t deleted';
   END IF;
   RAISE NOTICE 'P2 PASS: an account that has paid is closed, then deleted with its records';
+
+  -- ===== S1 ===============================================================
+  v_new := test.account('purge.back@test.local', 'Bea', 'Back');
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship,
+                             basis, authorisation_method)
+    VALUES (v_later, test.pid(v_new), 'carer', 'authorised', 'guardian_attestation');
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at)
+    VALUES (gen_random_uuid(), v_new, now(), now()),
+           (gen_random_uuid(), v_new, now(), now()),
+           (gen_random_uuid(), v_later, now(), now());
+  EXECUTE pg_temp.start(v_new);
+  SELECT string_agg(user_id::text, ',') INTO v_text FROM auth.sessions WHERE user_id IN (v_new, v_later);
+  IF v_text IS DISTINCT FROM v_later::text THEN
+    RAISE EXCEPTION 'S1 FAIL: the sessions left are %', v_text;
+  END IF;
+  UPDATE users SET deleted_at = now() - interval '29 days' WHERE id = v_new;
+  INSERT INTO auth.sessions (id, user_id, created_at, updated_at) VALUES (gen_random_uuid(), v_new, now(), now());
+  UPDATE auth.sessions SET updated_at = now() WHERE user_id = v_new;
+  UPDATE auth.users SET updated_at = now() WHERE id = v_new;
+  IF (SELECT deleted_at FROM users WHERE id = v_new) IS NULL THEN
+    RAISE EXCEPTION 'S1 FAIL: a refresh cancelled the deletion';
+  END IF;
+  UPDATE auth.users SET last_sign_in_at = now() WHERE id = v_new;
+  IF (SELECT deleted_at FROM users WHERE id = v_new) IS NOT NULL THEN
+    RAISE EXCEPTION 'S1 FAIL: signing in on day 29 didn''t cancel the deletion';
+  END IF;
+  IF EXISTS (SELECT 1 FROM accounts_due_for_purge(100) WHERE user_id = v_new) THEN
+    RAISE EXCEPTION 'S1 FAIL: an account that came back is due';
+  END IF;
+  PERFORM pg_temp.refused(format('SELECT purge_account(%L)', v_new), 'ACCOUNT_');
+  IF EXISTS (SELECT 1 FROM guardianships WHERE dependent_player_id = test.pid(v_new) AND status = 'active') THEN
+    RAISE EXCEPTION 'S1 FAIL: the helper''s access came back';
+  END IF;
+  RAISE NOTICE 'S1 PASS: a deletion signs the user out, and only a sign-in cancels it';
 
   -- ===== P3 ===============================================================
   v_reg := (test.create_registration_with_payment(test.pid(v_later), v_past, 'standard', 5000)->>'registration_id')::uuid;

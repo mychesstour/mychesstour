@@ -230,7 +230,9 @@ export default function PrivacyMs({ variant }: LegalContentProps) {
                 <td>
                   Disimpan selama 30 hari selepas anda meminta akaun anda
                   dipadamkan, kemudian dipadamkan dalam pemadaman berjadual kami
-                  yang seterusnya, yang dijalankan setiap dua minggu
+                  yang seterusnya, yang dijalankan setiap dua minggu. Untuk
+                  membatalkan pemadaman itu, log masuk dalam tempoh 30 hari
+                  tersebut
                 </td>
               </tr>
               <tr>

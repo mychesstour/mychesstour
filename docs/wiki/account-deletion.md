@@ -8,6 +8,8 @@ An account is a `users` row, keyed by the Supabase Auth id: `users.id` *is* `aut
 
 From the moment `deleted_at` is set, the public can't see the player: their profile page is gone, they are left out of starting lists, and a prize they won shows "Deleted player", as it will after the purge. Organizers still see them in their tournament's participants and winners until the purge, and platform admins see everything. Signing in before the purge brings the account back. An application for an organization that was withdrawn when the deletion started stays withdrawn.
 
+Starting a deletion signs the user out everywhere (#1051). A page that is already open can keep working for up to an hour, until its access token runs out; it can't get a new one. After that the only way back is to sign in, which cancels the deletion. **Planned (#1052):** an email tells them so. Refreshing a session doesn't count as signing in. A helper's access that ended doesn't come back: the player invites them again.
+
 Our copy of their FIDE and national rating records stays (decided 2026-12-27). It's the federation's public record, and nothing in it points to the account once the player is gone. See [Deleting a rating record](#deleting-a-rating-record).
 
 ## What goes and what stays
@@ -84,7 +86,7 @@ The database refuses while something is unsettled, and names it. Settle it, then
 ## 3. Finish the request
 
 1. Production only: `DELETE FROM waitlist WHERE lower(email) = lower('<their email>');`. The table isn't in the migrations, so the job doesn't know it.
-2. Reply that the account is kept for 30 days and then deleted by the next run, on the 1st or the 15th of the month, that signing in before then keeps it, and that payment records are kept for at least 7 years as the law requires.
+2. Reply that the account is kept for 30 days and then deleted by the next run, on the 1st or the 15th of the month, that signing in within the 30 days cancels the deletion, and that payment records are kept for at least 7 years as the law requires.
 3. Record only the ticket and the date. Don't copy their personal details into the ticket or anywhere else.
 
 ## 4. If the job holds an account back

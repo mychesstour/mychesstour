@@ -171,6 +171,7 @@ Constraints on `users`:
 - A deactivated account (`deleted_at` set) keeps its address: its owner can sign in to bring it back (#1051), so nobody else signs up with that mailbox until the purge (#1050) deletes the account.
 - `chk_users_email_lower`: `email = lower(email)`
 - `chk_users_closed_is_deleted`: `closed_at` is only set with `deleted_at`
+- Setting `deleted_at` ends the user's sessions (`auth.sessions`, trigger `start_account_deletion`, #1051).
 - `deleted_at` can't be set while something is unsettled (`account_deletion_blocker`, trigger `start_account_deletion`, #1050): an active guardianship, an owned organization, a platform role, a payment under way, an unprocessed refund, or a confirmed entry in a published tournament that hasn't ended. It withdraws the user's applications for organizations never approved.
 - Not a CHECK (it needs to read `guardianships`): `deleted_at` can't be set while the user is the guardian on an `active` guardianship (#1040); they revoke or hand over first. Enforced by a trigger.
 - Setting `deleted_at` revokes, in the same transaction, every `active` guardianship where the user's player is the dependent: a helper's access ends when deletion starts, not 30 days later.
