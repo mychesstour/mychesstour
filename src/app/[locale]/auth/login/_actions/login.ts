@@ -141,14 +141,13 @@ export async function login(
   // Success — clear any failed-attempt tracking
   await clearLoginAttempts(email);
 
-  // Record the persistence choice so middleware keeps the session session-only
-  // on subsequent token refreshes. The marker is itself a session cookie.
+  // Record the persistence choice so later token refreshes stay session-only.
+  // The browser refreshes too and must read it, so it can't be httpOnly.
   const cookieStore = await cookies();
   if (keepSignedIn) {
     cookieStore.delete(SESSION_ONLY_COOKIE);
   } else {
     cookieStore.set(SESSION_ONLY_COOKIE, "1", {
-      httpOnly: true,
       sameSite: "lax",
       path: "/",
     });

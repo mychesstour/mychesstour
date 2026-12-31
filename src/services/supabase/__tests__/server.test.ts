@@ -121,6 +121,37 @@ describe("createClient", () => {
     });
   });
 
+  it.each([
+    ["follows the marker when the caller doesn't say", undefined, false],
+    [
+      "lets the login form override an old marker",
+      { sessionOnly: false },
+      true,
+    ],
+  ])("setAll %s (#1280)", async (_name, opts, persistent) => {
+    mockGetAll.mockReturnValue([{ name: "mct_session_only", value: "1" }]);
+    await createClient(opts);
+
+    const { _options } = mockCreateServerClient.mock.results[0].value as {
+      _options: {
+        cookies: {
+          setAll: (
+            c: Array<{ name: string; value: string; options: unknown }>,
+          ) => void;
+        };
+      };
+    };
+    _options.cookies.setAll([
+      { name: "sb-token", value: "abc", options: { maxAge: 3600, path: "/" } },
+    ]);
+
+    expect(mockSet).toHaveBeenCalledWith(
+      "sb-token",
+      "abc",
+      persistent ? { maxAge: 3600, path: "/" } : { path: "/" },
+    );
+  });
+
   it("setAll silently catches errors thrown by cookieStore.set", async () => {
     mockSet.mockImplementation(() => {
       throw new Error("Cannot set cookies in Server Component");

@@ -1,9 +1,23 @@
 import { describe, expect, it } from "vitest";
-import { stripPersistence, SESSION_ONLY_COOKIE } from "../session-cookie";
+import {
+  isSessionOnly,
+  stripPersistence,
+  SESSION_ONLY_COOKIE,
+} from "../session-cookie";
 
 describe("SESSION_ONLY_COOKIE", () => {
   it("has the expected cookie name", () => {
     expect(SESSION_ONLY_COOKIE).toBe("mct_session_only");
+  });
+});
+
+describe("isSessionOnly", () => {
+  it("needs the marker, set to 1", () => {
+    const marker = (value: string) => [{ name: SESSION_ONLY_COOKIE, value }];
+    expect(isSessionOnly(marker("1"))).toBe(true);
+    expect(isSessionOnly(marker(""))).toBe(false);
+    expect(isSessionOnly([{ name: "sb-token", value: "1" }])).toBe(false);
+    expect(isSessionOnly([])).toBe(false);
   });
 });
 
@@ -54,6 +68,11 @@ describe("stripPersistence", () => {
     const result = stripPersistence([cookie]);
     expect(result[0].options).not.toHaveProperty("maxAge");
     expect(result[0].options).not.toHaveProperty("expires");
+  });
+
+  it("still deletes a cookie the library removes", () => {
+    const removal = { name: "sb-token.1", value: "", options: { maxAge: 0 } };
+    expect(stripPersistence([removal])).toEqual([removal]);
   });
 
   it("does not mutate the original cookie's options", () => {

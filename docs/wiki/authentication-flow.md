@@ -63,8 +63,9 @@ Relevant env vars: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_PUBLIC_KEY`
 
 ## 3. How a session is maintained
 
-The session lives in **httpOnly `sb-*` cookies** (set by `@supabase/ssr`), not in
-`localStorage`. They hold the **access token** (a JWT) and the **refresh token**.
+The session lives in **`sb-*` cookies** (set by `@supabase/ssr`), not in
+`localStorage`. They aren't `httpOnly`: the browser client reads and refreshes them
+too. They hold the **access token** (a JWT) and the **refresh token**.
 
 ```
                                                    ┌─────────────────────┐
@@ -290,9 +291,18 @@ state in a Zustand store:
 **"Keep me signed in"** controls cookie persistence:
 - Unchecked → `createClient({ sessionOnly: true })` writes the `sb-*` cookies
   **without** `maxAge`/`expires`, so they're **session cookies** (cleared when the
-  browser closes). A `SESSION_ONLY_COOKIE` marker is set so the middleware keeps
-  *refreshed* cookies session-scoped too (`stripPersistence`, `src/lib/auth/session-cookie.ts`).
+  browser closes). The marker `mct_session_only` (`SESSION_ONLY_COOKIE`), a session
+  cookie itself, is set with them.
 - Checked → persistent cookies; the marker is deleted.
+- **A refresh keeps the choice**, wherever it happens (#1280). `@supabase/ssr` always
+  saves a login for 400 days, so everything that saves one checks the marker
+  (`isSessionOnly`) and removes the expiry (`stripPersistence`, both in
+  `src/lib/auth/session-cookie.ts`): the middleware, `createClient()` on the server
+  and `createClient()` in the browser, which refreshes in the background while a page
+  is open. The marker isn't `httpOnly`, because the browser has to read it. It holds no
+  secret.
+- Logins without the checkbox (signing up, an email link) are persistent, unless the
+  marker is still there from an earlier login in the same browser session.
 
 ---
 

@@ -10,7 +10,7 @@ import {
 } from "@/i18n/locales";
 import { isUnlocalizedPath, localizePath, splitLocale } from "@/i18n/paths";
 import { SIGNUP_STEP_COOKIE } from "@/lib/auth/signup-cookie";
-import { SESSION_ONLY_COOKIE, stripPersistence } from "@/lib/auth/session-cookie";
+import { isSessionOnly, stripPersistence } from "@/lib/auth/session-cookie";
 import { applyCorsHeaders, enforceApiOrigin } from "@/lib/http/origin-policy";
 import {
   COMING_SOON_PATH,
@@ -85,7 +85,7 @@ async function handleRequest(request: NextRequest): Promise<NextResponse> {
 
   let supabaseResponse = NextResponse.next({ request });
 
-  const sessionOnly = request.cookies.get(SESSION_ONLY_COOKIE)?.value === "1";
+  const sessionOnly = isSessionOnly(request.cookies.getAll());
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,

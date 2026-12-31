@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { stripPersistence } from "@/lib/auth/session-cookie";
+import { isSessionOnly, stripPersistence } from "@/lib/auth/session-cookie";
 import type { Database } from "./database";
 
 export async function createClient(opts?: { sessionOnly?: boolean }) {
@@ -15,7 +15,9 @@ export async function createClient(opts?: { sessionOnly?: boolean }) {
           return cookieStore.getAll();
         },
         setAll(cookiesToSet) {
-          const toSet = opts?.sessionOnly
+          const sessionOnly =
+            opts?.sessionOnly ?? isSessionOnly(cookieStore.getAll());
+          const toSet = sessionOnly
             ? stripPersistence(cookiesToSet)
             : cookiesToSet;
           try {
