@@ -1,6 +1,39 @@
-import { sendProfileClaimReviewedEmail } from "@/services/email/email";
-import { recipientLocale } from "@/services/email/recipients";
+import {
+  sendAdminPayoutAlertEmail,
+  sendProfileClaimReviewedEmail,
+} from "@/services/email/email";
+import { recipientLocale, sendToAll } from "@/services/email/recipients";
+import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { supabaseAdmin } from "@/services/supabase/admin";
+
+export async function notifyAdminsOfProfileClaim(
+  requestId: string,
+): Promise<void> {
+  try {
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.profile_claim.review",
+    );
+    if (recipients.size === 0) {
+      throw new Error("no platform admin can review it");
+    }
+    await sendToAll(
+      recipients,
+      (r) =>
+        sendAdminPayoutAlertEmail(r.email, {
+          alert: "profile_claim_requested",
+          recipientName: r.name,
+          detail: "Players are told to contact support after 7 days.",
+          path: "/admin/profile-claims",
+        }),
+      `profile claim ${requestId} admin alert(s)`,
+    );
+  } catch (err) {
+    console.error(
+      `Admins weren't emailed about profile claim ${requestId}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
 
 export async function notifyProfileClaimReviewed(
   requestId: string,

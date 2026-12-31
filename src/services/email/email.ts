@@ -691,7 +691,8 @@ export type AdminPayoutAlert =
   | "cancellation_requested"
   | "cancellation_waiting"
   | "reschedule_requested"
-  | "reschedule_waiting";
+  | "reschedule_waiting"
+  | "profile_claim_requested";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -814,6 +815,13 @@ const ADMIN_ALERTS: Record<
       "This request for new dates hasn't been reviewed. If nobody reviews it before the tournament starts, it is closed automatically and the tournament keeps its dates.",
     subject: "New dates still waiting for review",
     ctaLabel: "Review Request",
+  },
+  profile_claim_requested: {
+    headline: "Profile Claim to Review",
+    intro:
+      "A player has asked to take over an old profile that has no account, and their details match it. Check that it is theirs, then approve or reject the claim.",
+    subject: "Profile claim to review",
+    ctaLabel: "Review Claim",
   },
 };
 
