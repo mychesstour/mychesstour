@@ -129,6 +129,7 @@ export function CountryDropdown({
                 >
                   <CircleFlag
                     countryCode={country.alpha2.toLowerCase()}
+                    loading="lazy"
                     height={20}
                     className="size-5 shrink-0"
                   />
