@@ -11,6 +11,7 @@ export function stripPersistence<T extends CookieToSet>(
 ): T[] {
   return cookiesToSet.map((cookie) => {
     if (!cookie.name.startsWith("sb-")) return cookie;
+    if (cookie.options?.maxAge === 0) return cookie;
     const options = { ...(cookie.options ?? {}) };
     delete options.maxAge;
     delete options.expires;

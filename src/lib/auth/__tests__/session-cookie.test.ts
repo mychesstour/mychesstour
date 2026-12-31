@@ -56,6 +56,11 @@ describe("stripPersistence", () => {
     expect(result[0].options).not.toHaveProperty("expires");
   });
 
+  it("still deletes a cookie the library removes", () => {
+    const removal = { name: "sb-token.1", value: "", options: { maxAge: 0 } };
+    expect(stripPersistence([removal])).toEqual([removal]);
+  });
+
   it("does not mutate the original cookie's options", () => {
     const options = { maxAge: 3600, path: "/" };
     const cookie = { name: "sb-token", value: "val", options };
