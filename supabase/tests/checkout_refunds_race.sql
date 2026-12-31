@@ -9,6 +9,8 @@
 --       and is refused
 --   R3  CHIP's answer and its webhook settling at the same time: one entry per
 --       player on the ledger, and only one of them reports it as new
+--   R4  the webhook and the refund sweep claiming the refund summary at the same
+--       time: one of them gets it (#1251)
 --
 -- HOW TO RUN: needs the dblink extension and a connection string dblink can use
 -- to reach this same database. It COMMITS its fixtures (the second session
@@ -162,6 +164,24 @@ BEGIN
       RAISE EXCEPTION 'R3 FAIL: settled as % and %, % entries (expected 2)', v_a, v_b, v_n;
     END IF;
     RAISE NOTICE 'R3 PASS — the refund settles once';
+
+    -- ===== R4: the webhook and the sweep claim the summary at once ===========
+    PERFORM dblink_exec('race_a', 'BEGIN');
+    SELECT n INTO v_n FROM dblink('race_a', format(
+      $q$SELECT count(*)::int FROM claim_refund_summary(%L, %L, '24 hours')$q$, v_payer, v_t)) AS r(n integer);
+    PERFORM dblink_send_query('race_b', format(
+      $q$SELECT count(*)::int FROM claim_refund_summary(%L, %L, '24 hours')$q$, v_payer, v_t));
+    PERFORM pg_sleep(0.5);
+    IF dblink_is_busy('race_b') = 0 THEN
+      RAISE EXCEPTION 'R4 FAIL: the second claim did not wait for the first';
+    END IF;
+    PERFORM dblink_exec('race_a', 'COMMIT');
+    SELECT v_n * 10 + n INTO v_n FROM dblink_get_result('race_b') AS r(n integer);
+    PERFORM * FROM dblink_get_result('race_b', false) AS r(n integer);
+    IF v_n <> 20 THEN
+      RAISE EXCEPTION 'R4 FAIL: the two claims got %/% lines (expected 2/0)', v_n / 10, v_n % 10;
+    END IF;
+    RAISE NOTICE 'R4 PASS — one summary is sent';
 
   EXCEPTION WHEN OTHERS THEN
     PERFORM dblink_cancel_query('race_a');
