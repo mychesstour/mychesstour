@@ -106,9 +106,11 @@ WHERE table_name IN ('users', 'user_global_roles', 'organization_staff', 'player
 
 ## Deleting a dependent
 
-A guardian can ask for a dependent they look after to be deleted. The dependent has no account, so there is no auth user and no `users` row: the player row is the whole record. The job doesn't do this (#1039), so support does it by hand.
+A guardian can ask for a dependent they look after to be deleted. The dependent has no account, so there is no auth user and no `users` row: the player row is the whole record. The job doesn't do this, so support does it by hand.
 
-1. Confirm the request came from the guardian's own address, and that the guardianship is active. If the dependent has a pending row in `profile_claim_requests`, review it at `/admin/profile-claims` first: they are asking for this record themselves (#1038).
+Removing a dependent in the app doesn't delete them. Their profile is kept with no time limit, so they can claim it later (#1038); an automatic purge was decided against on 2026-12-31 (#1039). The last guardian can still ask for it to be deleted, and so can the player once they're 18.
+
+1. Confirm the request came from the guardian's own address, and that the guardianship is active, or was the last one if the dependent was already removed. For an adult who asks themselves, check their name and identity document as for a claim. If the dependent has a pending row in `profile_claim_requests`, review it at `/admin/profile-claims` first: they are asking for this record themselves (#1038).
 2. Check that nothing is unsettled. Every count should be 0:
 
    ```sql
@@ -122,10 +124,10 @@ A guardian can ask for a dependent they look after to be deleted. The dependent 
          AND t.end_date >= current_date)                                AS upcoming_entries;
    ```
 
-   Then revoke the guardianship (`revoke_dependent`).
+   Then revoke the guardianship (`revoke_dependent`), if it's still active.
 3. Supabase dashboard → **Storage**: delete the folder `players/<player id>/` in `avatars` and `oku-documents`. Don't use SQL: Supabase blocks direct deletes from `storage.objects`.
 4. In one transaction: `DELETE FROM players WHERE id = '<player id>'`, which takes the dependent's guardianships, invitations and claims with it, then `SELECT * FROM purge_account_audit_logs('<player id>')`. The function takes a deleted player id as well as a deleted account id: the two never collide.
-5. Check with the `players` and `audit_logs` queries from step 4 above, then reply to the guardian.
+5. Check with the `players` and `audit_logs` queries from step 4 above, then reply to whoever asked.
 
 ## Outside this database
 
