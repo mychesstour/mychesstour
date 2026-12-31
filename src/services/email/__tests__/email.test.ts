@@ -1265,7 +1265,8 @@ describe("sendRefundSummaryEmail", () => {
     amountCents: number,
     outcome: "completed" | "failed" | "processing" = "completed",
     paymentMethod = "GrabPay",
-  ) => ({ playerName, amountCents, outcome, paymentMethod });
+    partReason: string | null = null,
+  ) => ({ playerName, amountCents, outcome, paymentMethod, partReason });
 
   const send = async (
     refunds: ReturnType<typeof refund>[],
@@ -1305,6 +1306,21 @@ describe("sendRefundSummaryEmail", () => {
     expect(html).toContain("5 to 14 working days");
     expect(html).toMatch(/\/en\/my" class="cta-btn">My Tournaments/);
     expect(html).not.toMatch(/still owed|still processing/i);
+  });
+
+  it("gives the reason for a refund of part of a fee (#1281)", async () => {
+    const refunds = [
+      refund("Farid Hamzah", 3000, "completed", "GrabPay", "Fee <too> high"),
+      refund("Kai", 3000),
+    ];
+    const { html } = await send(refunds);
+    expect(html).toContain(
+      "Refunded to GrabPay<br />Part of the entry fee. Reason: Fee &lt;too&gt; high</span>",
+    );
+    expect(html.match(/Part of the entry fee/g)).toHaveLength(1);
+    expect((await send(refunds, "ms")).html).toContain(
+      "Sebahagian yuran penyertaan. Sebab: Fee &lt;too&gt; high",
+    );
   });
 
   it("says in the subject that one failed, and leaves it out of the total", async () => {
@@ -1397,6 +1413,24 @@ describe("sendRefundOutcomeEmail", () => {
     );
     expect(sent().html).toContain("|The refund for Aina Rahman&#39;s entry to|");
     expect(sent().html).toContain("you paid for Aina Rahman&#39;s entry to");
+  });
+
+  it("gives the reason for a refund of part of the fee (#1281)", async () => {
+    const part = { ...base, completed: true, partReason: "Fee set too high" };
+    await sendRefundOutcomeEmail("p@example.com", part, "en");
+    expect(sent().html).toContain(
+      "|Part of your entry fee is being returned, and your place is kept. The reason given is “Fee set too high”. Your refund for|",
+    );
+
+    mockSend.mockClear();
+    await sendRefundOutcomeEmail(
+      "g@example.com",
+      { ...part, aboutPlayers: ["Aina Rahman"] },
+      "ms",
+    );
+    expect(sent().html).toContain(
+      "|Sebahagian yuran penyertaan Aina Rahman dipulangkan, dan tempat itu dikekalkan. Sebab yang diberikan ialah “Fee set too high”. Bayaran balik",
+    );
   });
 
   it("explains a refund of a second payment for the same entry (#1006)", async () => {

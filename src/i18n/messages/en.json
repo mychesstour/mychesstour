@@ -2496,7 +2496,8 @@
       "duplicate": "{subject, select, self {Your entry was paid for twice, so the extra payment is being returned. This doesn''t change your entry.} several {The entries of {player} were paid for twice, so the extra payment is being returned. This doesn''t change the entries.} other {{player}''s entry was paid for twice, so the extra payment is being returned. This doesn''t change the entry.}}",
       "lead": "{completed, select, yes {{subject, select, self {Your refund for} several {The refund for the entries of {player} to} other {The refund for {player}''s entry to}}} other {{subject, select, self {We tried to refund {amount} for} several {We tried to refund {amount} for the entries of {player} to} other {We tried to refund {amount} for {player}''s entry to}}}}",
       "footerReason": "{subject, select, self {You received this email because you were registered for} several {You received this email because you paid for the entries of {player} to} other {You received this email because you paid for {player}''s entry to}}",
-      "subject": "{completed, select, yes {{subject, select, self {Your refund for {tournament} is on its way} several {The refund for {count} players'' entries to {tournament} is on its way} other {The refund for {player}''s entry to {tournament} is on its way}}} other {{subject, select, self {Action needed: your refund for {tournament} was not completed} several {Action needed: the refund for {count} players'' entries to {tournament} was not completed} other {Action needed: the refund for {player}''s entry to {tournament} was not completed}}}}"
+      "subject": "{completed, select, yes {{subject, select, self {Your refund for {tournament} is on its way} several {The refund for {count} players'' entries to {tournament} is on its way} other {The refund for {player}''s entry to {tournament} is on its way}}} other {{subject, select, self {Action needed: your refund for {tournament} was not completed} several {Action needed: the refund for {count} players'' entries to {tournament} was not completed} other {Action needed: the refund for {player}''s entry to {tournament} was not completed}}}}",
+      "partOfFee": "{subject, select, self {Part of your entry fee is being returned, and your place is kept. The reason given is “{reason}”.} other {Part of {player}''s entry fee is being returned, and the place is kept. The reason given is “{reason}”.}}"
     },
     "nominationResponse": {
       "subject": "{accepted, select, yes {{nominee} accepted the payout nomination for {tournament}} other {{nominee} declined the payout nomination for {tournament}}}"
@@ -2570,7 +2571,8 @@
       "stillProcessing": "We'll email you again when the refunds still processing have finished.",
       "contact": "Contact Support",
       "view": "My Tournaments",
-      "subject": "{result, select, failed {Action needed: {failed, plural, one {# refund} other {# refunds}} for {tournament} {failed, plural, one {was} other {were}} not completed} processing {An update on your refunds for {tournament}} other {Your {count} refunds for {tournament} are on their way}}"
+      "subject": "{result, select, failed {Action needed: {failed, plural, one {# refund} other {# refunds}} for {tournament} {failed, plural, one {was} other {were}} not completed} processing {An update on your refunds for {tournament}} other {Your {count} refunds for {tournament} are on their way}}",
+      "partOfFee": "Part of the entry fee. Reason: {reason}"
     }
   },
   "ArchivedTournaments": {

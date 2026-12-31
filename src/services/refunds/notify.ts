@@ -15,6 +15,7 @@ const REFUND_LINE_COLUMNS = `
   id,
   reason,
   amount_cents,
+  note,
   registration:registrations!refunds_registration_id_fkey(
     participant:players!player_id(first_name, last_name, user_id)
   ),
@@ -161,6 +162,7 @@ async function emailPayer(lines: RefundLine[], context: string): Promise<void> {
             locale,
           ),
           outcome: line.outcome,
+          partReason: line.note,
         })),
       },
       locale,
@@ -187,6 +189,7 @@ async function emailPayer(lines: RefundLine[], context: string): Promise<void> {
       paymentMethod: describePaymentMethod(checkout.payment_method, locale),
       completed: lines.every((line) => line.outcome === "completed"),
       duplicate,
+      partReason: lines.length === 1 ? lines[0].note : null,
     },
     locale,
   );
