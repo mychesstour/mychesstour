@@ -394,7 +394,7 @@ BEGIN
   -- ===== C12 ==============================================================
   FOREACH v_text IN ARRAY ARRAY['anon', 'authenticated'] LOOP
     IF has_function_privilege(v_text, 'start_checkout(uuid, uuid, jsonb, integer)', 'EXECUTE')
-       OR has_function_privilege(v_text, 'settle_checkout_attempt(uuid, boolean, integer, varchar)', 'EXECUTE') THEN
+       OR has_function_privilege(v_text, 'settle_checkout_attempt(uuid, boolean, integer, varchar, integer)', 'EXECUTE') THEN
       RAISE EXCEPTION 'C12 FAIL: % can call the checkout functions', v_text;
     END IF;
   END LOOP;

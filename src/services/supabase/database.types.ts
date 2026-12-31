@@ -2102,14 +2102,20 @@ isOneToOne: false
 "queue_payout":
 { Args: { "p_amount_cents": number,"p_early_payout_request_id"?: number,"p_requested_by": string,"p_tournament_id": string }; Returns: string
                            },
+"record_bank_account_registration":
+{ Args: { "p_bank_account_id": string,"p_chip_bank_account_id": number }; Returns: undefined
+                           },
 "record_chargeback":
 { Args: { "p_amount_cents": number,"p_chip_payment_id": string,"p_chip_purchase_id": string,"p_payment_method"?: string }; Returns: Json
                            },
 "record_chargeback_reversal":
 { Args: { "p_chip_payment_id": string,"p_chip_purchase_id": string }; Returns: Json
                            },
+"record_gateway_fee":
+{ Args: { "p_checkout_attempt_id"?: string,"p_checkout_refund_id"?: number,"p_fee_cents": number,"p_final"?: boolean,"p_gateway_bank_account_id"?: number,"p_organization_bank_account_id"?: string,"p_payout_id"?: string }; Returns: string
+                           },
 "record_out_of_band_refund":
-{ Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string }; Returns: Json
+{ Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string,"p_gateway_fee_cents"?: number }; Returns: Json
                            },
 "record_payout_adjustment":
 { Args: { "p_admin_id": string,"p_amount_cents": number,"p_reference": string,"p_tournament_id": string }; Returns: Json
@@ -2260,13 +2266,13 @@ isOneToOne: false
 { Args: { "p_bank_account_id": string,"p_bank_holder_name"?: string,"p_chip_bank_account_id": number,"p_name_matched"?: boolean,"p_reason"?: string,"p_verified": boolean }; Returns: Json
                            },
 "settle_checkout_attempt":
-{ Args: { "p_amount_cents"?: number,"p_checkout_attempt_id": string,"p_paid": boolean,"p_payment_method"?: string }; Returns: Json
+{ Args: { "p_amount_cents"?: number,"p_checkout_attempt_id": string,"p_gateway_fee_cents"?: number,"p_paid": boolean,"p_payment_method"?: string }; Returns: Json
                            },
 "settle_payout":
 { Args: { "p_amount_cents"?: number,"p_chip_send_instruction_id": number,"p_failure_reason"?: string,"p_paid": boolean,"p_payout_id": string,"p_receipt_url"?: string }; Returns: Json
                            },
 "settle_refund":
-{ Args: { "p_checkout_refund_id": number,"p_chip_refund_id": string,"p_paid": boolean }; Returns: Json
+{ Args: { "p_checkout_refund_id": number,"p_chip_refund_id": string,"p_gateway_fee_cents"?: number,"p_paid": boolean }; Returns: Json
                            },
 "start_account_handover":
 { Args: { "p_dependent_player_id": string,"p_email": string,"p_guardian_user_id": string,"p_token_hash": string }; Returns: Json

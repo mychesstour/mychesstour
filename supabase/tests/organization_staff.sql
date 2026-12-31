@@ -29,7 +29,8 @@
 --   B1  set_organization_bank_account needs bank_account.replace: the owner
 --       may, an admin may not (42501)
 --   B2  an unchanged save keeps the row and its verdict (changed false)
---   B3  a changed save inserts a pending row and deletes the replaced one
+--   B3  a changed save inserts a pending row and masks the replaced one,
+--       because its verification has a fee
 --   B4  an unchanged save of a rejected account is a retry: a new row
 --   B5  an unknown organization raises P0002
 --
@@ -292,7 +293,7 @@ BEGIN
   END IF;
   v_result := set_organization_bank_account(v_org, 'MBBEMYKL', 'Maybank', 'Bank Staff Club', '514000000002', v_owner);
   IF NOT (v_result->>'changed')::boolean OR v_result->>'status' <> 'pending'
-     OR EXISTS (SELECT 1 FROM organization_bank_accounts WHERE id = v_bank) THEN
+     OR (SELECT account_number FROM organization_bank_accounts WHERE id = v_bank) <> '****0001' THEN
     RAISE EXCEPTION 'B3 FAIL: %', v_result;
   END IF;
   v_bank := (v_result->>'id')::uuid;
@@ -302,13 +303,14 @@ BEGIN
     RAISE EXCEPTION 'B4 FAIL: %', v_result;
   END IF;
   SELECT count(*) INTO v_count FROM organization_bank_accounts WHERE organization_id = v_org;
-  IF v_count <> 1 THEN RAISE EXCEPTION 'B3/B4 FAIL: % rows left', v_count; END IF;
+  -- CHIP charged for verifying the two replaced ones (#1283), so they stay, masked.
+  IF v_count <> 3 THEN RAISE EXCEPTION 'B3/B4 FAIL: % rows left', v_count; END IF;
   BEGIN
     PERFORM set_organization_bank_account(gen_random_uuid(), 'MBBEMYKL', 'Maybank', 'X', '514000000003', v_owner);
     RAISE EXCEPTION 'B5 FAIL: an unknown organization';
   EXCEPTION WHEN SQLSTATE 'P0002' THEN NULL;
   END;
-  RAISE NOTICE 'B1-B5 PASS — the owner replaces the account; replaced rows go';
+  RAISE NOTICE 'B1-B5 PASS — the owner replaces the account; replaced rows are masked';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;
