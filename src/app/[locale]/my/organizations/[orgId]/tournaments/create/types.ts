@@ -54,6 +54,7 @@ export interface BasicInfoData {
  * max. See RESTRICTION_LABELS in restrictions.ts for the UI copy.
  */
 export type RestrictionKind =
+  | "min_age"
   | "max_age"
   | "max_rating"
   | "gender"

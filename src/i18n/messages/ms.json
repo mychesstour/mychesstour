@@ -1603,6 +1603,7 @@
       }
     },
     "restrictionKinds": {
+      "min_age": "Umur Minimum",
       "max_age": "Umur Maksimum",
       "max_rating": "Rating Maksimum",
       "gender": "Jantina",
@@ -1654,6 +1655,8 @@
         "maxMin": "Mesti membenarkan sekurang-kurangnya 2 peserta.",
         "maxFloor": "Seorang pemain telah membayar, jadi kapasiti tidak boleh kurang daripada {floor}.",
         "valueRequired": "Nilai diperlukan.",
+        "wholeNumber": "Masukkan nombor bulat lebih daripada 0.",
+        "ageRange": "Umur maksimum mestilah lebih tinggi daripada umur minimum.",
         "scheduleRequired": "Tambah sekurang-kurangnya satu item pada jadual.",
         "scheduleTitleRequired": "Berikan tajuk untuk item ini.",
         "scheduleDayRequired": "Pilih hari dalam tarikh kejohanan.",
@@ -1677,17 +1680,21 @@
         "hint": "Tarikh yang menentukan umur pemain, bagi had umur dan yuran mengikut umur.",
         "january_1": {
           "label": "1 Januari",
-          "hint": "Piawaian FIDE. Pemain boleh mencapai umur {age} dalam tahun itu."
+          "hint": "Piawaian FIDE. Pemain boleh mencapai umur {age} dalam tahun itu.",
+          "hintMin": "Pemain mestilah sudah berumur {age} semasa tahun bermula."
         },
         "birthday": {
           "label": "Hari lahir pemain",
-          "hint": "Pemain mestilah berumur bawah {age} pada hari pertama kejohanan."
+          "hint": "Pemain mestilah berumur bawah {age} pada hari pertama kejohanan.",
+          "hintMin": "Pemain mestilah berumur sekurang-kurangnya {age} pada hari pertama kejohanan."
         },
         "december_31": {
           "label": "31 Disember",
-          "hint": "Pemain mestilah kekal berumur bawah {age} sepanjang tahun."
+          "hint": "Pemain mestilah kekal berumur bawah {age} sepanjang tahun.",
+          "hintMin": "Piawaian FIDE bagi kejohanan veteran. Pemain boleh mencapai umur {age} pada bila-bila masa dalam tahun itu."
         },
-        "example": "Bawah {age}: lahir pada {date} atau selepasnya."
+        "example": "Bawah {age}: lahir pada {date} atau selepasnya.",
+        "exampleMin": "{age} dan ke atas: lahir pada {date} atau sebelumnya."
       },
       "deadlineHintPublished": "Hanya boleh dilewatkan. Selewat-lewatnya 1 jam sebelum item pertama dalam jadual."
     },

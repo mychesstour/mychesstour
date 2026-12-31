@@ -33,6 +33,14 @@ export function ageCountingOf(tournament: {
   }
 }
 
+export function latestBirthDate(minAge: number, { date }: AgeCounting): string {
+  const [year, month, day] = date.split("-").map(Number);
+  const birthday = new Date(Date.UTC(year - minAge, month - 1, day));
+  const noSuchDay = birthday.getUTCMonth() !== month - 1;
+  const iso = birthday.toISOString().slice(0, 10);
+  return noSuchDay ? addCalendarDays(iso, -1) : iso;
+}
+
 export function earliestBirthDate(
   maxAge: number,
   { maxAgeDate }: AgeCounting,

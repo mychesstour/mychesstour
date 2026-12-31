@@ -1603,6 +1603,7 @@
       }
     },
     "restrictionKinds": {
+      "min_age": "Min Age",
       "max_age": "Max Age",
       "max_rating": "Max Rating",
       "gender": "Gender",
@@ -1654,6 +1655,8 @@
         "maxMin": "Must allow at least 2 participants.",
         "maxFloor": "A player has already paid, so capacity can't go below {floor}.",
         "valueRequired": "Value is required.",
+        "wholeNumber": "Enter a whole number above 0.",
+        "ageRange": "The maximum age must be higher than the minimum age.",
         "scheduleRequired": "Add at least one item to the schedule.",
         "scheduleTitleRequired": "Give the item a title.",
         "scheduleDayRequired": "Pick a day within the tournament's dates.",
@@ -1677,17 +1680,21 @@
         "hint": "Which date decides a player's age, for the age restriction and age-based fees.",
         "january_1": {
           "label": "1 January",
-          "hint": "The FIDE standard. Players may turn {age} during the year."
+          "hint": "The FIDE standard. Players may turn {age} during the year.",
+          "hintMin": "Players must already be {age} when the year starts."
         },
         "birthday": {
           "label": "Player's birthday",
-          "hint": "Players must be under {age} on the tournament's first day."
+          "hint": "Players must be under {age} on the tournament's first day.",
+          "hintMin": "Players must be at least {age} on the tournament's first day."
         },
         "december_31": {
           "label": "31 December",
-          "hint": "Players must stay under {age} for the whole year."
+          "hint": "Players must stay under {age} for the whole year.",
+          "hintMin": "The FIDE standard for senior tournaments. Players may turn {age} at any time during the year."
         },
-        "example": "Under {age}: born {date} or later."
+        "example": "Under {age}: born {date} or later.",
+        "exampleMin": "{age} and over: born {date} or earlier."
       },
       "deadlineHintPublished": "Can only be moved later. At the latest 1 hour before the first schedule item."
     },

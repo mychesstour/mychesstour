@@ -9,7 +9,11 @@ import LockedFieldset from "../LockedFieldset";
 import ScheduleEditor from "../ScheduleEditor";
 import { latestDeadline, scheduleRowErrors } from "../schedule";
 import { newRowId } from "../rowId";
-import { RESTRICTION_KINDS } from "../restrictions";
+import {
+  ageLimit,
+  RESTRICTION_KINDS,
+  restrictionErrors,
+} from "../restrictions";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import {
@@ -18,8 +22,10 @@ import {
 } from "@/lib/tournaments/datetime";
 import {
   AGE_CUTOFFS,
+  type AgeCutoff,
   ageCountingOf,
   earliestBirthDate,
+  latestBirthDate,
 } from "@/lib/tournaments/age-cutoff";
 import { errorAttributes } from "@/lib/forms/first-error";
 import { timeControlFitsCategory } from "@/lib/tournaments/format";
@@ -139,15 +145,8 @@ function validate(
     }
   }
 
-  const restrictionErrors: Record<string, ErrorKey> = {};
-  data.restrictions.forEach((r) => {
-    if (!r.value.trim()) {
-      restrictionErrors[r.id] = "valueRequired";
-    }
-  });
-  if (Object.keys(restrictionErrors).length > 0) {
-    errors.restrictions = restrictionErrors;
-  }
+  const rowErrors = restrictionErrors(data.restrictions);
+  if (Object.keys(rowErrors).length > 0) errors.restrictions = rowErrors;
 
   return errors;
 }
@@ -277,10 +276,33 @@ export default function FormatStep() {
   }, [registerStepHandler, attemptNext]);
 
   const locale = useLocale();
-  const maxAge = Number(
-    form.restrictions.find((r) => r.kind === "max_age")?.value,
-  );
-  const exampleAge = Number.isInteger(maxAge) && maxAge > 0 ? maxAge : 12;
+  const minAge = ageLimit(form.restrictions, "min_age");
+  const maxAge =
+    ageLimit(form.restrictions, "max_age") ?? (minAge === null ? 12 : null);
+  const cutoffHint = (cutoff: AgeCutoff) => {
+    const counting = form.startDate
+      ? ageCountingOf({ age_cutoff: cutoff, start_date: form.startDate })
+      : null;
+    const born = (date: string) => formatCalendarDate(date, undefined, locale);
+    return [
+      minAge !== null && t(`ageCutoff.${cutoff}.hintMin`, { age: minAge }),
+      minAge !== null &&
+        counting &&
+        t("ageCutoff.exampleMin", {
+          age: minAge,
+          date: born(latestBirthDate(minAge, counting)),
+        }),
+      maxAge !== null && t(`ageCutoff.${cutoff}.hint`, { age: maxAge }),
+      maxAge !== null &&
+        counting &&
+        t("ageCutoff.example", {
+          age: maxAge,
+          date: born(earliestBirthDate(maxAge, counting)),
+        }),
+    ]
+      .filter(Boolean)
+      .join(" ");
+  };
 
   return (
     <div>
@@ -644,26 +666,7 @@ export default function FormatStep() {
                 <span>
                   {t(`ageCutoff.${cutoff}.label`)}
                   <span className="text-text-muted block text-xs">
-                    {t(`ageCutoff.${cutoff}.hint`, { age: exampleAge })}
-                    {form.startDate && (
-                      <>
-                        {" "}
-                        {t("ageCutoff.example", {
-                          age: exampleAge,
-                          date: formatCalendarDate(
-                            earliestBirthDate(
-                              exampleAge,
-                              ageCountingOf({
-                                age_cutoff: cutoff,
-                                start_date: form.startDate,
-                              }),
-                            ),
-                            undefined,
-                            locale,
-                          ),
-                        })}
-                      </>
-                    )}
+                    {cutoffHint(cutoff)}
                   </span>
                 </span>
               </label>
