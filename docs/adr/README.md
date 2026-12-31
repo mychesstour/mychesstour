@@ -68,3 +68,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0043 | [A FIDE ID can be used before FIDE lists it](0043-a-fide-id-can-be-used-before-it-is-listed.md) | Accepted           |
 | 0044 | [One CHIP refund per checkout](0044-one-chip-refund-per-checkout.md) | Accepted           |
 | 0045 | [One national rating ID per country](0045-one-national-rating-id-per-country.md) | Accepted           |
+| 0046 | [A refund can be for part of a fee](0046-refund-part-of-a-fee.md) | Accepted           |

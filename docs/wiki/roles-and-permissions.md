@@ -128,6 +128,7 @@ through an organization role.
 | | send | `platform.payout.send` | route `POST /api/v1/admin/payouts/[id]/send`; `claim_payout_send` also serves the payout cron, so it takes no actor |
 | | record an adjustment | `platform.payout.adjust` | `record_payout_adjustment` |
 | Refunds | read | `platform.refund.read` | RLS |
+| | refund part of a fee | `platform.refund.create` | `refund_part_of_fee` |
 | | re-fire | `platform.refund.refire` | route `POST /api/v1/admin/refunds/[id]/refire`; `claim_refund_fire` also serves the refund cron, so it takes no actor |
 | Chargebacks | read | `platform.chargeback.read` | RLS |
 | | close as lost | `platform.chargeback.close` | `close_chargeback` |

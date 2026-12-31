@@ -264,8 +264,9 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 
 **Refunds**
 
-- A player is refunded only when the tournament is cancelled, its dates change, or the entry was paid for twice. A venue change doesn't give a refund, and neither does a player withdrawing.
-- Each entry is refunded once.
+- A player is refunded only when the tournament is cancelled, its dates change, the entry was paid for twice, or they were charged too much. A venue change doesn't give a refund, and neither does a player withdrawing.
+- An entry is never refunded more than was paid for it.
+- A platform admin can give part of a fee back to one player or many, with a reason they see (#1281). They keep their places, and a later cancellation refunds the rest. Our commission is worked out again on what they end up paying. It's refused while a payout is being sent, or after one until the organizer has paid back enough to cover it.
 - Players paid for in one checkout get their money back in one refund, for the total. It succeeds or fails as a whole. Separate checkouts are refunded separately.
 - A player whose bank already returned the money isn't refunded, for a cancellation or for new dates. If the dispute is later won, they are owed the refund again: a refund that was already waiting is then sent, otherwise an admin makes it by hand in CHIP.
 
@@ -278,10 +279,10 @@ See [refund-flow.md](./refund-flow.md) and [reschedule-flow.md](./reschedule-flo
 - It's refused once the tournament has started or been cancelled, or once a payout has been sent or is being sent.
 - The deadline, the schedule and the early-bird and late dates move by the same number of days.
 - It's refused when the schedule has items that don't fit in the new dates. The organizer changes the schedule first.
-- Whoever paid has 3 days, or until the new start if that's sooner, to choose for each player in the checkout: keep the place, or take a full refund. No answer keeps every place.
+- Whoever paid has 3 days, or until the new start if that's sooner, to choose for each player in the checkout: keep the place, or take back what is left of the fee. No answer keeps every place.
 - Only the payer chooses, even for a player they no longer look after (#1259). The other players see that the payer decides, and then what was chosen.
 - The choices for a checkout are sent once and are final, for the players who stay too. A refund frees the seat. If the tournament is cancelled later, the players who stayed are refunded.
-- A free entry, or one whose payment was charged back, has nothing to refund, so it has no choice.
+- A free entry, or one whose payment was charged back or already refunded, has nothing to refund, so it has no choice.
 
 ## Payouts
 
