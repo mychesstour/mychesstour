@@ -471,7 +471,7 @@ export default function PayoutReviewClient({ review }: { review: PayoutReview })
             <DetailRow label="Account Holder">{review.bank_account.account_holder}</DetailRow>
             <DetailRow label="Bank's Holder Name">
               <BankHolderNameCheck
-                bankHolderName={review.bank_account.chip_bank_holder_name}
+                bankHolderName={review.bank_account.gateway_bank_holder_name}
                 check={review.bank_account.name_check}
                 underReview={review.bank_account.status === "name_mismatch"}
               />

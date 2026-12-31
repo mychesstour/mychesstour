@@ -85,7 +85,7 @@ function attempt(overrides: Record<string, unknown> = {}) {
     payer_user_id: USER_ID,
     status: "pending",
     total_gross_cents: 5500,
-    chip_purchase_id: "purchase-1",
+    gateway_transaction_id: "purchase-1",
     checkout_url: "https://gate.test/p/1",
     created_at: OLD,
     due_at: OLD,
@@ -303,7 +303,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("expires a lapsed hold whose attempt never got a CHIP purchase", async () => {
-    given({ reg: registration("pending_payment"), att: attempt({ chip_purchase_id: null }) });
+    given({ reg: registration("pending_payment"), att: attempt({ gateway_transaction_id: null }) });
     mockRpc.mockImplementation(() => Promise.resolve({ data: [{ registration_id: "reg-uuid" }], error: null }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -323,7 +323,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("runs its reads and writes as the player, labelled registration.payment-return", async () => {
-    given({ reg: registration("pending_payment"), att: attempt({ chip_purchase_id: null }) });
+    given({ reg: registration("pending_payment"), att: attempt({ gateway_transaction_id: null }) });
     const seen: Headers[] = [];
     const capture = () => seen.push(new Headers(withAuditHeaders()?.headers));
     const original = mockFrom.getMockImplementation()!;

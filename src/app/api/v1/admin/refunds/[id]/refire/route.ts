@@ -21,7 +21,7 @@ const errorResponse = (code: string, message: string, status: number) =>
  *
  * Safe to press any number of times:
  *   * claim_refund_fire refuses a refund whose money already moved (processed_at
- *     or chip_refund_id), one fired too recently to be stuck, and a second admin
+ *     or gateway_refund_id), one fired too recently to be stuck, and a second admin
  *     pressing at the same moment;
  *   * the purchase is read from CHIP before refunding, so one CHIP already
  *     refunded is settled from its record rather than refunded again, and one

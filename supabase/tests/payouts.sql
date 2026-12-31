@@ -131,7 +131,7 @@ BEGIN
   INSERT INTO organizer_agreement_acceptances (organization_id, version)
   VALUES (v_org, current_organizer_agreement_version());
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder,
-                                          account_number, status, is_active, chip_bank_account_id, checked_at)
+                                          account_number, status, is_active, gateway_bank_account_id, checked_at)
   VALUES (v_org, 'Maybank', 'MBBEMYKL', p_name, lpad((abs(hashtext(p_name)) % 1000000000)::text, 10, '1'), 'verified', true,
           abs(hashtext(p_name)), now());
   PERFORM test.grant(p_owner, 'owner', v_org);
@@ -331,7 +331,7 @@ BEGIN
 
   -- ===== PO9: early payouts end with the tournament =========================
   UPDATE organization_bank_accounts
-  SET status = 'verified', chip_bank_account_id = 970001, checked_at = now()
+  SET status = 'verified', gateway_bank_account_id = 970001, checked_at = now()
   WHERE organization_id = v_org AND is_active;
   v_t3 := pg_temp.tournament(v_org, 'PO THIRD', 4000);
   PERFORM pg_temp.paid(v_a, v_t3, test.player_of(v_a), pg_temp.dependent_of(v_a));

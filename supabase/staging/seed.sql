@@ -477,7 +477,7 @@ BEGIN
     -- them until payouts run against a sandbox.
     INSERT INTO public.organization_bank_accounts (
       organization_id, bank_name, bank_code, account_holder, account_number,
-      status, chip_bank_account_id, checked_at, chip_bank_holder_name, created_by
+      status, gateway_bank_account_id, checked_at, gateway_bank_holder_name, created_by
     ) VALUES (
       new_org_id, org_bank_names[i], org_bank_codes[i], org_names[i],
       '5140' || lpad((1000000 + i * 98765)::text, 8, '0'),
@@ -1006,7 +1006,7 @@ BEGIN
       -- link and its status live there, and the payment row is its line item.
       INSERT INTO public.checkout_attempts (
         tournament_id, payer_user_id, status, total_gross_cents, currency,
-        chip_purchase_id, payment_method, due_at, paid_at, created_at
+        gateway_transaction_id, payment_method, due_at, paid_at, created_at
       ) VALUES (
         v_t.id, payer_user_ids[i],
         CASE reg_status

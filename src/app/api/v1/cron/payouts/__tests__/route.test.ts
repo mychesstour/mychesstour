@@ -323,10 +323,10 @@ describe("POST /api/v1/cron/payouts", () => {
   it("settles stuck payouts from CHIP's record of the instruction", async () => {
     responses.stuck = {
       data: [
-        { id: "p-done", chip_send_instruction_id: 11 },
-        { id: "p-rejected", chip_send_instruction_id: 12 },
-        { id: "p-waiting", chip_send_instruction_id: 13 },
-        { id: "p-unreadable", chip_send_instruction_id: 14 },
+        { id: "p-done", gateway_payout_id: 11 },
+        { id: "p-rejected", gateway_payout_id: 12 },
+        { id: "p-waiting", gateway_payout_id: 13 },
+        { id: "p-unreadable", gateway_payout_id: 14 },
       ],
       error: null,
     };
@@ -372,7 +372,7 @@ describe("POST /api/v1/cron/payouts", () => {
 
   it("resumes a stuck payout that was claimed with no instruction", async () => {
     responses.stuck = {
-      data: [{ id: "p-claimed", chip_send_instruction_id: null }],
+      data: [{ id: "p-claimed", gateway_payout_id: null }],
       error: null,
     };
     mockExecute.mockResolvedValue("paid");
@@ -384,7 +384,7 @@ describe("POST /api/v1/cron/payouts", () => {
   });
 
   it("reports a stuck payout the webhook already settled as skipped", async () => {
-    responses.stuck = { data: [{ id: "p1", chip_send_instruction_id: 21 }], error: null };
+    responses.stuck = { data: [{ id: "p1", gateway_payout_id: 21 }], error: null };
     mockGetInstruction.mockResolvedValue(instruction(21, "completed"));
     mockSettle.mockResolvedValue({ error: null, settled: false });
 
@@ -393,7 +393,7 @@ describe("POST /api/v1/cron/payouts", () => {
   });
 
   it("counts a failed settlement as an error and leaves the row", async () => {
-    responses.stuck = { data: [{ id: "p1", chip_send_instruction_id: 22 }], error: null };
+    responses.stuck = { data: [{ id: "p1", gateway_payout_id: 22 }], error: null };
     mockGetInstruction.mockResolvedValue(instruction(22, "completed"));
     mockSettle.mockResolvedValue({ error: { code: "57014", message: "timeout" }, settled: false });
 

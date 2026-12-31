@@ -256,7 +256,7 @@ BEGIN
   v_t := pg_temp.tournament(v_org, 'CR DISPUTED', 4000);
   v_res_a := pg_temp.paid(v_a, v_t, test.player_of(v_a));
   v_res_b := pg_temp.paid(v_b, v_t, test.player_of(v_b));
-  UPDATE checkout_attempts SET chip_purchase_id = 'cr-v5' WHERE id = (v_res_a->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'cr-v5' WHERE id = (v_res_a->>'checkout_attempt_id')::uuid;
   IF (record_chargeback('cr-v5-cb', 'cr-v5', (v_res_a->>'total_gross_cents')::integer)->>'booked_cents')::integer = 0 THEN
     RAISE EXCEPTION 'V5 SETUP FAIL: the dispute should be booked';
   END IF;
@@ -277,12 +277,12 @@ BEGIN
   v_t := pg_temp.tournament(v_org, 'CR WAITING', 4000);
   v_res_a := pg_temp.paid(v_a, v_t, test.player_of(v_a));
   PERFORM pg_temp.paid(v_b, v_t, test.player_of(v_b));
-  UPDATE checkout_attempts SET chip_purchase_id = 'cr-waiting' WHERE id = (v_res_a->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'cr-waiting' WHERE id = (v_res_a->>'checkout_attempt_id')::uuid;
   INSERT INTO refunds (registration_id, payment_id, reason)
   SELECT r.id, r.current_payment_id, 'tournament_rescheduled'
   FROM registrations r WHERE r.player_id = test.player_of(v_a) AND r.tournament_id = v_t;
   PERFORM record_chargeback('cr-waiting-cb', 'cr-waiting', 4000, 'visa');
-  PERFORM close_chargeback((SELECT id FROM chargebacks WHERE chip_payment_id = 'cr-waiting-cb'), v_admin);
+  PERFORM close_chargeback((SELECT id FROM chargebacks WHERE gateway_chargeback_id = 'cr-waiting-cb'), v_admin);
   IF tournament_payout_block_reason(v_t) IS NOT NULL THEN
     RAISE EXCEPTION 'V6 FAIL: a lost dispute should not hold the payout, got %', tournament_payout_block_reason(v_t);
   END IF;

@@ -102,7 +102,7 @@ DECLARE
   v_res jsonb := start_checkout(p_payer, p_t,
     (SELECT jsonb_agg(jsonb_build_object('player_id', p, 'entry_fee_id', 1)) FROM unnest(p_players) p));
 BEGIN
-  UPDATE checkout_attempts SET chip_purchase_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET gateway_transaction_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
   RETURN (v_res->>'checkout_attempt_id')::uuid;
 END $$;
 
@@ -218,7 +218,7 @@ BEGIN
   PERFORM record_out_of_band_refund('gf-4', 'gf-r5', 8000, 100);
   PERFORM pg_temp.expect('F5 entries', pg_temp.entries(v_t), 'checkout 8000, refund -8000, gateway_fee -100');
   PERFORM record_out_of_band_refund('gf-3', 'gf-r5b', 8000);
-  SELECT id INTO v_ref FROM checkout_refunds WHERE chip_refund_id = 'gf-r5b';
+  SELECT id INTO v_ref FROM checkout_refunds WHERE gateway_refund_id = 'gf-r5b';
   PERFORM pg_temp.expect('F5 pending', (SELECT count(*) FROM pending_gateway_fees WHERE checkout_refund_id = v_ref), 1::bigint);
   PERFORM record_out_of_band_refund('gf-3', 'gf-r5b', 8000, 90);
   PERFORM pg_temp.expect('F5 redelivery', (SELECT amount_cents FROM ledger WHERE checkout_refund_id = v_ref), -90);

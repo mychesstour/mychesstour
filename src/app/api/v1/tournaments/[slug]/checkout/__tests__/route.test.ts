@@ -437,7 +437,7 @@ describe("checkout — one player", () => {
 
     const update = db.log.find((l) => l.table === "checkout_attempts" && l.calls.some((c) => c[0] === "update"));
     expect(update?.calls).toEqual([
-      ["update", { chip_purchase_id: "chip-purchase-1", checkout_url: "https://pay.example/checkout" }],
+      ["update", { gateway_transaction_id: "chip-purchase-1", checkout_url: "https://pay.example/checkout" }],
       ["eq", "id", ATTEMPT_ID],
     ]);
   });

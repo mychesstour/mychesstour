@@ -105,7 +105,7 @@ const historyRow = {
   amount_cents: 40000,
   status: "paid",
   failure_reason: null,
-  chip_receipt_url: "https://chip.test/r/1",
+  gateway_receipt_url: "https://chip.test/r/1",
   created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
   request: { reason: "Venue deposit" },
@@ -191,7 +191,7 @@ describe("GET /organizations/[orgId]/payouts", () => {
       request_status: "approved",
       amount_cents: 40000,
       reason: "Venue deposit",
-      chip_receipt_url: "https://chip.test/r/1",
+      gateway_receipt_url: "https://chip.test/r/1",
       is_beneficiary: false,
     });
   });

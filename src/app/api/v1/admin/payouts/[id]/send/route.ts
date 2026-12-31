@@ -58,7 +58,7 @@ async function handlePost(
   // getting executePayout's bare "skipped".
   const { data: payout, error } = await supabaseAdmin
     .from("payouts")
-    .select("status, processed_at, chip_send_instruction_id")
+    .select("status, processed_at, gateway_payout_id")
     .eq("id", id)
     .maybeSingle();
   if (error) {

@@ -59,7 +59,7 @@ function queueEmailData(overrides: Record<string, unknown> = {}) {
         status: "paid",
         amount_cents: 10000,
         failure_reason: null,
-        chip_receipt_url: "https://chip.test/r/1",
+        gateway_receipt_url: "https://chip.test/r/1",
         recipient_org_id: ORG,
         tournament: { name: "KL Open", organization_id: ORG },
         bank: { account_number: "514000001234" },
@@ -108,7 +108,7 @@ describe("settlePayout", () => {
     await runAfterCallbacks();
     expect(mockRpc).toHaveBeenCalledWith("settle_payout", {
       p_payout_id: PAYOUT_ID,
-      p_chip_send_instruction_id: 8,
+      p_gateway_payout_id: 8,
       p_paid: true,
       p_amount_cents: 9000,
       p_receipt_url: "https://chip.test/r/1",

@@ -42,7 +42,7 @@ let settleResult: RpcResult;
 beforeEach(() => {
   vi.clearAllMocks();
   claimResult = {
-    data: { claimed: true, original_chip_purchase_id: "purchase-1" },
+    data: { claimed: true, original_gateway_transaction_id: "purchase-1" },
     error: null,
   };
   settleResult = { data: SETTLED, error: null };
@@ -74,7 +74,7 @@ describe("fireRefund", () => {
     expect(mockRefundChipPurchase).toHaveBeenCalledWith("purchase-1");
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_checkout_refund_id: 1,
-      p_chip_refund_id: "refund-pay-1",
+      p_gateway_refund_id: "refund-pay-1",
       p_paid: true,
       p_gateway_fee_cents: null,
     });
@@ -88,7 +88,7 @@ describe("fireRefund", () => {
     await expect(fireRefund(1)).resolves.toBe("refunded");
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_checkout_refund_id: 1,
-      p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
+      p_gateway_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
       p_gateway_fee_cents: 100,
     });
@@ -171,7 +171,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_checkout_refund_id: 1,
-      p_chip_refund_id: "refund-pay-9",
+      p_gateway_refund_id: "refund-pay-9",
       p_paid: true,
       p_gateway_fee_cents: null,
     });
@@ -190,7 +190,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
     await expect(fireRefund(1, { reconcile: true })).resolves.toBe("reconciled");
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_refund",
-      expect.objectContaining({ p_chip_refund_id: null, p_paid: true }),
+      expect.objectContaining({ p_gateway_refund_id: null, p_paid: true }),
     );
   });
 
@@ -247,7 +247,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
 describe("fireRefund for one player's line of a shared purchase (#506)", () => {
   const LINE = {
     claimed: true,
-    original_chip_purchase_id: "purchase-cart",
+    original_gateway_transaction_id: "purchase-cart",
     refund_amount_cents: 2100,
     purchase_total_cents: 7300,
     already_refunded_cents: 0,
@@ -298,7 +298,7 @@ describe("fireRefund for one player's line of a shared purchase (#506)", () => {
     expect(mockRefundChipPurchase).not.toHaveBeenCalled();
     expect(mockRpc).toHaveBeenCalledWith(
       "settle_refund",
-      expect.objectContaining({ p_checkout_refund_id: 7, p_chip_refund_id: "refund-pay-kai" }),
+      expect.objectContaining({ p_checkout_refund_id: 7, p_gateway_refund_id: "refund-pay-kai" }),
     );
   });
 

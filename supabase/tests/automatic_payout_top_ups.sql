@@ -97,7 +97,7 @@ BEGIN
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
   PERFORM test.grant(v_admin, 'platform_admin');
   PERFORM test.grant(v_admin, 'owner', v_org);
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009151', 'verified', 991501, now());
 
   -- ===== T1: a partial admin payout, then the rest ===========================
@@ -223,7 +223,7 @@ BEGIN
     RAISE EXCEPTION 'T7 FAIL: the second tournament stops at its own third failure';
   END IF;
   PERFORM set_organization_bank_account(v_org, 'MBBEMYKL', 'Maybank', 'Org', '514100009152', v_admin);
-  UPDATE organization_bank_accounts SET status = 'verified', chip_bank_account_id = 991502, checked_at = now()
+  UPDATE organization_bank_accounts SET status = 'verified', gateway_bank_account_id = 991502, checked_at = now()
     WHERE organization_id = v_org AND is_active;
   IF pg_temp.listed(v_other) IS DISTINCT FROM 9300 THEN
     RAISE EXCEPTION 'T7 FAIL: a new bank account starts the sweep again';

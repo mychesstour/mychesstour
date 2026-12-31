@@ -298,9 +298,9 @@ function PayoutCard({ payout }: { payout: AdminPayout }) {
           )}
         </div>
       )}
-      {payout.chip_receipt_url && (
+      {payout.gateway_receipt_url && (
         <a
-          href={payout.chip_receipt_url}
+          href={payout.gateway_receipt_url}
           target="_blank"
           rel="noreferrer"
           className="font-lato text-gold-bright text-xs hover:underline"

@@ -33,8 +33,8 @@ const rawPayout = {
   status: "paid",
   amount_cents: 10000,
   failure_reason: null,
-  chip_receipt_url: "https://chip.test/r/1",
-  chip_send_instruction_id: 8,
+  gateway_receipt_url: "https://chip.test/r/1",
+  gateway_payout_id: 8,
   budget: null,
   created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
@@ -136,8 +136,8 @@ describe("loadAdminPayoutQueue", () => {
   it("offers a re-send only on an approved payout not yet out with CHIP", async () => {
     result.data = [
       rawPayout,
-      { ...rawPayout, id: "p-2", status: "pending", processed_at: null, chip_send_instruction_id: null },
-      { ...rawPayout, id: "p-3", status: "processing", processed_at: null, chip_send_instruction_id: null },
+      { ...rawPayout, id: "p-2", status: "pending", processed_at: null, gateway_payout_id: null },
+      { ...rawPayout, id: "p-3", status: "processing", processed_at: null, gateway_payout_id: null },
       { ...rawPayout, id: "p-4", status: "processing", processed_at: null },
     ];
     const { data } = await loadAdminPayoutQueue();

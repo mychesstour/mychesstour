@@ -110,7 +110,7 @@ BEGIN
   INSERT INTO organizer_agreement_acceptances (organization_id, version)
   VALUES (v_org, current_organizer_agreement_version());
   INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder,
-                                          account_number, status, is_active, chip_bank_account_id, checked_at)
+                                          account_number, status, is_active, gateway_bank_account_id, checked_at)
   VALUES (v_org, 'Maybank', 'MBBEMYKL', p_name, lpad((abs(hashtext(p_name)) % 1000000000)::text, 10, '1'), 'verified', true,
           abs(hashtext(p_name)), now());
   RETURN v_org;

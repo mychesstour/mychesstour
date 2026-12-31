@@ -46,7 +46,7 @@ function givenPayout(overrides: Record<string, unknown> = {}) {
     data: {
       status: "pending",
       processed_at: null,
-      chip_send_instruction_id: null,
+      gateway_payout_id: null,
       ...overrides,
     },
     error: null,
@@ -110,7 +110,7 @@ describe("POST /api/v1/admin/payouts/[id]/send", () => {
   });
 
   it.each([
-    ["out with CHIP", { status: "processing", chip_send_instruction_id: 8 }, "already with CHIP"],
+    ["out with CHIP", { status: "processing", gateway_payout_id: 8 }, "already with CHIP"],
     ["paid", { status: "paid", processed_at: "2026-11-01T00:00:00Z" }, "already with CHIP"],
   ])("refuses a payout that is %s", async (_label, overrides, message) => {
     givenPayout(overrides);

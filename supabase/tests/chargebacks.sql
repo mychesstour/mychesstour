@@ -72,7 +72,7 @@ DECLARE
 BEGIN
   v_payer := test.account('cb-payer-' || p_purchase || '@test.local', 'Payer', p_purchase);
   INSERT INTO tournament_entry_fees (tournament_id, id, tier, amount_cents) VALUES (p_t, 1, 'standard', 10000) ON CONFLICT DO NOTHING;
-  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id)
+  INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, gateway_transaction_id)
     VALUES (p_t, v_payer, 10000 * p_lines, now() + interval '10 minutes', p_purchase) RETURNING id INTO v_attempt;
   FOR i IN 1..p_lines LOOP
     v_player := test.account('cb-' || p_purchase || '-' || i || '@test.local', 'Player', p_purchase || '-' || i);
@@ -118,7 +118,7 @@ BEGIN
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
   PERFORM test.grant(v_admin, 'platform_admin');
   PERFORM test.grant(v_admin, 'owner', v_org);
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100009161', 'verified', 991601, now());
 
   -- ===== C1: a one-line purchase ============================================
@@ -247,7 +247,7 @@ BEGIN
   -- ===== C7: unknown purchase ===============================================
   v_res := record_chargeback('cb_c7', 'cb_no_such_purchase', 10000, NULL);
   IF (v_res->>'recorded')::boolean OR v_res->>'reason' <> 'unknown_purchase'
-     OR EXISTS (SELECT 1 FROM chargebacks WHERE chip_payment_id = 'cb_c7') THEN
+     OR EXISTS (SELECT 1 FROM chargebacks WHERE gateway_chargeback_id = 'cb_c7') THEN
     RAISE EXCEPTION 'C7 FAIL: %', v_res;
   END IF;
 
@@ -262,7 +262,7 @@ BEGIN
   -- ===== C9: list_chargebacks ===============================================
   -- C4's later registration has since covered its shortfall.
   SELECT * INTO v_row FROM list_chargebacks() WHERE id = (
-    SELECT id FROM chargebacks WHERE chip_payment_id = 'cb_c4');
+    SELECT id FROM chargebacks WHERE gateway_chargeback_id = 'cb_c4');
   IF v_row.status <> 'lost' OR v_row.shortfall_cents <> 0 OR v_row.organizer_loss_cents <> 9300
      OR v_row.player_names <> ARRAY['Player cb_p4-1'] OR v_row.payer_name <> 'Payer cb_p4'
      OR v_row.payment_method <> 'grabpay' OR v_row.organization_name <> 'CB ORG' THEN
@@ -346,9 +346,9 @@ BEGIN
   v_res := start_checkout(v_payer, v_t,
     jsonb_build_array(jsonb_build_object('player_id', test.player_of(v_payer), 'entry_fee_id', 1)));
   v_attempt := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'cb_rls_purchase' WHERE id = v_attempt;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'cb_rls_purchase' WHERE id = v_attempt;
   PERFORM settle_checkout_attempt(v_attempt, true, 5000, 'fpx_b2c');
-  INSERT INTO chargebacks (chip_payment_id, chip_purchase_id, tournament_id, checkout_attempt_id, amount_cents)
+  INSERT INTO chargebacks (gateway_chargeback_id, gateway_transaction_id, tournament_id, checkout_attempt_id, amount_cents)
   VALUES ('cb_rls_payment', 'cb_rls_purchase', v_t, v_attempt, 5000)
   RETURNING id INTO v_cb;
 

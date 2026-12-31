@@ -133,7 +133,7 @@ export async function settleBankAccountVerification(
     "settle_bank_account_verification",
     {
       p_bank_account_id: input.bankAccountId,
-      p_chip_bank_account_id: input.chipBankAccountId,
+      p_gateway_bank_account_id: input.chipBankAccountId,
       p_verified: input.verified,
       p_reason: input.reason ?? null,
       p_bank_holder_name: input.bankHolderName ?? null,
@@ -287,7 +287,7 @@ async function registerBankAccount(
     const { data, error } = await supabaseAdmin
       .from(table)
       .select(
-        "id, bank_code, bank_name, account_holder, account_number, status, is_active, chip_bank_account_id",
+        "id, bank_code, bank_name, account_holder, account_number, status, is_active, gateway_bank_account_id",
       )
       .eq("id", bankAccountId)
       .maybeSingle();
@@ -321,16 +321,16 @@ async function registerBankAccount(
       });
     let chipAccount;
     try {
-      if (row.chip_bank_account_id === null) {
+      if (row.gateway_bank_account_id === null) {
         chipAccount = await register();
       } else {
         let lookedUp;
         try {
-          lookedUp = await getChipBankAccount(row.chip_bank_account_id);
+          lookedUp = await getChipBankAccount(row.gateway_bank_account_id);
         } catch (err) {
           if (!(err instanceof ChipSendError && err.status === 404)) throw err;
           console.warn(
-            `Bank account ${bankAccountId}: CHIP has no bank account ${row.chip_bank_account_id}; registering again`,
+            `Bank account ${bankAccountId}: CHIP has no bank account ${row.gateway_bank_account_id}; registering again`,
           );
         }
         if (lookedUp?.reference != null && lookedUp.reference !== row.id) {
@@ -356,14 +356,14 @@ async function registerBankAccount(
       return "error";
     }
 
-    if (chipAccount.id !== row.chip_bank_account_id) {
+    if (chipAccount.id !== row.gateway_bank_account_id) {
       const { error: recordError } = await supabaseAdmin.rpc(
         "record_bank_account_registration",
-        { p_bank_account_id: row.id, p_chip_bank_account_id: chipAccount.id },
+        { p_bank_account_id: row.id, p_gateway_bank_account_id: chipAccount.id },
       );
       if (recordError) {
         console.error(
-          `Bank account ${bankAccountId}: failed to persist chip_bank_account_id ${chipAccount.id}`,
+          `Bank account ${bankAccountId}: failed to persist gateway_bank_account_id ${chipAccount.id}`,
           recordError.message,
         );
       } else {

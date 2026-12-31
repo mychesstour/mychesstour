@@ -153,8 +153,8 @@ BEGIN
   END IF;
 
   IF (SELECT processed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a)) IS NULL
-     OR (SELECT chip_refund_id FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a)) <> 'chip-refund-a' THEN
-    RAISE EXCEPTION 'R2 FAIL: refund not stamped processed/chip_refund_id';
+     OR (SELECT gateway_refund_id FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a)) <> 'chip-refund-a' THEN
+    RAISE EXCEPTION 'R2 FAIL: refund not stamped processed/gateway_refund_id';
   END IF;
   RAISE NOTICE 'R2 PASS — settle booked the whole line back as a refund entry';
 
@@ -201,7 +201,7 @@ BEGIN
   IF (SELECT failed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) <> v_failed_at THEN
     RAISE EXCEPTION 'R4b FAIL: failed_at moved on a repeated failure';
   END IF;
-  IF (SELECT chip_refund_id FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) <> 'chip-refund-b' THEN
+  IF (SELECT gateway_refund_id FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_b)) <> 'chip-refund-b' THEN
     RAISE EXCEPTION 'R4b FAIL: a failure without a CHIP id overwrote the recorded one';
   END IF;
   RAISE NOTICE 'R4b PASS — repeated failure is not reported as new';

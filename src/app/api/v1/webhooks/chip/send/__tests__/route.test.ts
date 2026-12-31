@@ -195,7 +195,7 @@ describe("signature verification", () => {
     vi.stubEnv("CHIP_SEND_WEBHOOK_PUBLIC_KEY", CHIP_FIXTURE.publicKey);
     const res = await POST(makeRequest(CHIP_FIXTURE.body, CHIP_FIXTURE.signature));
     expect(res.status).toBe(200);
-    expect(eqCalls[0]).toEqual(["chip_bank_account_id", 1042]);
+    expect(eqCalls[0]).toEqual(["gateway_bank_account_id", 1042]);
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({ chipBankAccountId: 1042, verified: true }),
     );
@@ -290,11 +290,11 @@ describe("bank account events", () => {
     expect(mockFrom).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to chip_bank_account_id when reference is unknown", async () => {
+  it("falls back to gateway_bank_account_id when reference is unknown", async () => {
     lookups.push({ data: null, error: null });
     lookups.push({ data: { id: BANK_ID }, error: null });
     await POST(bankRequest(verifiedEvent));
-    expect(eqCalls[1]).toEqual(["chip_bank_account_id", 84]);
+    expect(eqCalls[1]).toEqual(["gateway_bank_account_id", 84]);
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({ bankAccountId: BANK_ID }),
     );
@@ -303,7 +303,7 @@ describe("bank account events", () => {
   it("falls back to chip id when reference is not one of ours", async () => {
     lookups.push({ data: { id: BANK_ID }, error: null });
     await POST(bankRequest({ ...verifiedEvent, reference: "VENDOR-001" }));
-    expect(eqCalls[0]).toEqual(["chip_bank_account_id", 84]);
+    expect(eqCalls[0]).toEqual(["gateway_bank_account_id", 84]);
     expect(mockSettle).toHaveBeenCalled();
   });
 
@@ -413,11 +413,11 @@ describe("send instruction events", () => {
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
-  it("falls back to chip_send_instruction_id when reference misses", async () => {
+  it("falls back to gateway_payout_id when reference misses", async () => {
     lookups.push({ data: null, error: null });
     lookups.push({ data: { id: PAYOUT_ID }, error: null });
     await POST(sendRequest(completedEvent));
-    expect(eqCalls[1]).toEqual(["chip_send_instruction_id", 8]);
+    expect(eqCalls[1]).toEqual(["gateway_payout_id", 8]);
     expect(mockSettlePayout).toHaveBeenCalledWith(
       expect.objectContaining({ payoutId: PAYOUT_ID, paid: true }),
     );

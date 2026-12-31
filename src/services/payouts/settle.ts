@@ -50,7 +50,7 @@ export async function settlePayout(
 ): Promise<SettlePayoutResult> {
   const { data, error } = await supabaseAdmin.rpc("settle_payout", {
     p_payout_id: input.payoutId,
-    p_chip_send_instruction_id: input.chipSendInstructionId,
+    p_gateway_payout_id: input.chipSendInstructionId,
     p_paid: input.paid,
     p_amount_cents: input.amountCents ?? null,
     p_receipt_url: input.receiptUrl ?? null,
@@ -118,7 +118,7 @@ async function notifyPayoutSettled(
     .from("payouts")
     .select(
       `id, early_payout_request_id, status, amount_cents, failure_reason,
-       chip_receipt_url, recipient_org_id,
+       gateway_receipt_url, recipient_org_id,
        tournament:tournaments(name, organization_id),
        bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(account_number)`,
     )
@@ -156,7 +156,7 @@ async function notifyPayoutSettled(
             tournamentName: tournamentName(r.locale),
             amountCents: settledCents ?? payout.amount_cents,
             accountLast4,
-            receiptUrl: payout.chip_receipt_url,
+            receiptUrl: payout.gateway_receipt_url,
             early: payout.early_payout_request_id !== null,
           }, r.locale)
         : sendPayoutFailedEmail(r.email, {

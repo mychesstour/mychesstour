@@ -27,7 +27,7 @@ function refund(
 ) {
   return {
     id,
-    chip_refund_id: null,
+    gateway_refund_id: null,
     processed_at: null,
     last_fired_at: null,
     created_at: "2026-12-01T00:00:00Z",
@@ -55,7 +55,7 @@ describe("findRefundForPurchase", () => {
       data: [
         refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
-          chip_refund_id: "chip-r-1",
+          gateway_refund_id: "chip-r-1",
         }),
         refund(2),
       ],
@@ -77,7 +77,7 @@ describe("findRefundForPurchase", () => {
       eq: ReturnType<typeof vi.fn>;
     };
     expect(builder.eq).toHaveBeenCalledWith(
-      "checkout_attempt.chip_purchase_id",
+      "checkout_attempt.gateway_transaction_id",
       "p",
     );
   });
@@ -150,7 +150,7 @@ describe("findRefundForPurchase", () => {
     tables.checkout_refunds = {
       data: [
         refund(1, {
-          chip_refund_id: "chip-r-1",
+          gateway_refund_id: "chip-r-1",
           processed_at: "2026-12-02T00:00:00Z",
         }),
       ],

@@ -4,7 +4,7 @@ import { canResend } from "../resend";
 const base = {
   status: "pending",
   processed_at: null,
-  chip_send_instruction_id: null,
+  gateway_payout_id: null,
 };
 
 describe("canResend", () => {
@@ -17,7 +17,7 @@ describe("canResend", () => {
   });
 
   it.each([
-    ["out with CHIP", { status: "processing", chip_send_instruction_id: 8 }],
+    ["out with CHIP", { status: "processing", gateway_payout_id: 8 }],
     ["paid", { status: "paid", processed_at: "2026-11-01T00:00:00Z" }],
     ["failed", { status: "failed", processed_at: "2026-11-01T00:00:00Z" }],
   ])("offers nothing for a payout that is %s", (_label, overrides) => {

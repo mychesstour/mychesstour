@@ -66,7 +66,7 @@ function transfer(overrides: Record<string, unknown> = {}) {
     status: "pending",
     failure_reason: null,
     processed_at: null,
-    chip_send_instruction_id: null,
+    gateway_payout_id: null,
     superseded_by: null,
     created_at: "2026-11-02T00:00:00Z",
     bank: {
@@ -216,7 +216,7 @@ describe("loadPayoutReview", () => {
       account_number_last4: "1234",
       status: "verified",
       is_active: true,
-      chip_bank_holder_name: null,
+      gateway_bank_holder_name: null,
       name_check: "not_recorded",
     });
     expect(JSON.stringify(data)).not.toContain("514100001234");
@@ -232,7 +232,7 @@ describe("loadPayoutReview", () => {
           account_number: "514100001234",
           status: "name_mismatch",
           is_active: true,
-          chip_bank_holder_name: "KL CHESS",
+          gateway_bank_holder_name: "KL CHESS",
         },
         error: null,
       },
@@ -256,7 +256,7 @@ describe("loadPayoutReview", () => {
 
     expect(data?.organization.registered_name).toBe("KL Chess Sdn Bhd");
     expect(data?.bank_account).toMatchObject({
-      chip_bank_holder_name: "KL CHESS",
+      gateway_bank_holder_name: "KL CHESS",
       name_check: "mismatch",
       status: "name_mismatch",
     });
@@ -271,7 +271,7 @@ describe("loadPayoutReview", () => {
           account_number: "514100001234",
           status: "verified",
           is_active: true,
-          chip_bank_holder_name: "KL CHESS",
+          gateway_bank_holder_name: "KL CHESS",
         },
         error: null,
       },
@@ -353,7 +353,7 @@ describe("loadPayoutReview", () => {
 
     givenPayout({
       ...approved,
-      transfers: [transfer({ status: "processing", chip_send_instruction_id: 8 })],
+      transfers: [transfer({ status: "processing", gateway_payout_id: 8 })],
     });
     tables.organization_documents = [{ data: [], error: null }];
     expect((await loadPayoutReview(ID)).data?.can_resend).toBe(false);

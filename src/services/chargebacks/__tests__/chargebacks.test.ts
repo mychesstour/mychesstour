@@ -74,8 +74,8 @@ describe("recordChargeback", () => {
     );
 
     expect(mockRpc).toHaveBeenCalledWith("record_chargeback", {
-      p_chip_payment_id: "cb-pay-1",
-      p_chip_purchase_id: "purchase-1",
+      p_gateway_chargeback_id: "cb-pay-1",
+      p_gateway_transaction_id: "purchase-1",
       p_amount_cents: 10000,
       p_payment_method: "visa",
     });
@@ -171,8 +171,8 @@ describe("recordChargebackReversal", () => {
     await runAfterCallbacks();
 
     expect(mockRpc).toHaveBeenCalledWith("record_chargeback_reversal", {
-      p_chip_payment_id: "cb-pay-1",
-      p_chip_purchase_id: "purchase-1",
+      p_gateway_reversal_id: "cb-pay-1",
+      p_gateway_transaction_id: "purchase-1",
     });
     expect(mockSendAlert.mock.calls[0][1]).toMatchObject({
       alert: "chargeback_reversed",

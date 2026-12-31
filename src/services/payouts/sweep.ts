@@ -81,7 +81,7 @@ async function tallyInBatches<T>(
 
 interface StuckRow {
   id: string;
-  chip_send_instruction_id: number | null;
+  gateway_payout_id: number | null;
 }
 
 async function reconcileFromChip(
@@ -138,7 +138,7 @@ export async function reconcileStuckPayouts(
   const cutoff = new Date(now.getTime() - PAYOUT_STUCK_HOURS * 3_600_000);
   const { data, error } = await supabaseAdmin
     .from("payouts")
-    .select("id, chip_send_instruction_id")
+    .select("id, gateway_payout_id")
     .eq("status", "processing")
     .is("processed_at", null)
     .lt("sent_at", cutoff.toISOString())
@@ -153,9 +153,9 @@ export async function reconcileStuckPayouts(
     rows,
     (row) => `stuck payout ${row.id}`,
     (row) =>
-      row.chip_send_instruction_id === null
+      row.gateway_payout_id === null
         ? executePayout(row.id, { short })
-        : reconcileFromChip(row.id, row.chip_send_instruction_id),
+        : reconcileFromChip(row.id, row.gateway_payout_id),
     stats,
   );
   return stats;

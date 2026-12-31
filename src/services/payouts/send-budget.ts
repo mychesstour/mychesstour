@@ -11,7 +11,7 @@ import { describeDbError, describeSendError } from "./send-errors";
 
 interface SendBudgetRequest {
   id: number;
-  chip_send_limit_id: number;
+  gateway_budget_request_id: number;
 }
 
 export interface TopUpResult {
@@ -26,7 +26,7 @@ interface ShortPayout {
   send_budget_request_id: number | null;
 }
 
-const OPEN = "id, chip_send_limit_id";
+const OPEN = "id, gateway_budget_request_id";
 
 async function pendingRequest(): Promise<
   { ok: true; request: SendBudgetRequest | null } | { ok: false }
@@ -65,7 +65,7 @@ async function recordOutcome(
     .is("expired_at", null);
   if (error) {
     console.error(
-      `Send budget: could not record that send limit ${request.chip_send_limit_id} is ${status}`,
+      `Send budget: could not record that send limit ${request.gateway_budget_request_id} is ${status}`,
       describeDbError(error),
     );
   }
@@ -116,7 +116,7 @@ async function pointAt(
 
 async function stillPending(request: SendBudgetRequest): Promise<boolean> {
   try {
-    const limit = await getChipSendLimit(request.chip_send_limit_id);
+    const limit = await getChipSendLimit(request.gateway_budget_request_id);
     if (limit.status === "pending") {
       console.warn(
         `Send budget: send limit ${limit.id} is still waiting for approval; payouts left pending`,
@@ -130,7 +130,7 @@ async function stillPending(request: SendBudgetRequest): Promise<boolean> {
     return false;
   } catch (err) {
     console.error(
-      `Send budget: could not read send limit ${request.chip_send_limit_id}`,
+      `Send budget: could not read send limit ${request.gateway_budget_request_id}`,
       describeSendError(err),
     );
     return true;
@@ -213,7 +213,7 @@ export async function topUpSendBudget(
   const { data, error } = await supabaseAdmin
     .from("send_budget_requests")
     .insert({
-      chip_send_limit_id: chipSendLimitId,
+      gateway_budget_request_id: chipSendLimitId,
       amount_cents: amount.requestCents,
     })
     .select(OPEN)

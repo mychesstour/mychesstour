@@ -81,11 +81,11 @@ function payout(overrides: Record<string, unknown> = {}) {
     amount_cents: 10000,
     status: "pending",
     processed_at: null,
-    chip_send_instruction_id: null,
+    gateway_payout_id: null,
     send_budget_request_id: null,
     tournament: { name: "KL Open" },
     recipient: { email: "org@x.test" },
-    bank: { is_active: true, status: "verified", chip_bank_account_id: 42 },
+    bank: { is_active: true, status: "verified", gateway_bank_account_id: 42 },
     ...overrides,
   };
 }
@@ -154,7 +154,7 @@ beforeEach(() => {
 describe("nothing to do", () => {
   it.each([
     ["already settled", { processed_at: "2026-11-01T00:00:00Z" }],
-    ["already in flight", { status: "processing", chip_send_instruction_id: 8 }],
+    ["already in flight", { status: "processing", gateway_payout_id: 8 }],
   ])("skips a payout that is %s", async (_label, overrides) => {
     givenPayout(overrides);
     expect(await executePayout(ID)).toBe("skipped");
@@ -217,7 +217,7 @@ describe("blocks", () => {
   );
 
   it("leaves a lapsed bank account to the snapshotted-account check", async () => {
-    givenPayout({ bank: { is_active: false, status: "verified", chip_bank_account_id: 42 } });
+    givenPayout({ bank: { is_active: false, status: "verified", gateway_bank_account_id: 42 } });
     givenRpc({ problem: "bank_account_not_verified" });
     expect(await executePayout(ID)).toBe("failed");
     expect(mockSettle).toHaveBeenCalledWith(
@@ -240,9 +240,9 @@ describe("blocks", () => {
   });
 
   it.each([
-    ["superseded", { is_active: false, status: "verified", chip_bank_account_id: 42 }],
-    ["unverified", { is_active: true, status: "pending", chip_bank_account_id: 42 }],
-    ["unregistered", { is_active: true, status: "verified", chip_bank_account_id: null }],
+    ["superseded", { is_active: false, status: "verified", gateway_bank_account_id: 42 }],
+    ["unverified", { is_active: true, status: "pending", gateway_bank_account_id: 42 }],
+    ["unregistered", { is_active: true, status: "verified", gateway_bank_account_id: null }],
     ["missing", null],
   ])("refuses to pay a %s bank account", async (_label, bank) => {
     givenPayout({ bank });
@@ -398,7 +398,7 @@ describe("sending", () => {
     givenPayout();
     expect(await executePayout(ID)).toBe("sent");
     expect(updates).toContainEqual({
-      chip_send_instruction_id: 8,
+      gateway_payout_id: 8,
       status: "processing",
     });
     expect(mockSettle).not.toHaveBeenCalled();
@@ -468,7 +468,7 @@ describe("sending", () => {
     mockCreate.mockRejectedValue(new ChipSendError(status, "try later"));
     expect(await executePayout(ID)).toBe("error");
     expect(updates).toContainEqual({ status: "pending" });
-    expect(isCalls).toContainEqual(["chip_send_instruction_id", null]);
+    expect(isCalls).toContainEqual(["gateway_payout_id", null]);
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
@@ -579,7 +579,7 @@ describe("claiming", () => {
     );
     expect(mockRpc).not.toHaveBeenCalled();
     expect(mockAccounts).not.toHaveBeenCalled();
-    expect(updates).toContainEqual({ chip_send_instruction_id: 8, status: "processing" });
+    expect(updates).toContainEqual({ gateway_payout_id: 8, status: "processing" });
   });
 
   it("leaves a claimed row alone when it can no longer be sent anywhere", async () => {
@@ -610,7 +610,7 @@ describe("logging", () => {
 
   it("logs why the bank account can't be paid", async () => {
     givenPayout({
-      bank: { is_active: false, status: "verified", chip_bank_account_id: 42 },
+      bank: { is_active: false, status: "verified", gateway_bank_account_id: 42 },
     });
     await executePayout(ID);
     expect(logged("error")).toContain("failed (bank_account_not_verified)");
@@ -649,7 +649,7 @@ describe("logging", () => {
   });
 
   it("logs a skipped payout's state", async () => {
-    givenPayout({ status: "processing", chip_send_instruction_id: 8 });
+    givenPayout({ status: "processing", gateway_payout_id: 8 });
     await executePayout(ID);
     expect(logged("info")).toContain("skipped (status processing");
   });

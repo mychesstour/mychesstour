@@ -104,7 +104,7 @@ function givenBalance(current: number, convertible = 100000) {
 }
 
 function givenPendingRequest() {
-  db.requests.push({ id: 1, chip_send_limit_id: 77, approved_at: null, expired_at: null });
+  db.requests.push({ id: 1, gateway_budget_request_id: 77, approved_at: null, expired_at: null });
 }
 
 const pointers = () =>
@@ -144,7 +144,7 @@ describe("topUpSendBudget", () => {
     });
     expect(mockIncrease).toHaveBeenCalledOnce();
     expect(mockIncrease).toHaveBeenCalledWith(85300);
-    expect(db.requests).toMatchObject([{ chip_send_limit_id: 78, amount_cents: 85300 }]);
+    expect(db.requests).toMatchObject([{ gateway_budget_request_id: 78, amount_cents: 85300 }]);
     expect(pointers()).toEqual({ a: 1, b: 1, c: 1 });
     expect(vi.mocked(console.warn).mock.calls.join()).toContain(
       "requested send limit 78 for 85300 cents (3 payout(s), 90300 cents with fees, balance 5000 cents)",
@@ -175,7 +175,7 @@ describe("topUpSendBudget", () => {
   it("covers the payouts already waiting when a single payout is sent by hand", async () => {
     db.requests.push({
       id: 1,
-      chip_send_limit_id: 70,
+      gateway_budget_request_id: 70,
       approved_at: "2026-12-01T00:00:00Z",
       expired_at: null,
     });

@@ -21,7 +21,7 @@ const CONCURRENCY = 5;
 const PAGE_SIZE = 100;
 
 const PENDING_COLUMNS =
-  "checkout_attempt_id, checkout_refund_id, payout_id, organization_bank_account_id, gateway_bank_account_id, last_answer_cents, created_at, checkout_attempts(chip_purchase_id), payouts(chip_send_instruction_id, amount_cents, sent_at, processed_at, created_at)";
+  "checkout_attempt_id, checkout_refund_id, payout_id, organization_bank_account_id, gateway_bank_account_id, last_answer_cents, created_at, checkout_attempts(gateway_transaction_id), payouts(gateway_payout_id, amount_cents, sent_at, processed_at, created_at)";
 
 export interface GatewayFeeSweepStats extends Record<GatewayFeeResult, number> {
   checked: number;
@@ -96,7 +96,7 @@ async function ask(
     now - Date.parse(row.created_at) >= BELIEVE_ZERO_AFTER_DAYS * DAY_MS;
 
   if (row.checkout_attempt_id !== null) {
-    const purchaseId = row.checkout_attempts?.chip_purchase_id;
+    const purchaseId = row.checkout_attempts?.gateway_transaction_id;
     return {
       source: { checkoutAttemptId: row.checkout_attempt_id },
       feeCents: purchaseId
@@ -121,7 +121,7 @@ async function ask(
           ? null
           : transferFeeCents(
               {
-                instructionId: payout.chip_send_instruction_id,
+                instructionId: payout.gateway_payout_id,
                 amountCents: payout.amount_cents,
                 sentAt: payout.sent_at ?? payout.created_at,
                 processedAt: payout.processed_at,

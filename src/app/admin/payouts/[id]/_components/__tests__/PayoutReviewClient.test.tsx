@@ -58,7 +58,7 @@ function makeReview(overrides: Partial<PayoutReview> = {}): PayoutReview {
       account_number_last4: "1234",
       status: "verified",
       is_active: true,
-      chip_bank_holder_name: "PERSATUAN CATUR SELANGOR",
+      gateway_bank_holder_name: "PERSATUAN CATUR SELANGOR",
       name_check: "match",
     },
     documents: [
@@ -198,7 +198,7 @@ describe("PayoutReviewClient", () => {
           bank_account: {
             ...makeReview().bank_account!,
             status: "name_mismatch",
-            chip_bank_holder_name: "SOMEONE ELSE",
+            gateway_bank_holder_name: "SOMEONE ELSE",
             name_check: "mismatch",
           },
         })}

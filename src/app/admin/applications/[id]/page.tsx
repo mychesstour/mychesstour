@@ -64,7 +64,7 @@ export type { OrgEntityType };
 export interface ApplicationBankAccount {
   id: string;
   is_active: boolean;
-  registered_with_chip: boolean;
+  registered_with_gateway: boolean;
   verified_at: string | null;
   waiting: string | null;
   bank_name: string;
@@ -73,7 +73,7 @@ export interface ApplicationBankAccount {
   account_number_last4: string;
   status: "pending" | "verified" | "rejected" | "name_mismatch";
   rejection_reason: string | null;
-  chip_bank_holder_name: string | null;
+  gateway_bank_holder_name: string | null;
   name_check: HolderNameCheck;
 }
 
@@ -175,7 +175,7 @@ export default async function AdminApplicationDetailPage({
     supabaseAdmin
       .from("organization_bank_accounts")
       .select(
-        "id, is_active, chip_bank_account_id, checked_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, chip_bank_holder_name",
+        "id, is_active, gateway_bank_account_id, checked_at, created_at, bank_name, bank_code, account_holder, account_number, status, rejection_reason, gateway_bank_holder_name",
       )
       .eq("organization_id", id)
       // The newest row, not the active one: rejecting an application
@@ -216,7 +216,7 @@ export default async function AdminApplicationDetailPage({
     ? {
         id: bankRow.id,
         is_active: bankRow.is_active,
-        registered_with_chip: bankRow.chip_bank_account_id !== null,
+        registered_with_gateway: bankRow.gateway_bank_account_id !== null,
         verified_at: bankRow.status === "verified" ? bankRow.checked_at : null,
         waiting:
           bankRow.status === "pending" && bankRow.is_active
@@ -228,9 +228,11 @@ export default async function AdminApplicationDetailPage({
         account_number_last4: (bankRow.account_number as string).slice(-4),
         status: bankRow.status,
         rejection_reason: bankRow.rejection_reason,
-        chip_bank_holder_name: bankRow.chip_bank_holder_name as string | null,
+        gateway_bank_holder_name: bankRow.gateway_bank_holder_name as
+          | string
+          | null,
         name_check: checkHolderName(
-          bankRow.chip_bank_holder_name as string | null,
+          bankRow.gateway_bank_holder_name as string | null,
           registeredName ?? (bankRow.account_holder as string),
         ),
       }

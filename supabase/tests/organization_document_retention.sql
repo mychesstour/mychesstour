@@ -244,12 +244,12 @@ BEGIN
 
   -- ===== D8: an open chargeback holds them back =============================
   v_res := pg_temp.checkout(v_owner, v_t, test.player_of(v_owner));
-  INSERT INTO chargebacks (chip_payment_id, chip_purchase_id, tournament_id, checkout_attempt_id, amount_cents)
+  INSERT INTO chargebacks (gateway_chargeback_id, gateway_transaction_id, tournament_id, checkout_attempt_id, amount_cents)
   VALUES ('dr-cb', 'dr-purchase', v_t, (v_res ->> 'checkout_attempt_id')::uuid, 100);
   IF v_host = ANY (pg_temp.due()) THEN
     RAISE EXCEPTION 'D8 FAIL: documents are due while a chargeback is open';
   END IF;
-  UPDATE chargebacks SET status = 'lost', resolved_at = now() WHERE chip_payment_id = 'dr-cb';
+  UPDATE chargebacks SET status = 'lost', resolved_at = now() WHERE gateway_chargeback_id = 'dr-cb';
   IF NOT v_host = ANY (pg_temp.due()) THEN
     RAISE EXCEPTION 'D8 FAIL: a resolved chargeback should no longer hold the documents';
   END IF;

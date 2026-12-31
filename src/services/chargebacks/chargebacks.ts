@@ -57,8 +57,8 @@ export async function recordChargeback(
   paymentMethod: string | null,
 ): Promise<RecordChargebackResult | { error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc("record_chargeback", {
-    p_chip_payment_id: chipPaymentId,
-    p_chip_purchase_id: purchaseId,
+    p_gateway_chargeback_id: chipPaymentId,
+    p_gateway_transaction_id: purchaseId,
     p_amount_cents: amountCents,
     p_payment_method: paymentMethod ?? undefined,
   });
@@ -91,7 +91,10 @@ export async function recordChargebackReversal(
 ): Promise<ReverseChargebackResult | { error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc(
     "record_chargeback_reversal",
-    { p_chip_payment_id: chipPaymentId, p_chip_purchase_id: purchaseId },
+    {
+      p_gateway_reversal_id: chipPaymentId,
+      p_gateway_transaction_id: purchaseId,
+    },
   );
   if (error) return { error };
   const result = data as unknown as ReverseChargebackResult;

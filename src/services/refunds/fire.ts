@@ -32,7 +32,7 @@ export type RefundFireOutcome =
 
 interface Claim {
   claimed: true;
-  original_chip_purchase_id: string;
+  original_gateway_transaction_id: string;
   refund_amount_cents?: number;
   purchase_total_cents?: number;
   already_refunded_cents?: number;
@@ -62,7 +62,7 @@ async function settlePaid(
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin.rpc("settle_refund", {
     p_checkout_refund_id: checkoutRefundId,
-    p_chip_refund_id: chipRefundId,
+    p_gateway_refund_id: chipRefundId,
     p_paid: true,
     p_gateway_fee_cents: gatewayFeeCents,
   });
@@ -87,7 +87,7 @@ async function reconcileWithChip(
   checkoutRefundId: number,
   claim: Claim,
 ): Promise<RefundFireOutcome | null> {
-  const purchaseId = claim.original_chip_purchase_id;
+  const purchaseId = claim.original_gateway_transaction_id;
   let purchase: PurchasesResponse;
   try {
     purchase = await getChipPurchase(purchaseId);
@@ -163,7 +163,7 @@ export async function fireRefund(
     log(`Checkout refund ${checkoutRefundId}: not fired (${reason})`);
     return reason;
   }
-  const purchaseId = claim.original_chip_purchase_id;
+  const purchaseId = claim.original_gateway_transaction_id;
 
   if (reconcile) {
     const known = await reconcileWithChip(checkoutRefundId, claim);

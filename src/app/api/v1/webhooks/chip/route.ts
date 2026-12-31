@@ -221,7 +221,7 @@ async function handleRefundEvent(
 
   const { data: settled, error: rpcErr } = await supabaseAdmin.rpc("settle_refund", {
     p_checkout_refund_id: checkoutRefundId,
-    p_chip_refund_id: chipRefundId,
+    p_gateway_refund_id: chipRefundId,
     p_paid: paid,
     p_gateway_fee_cents: paid ? chipFeeCents(payload.payment) : null,
   });
@@ -372,7 +372,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 
     followUpCheckoutSettlement(
       attempt.tournament_id,
-      attempt.chip_purchase_id,
+      attempt.gateway_transaction_id,
       result,
     );
   }

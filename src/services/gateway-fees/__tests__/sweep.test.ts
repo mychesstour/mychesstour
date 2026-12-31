@@ -76,7 +76,7 @@ function row(over: object) {
 const payment = (id: string, over: object = {}) =>
   row({
     checkout_attempt_id: id,
-    checkout_attempts: { chip_purchase_id: `purchase-${id}` },
+    checkout_attempts: { gateway_transaction_id: `purchase-${id}` },
     ...over,
   });
 
@@ -152,7 +152,7 @@ describe("sweepMissingGatewayFees", () => {
 
   it("finds payout fees in one read of CHIP's transfers", async () => {
     const payouts = {
-      chip_send_instruction_id: 11,
+      gateway_payout_id: 11,
       amount_cents: 5000,
       sent_at: ago(1),
       processed_at: ago(1),
@@ -162,7 +162,7 @@ describe("sweepMissingGatewayFees", () => {
       row({ payout_id: "p1", payouts }),
       row({
         payout_id: "p2",
-        payouts: { ...payouts, chip_send_instruction_id: 12 },
+        payouts: { ...payouts, gateway_payout_id: 12 },
       }),
     ]);
     mockTransfers.mockResolvedValue([

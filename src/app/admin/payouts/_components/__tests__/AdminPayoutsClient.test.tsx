@@ -100,7 +100,7 @@ describe("AdminPayoutsClient early payouts", () => {
     amount_cents: 250000,
     failure_reason: null,
     failure_detail: null,
-    chip_receipt_url: null,
+    gateway_receipt_url: null,
     awaiting_budget: false,
     can_resend: false,
     can_retry: false,

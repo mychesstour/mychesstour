@@ -136,7 +136,7 @@ async function findBankAccount(
     const { data, error } = await supabaseAdmin
       .from(table)
       .select("id")
-      .eq("chip_bank_account_id", chipId)
+      .eq("gateway_bank_account_id", chipId)
       .order("created_at", { ascending: false })
       .limit(1)
       .maybeSingle();
@@ -247,7 +247,7 @@ async function handleSendInstructionEvent(
     const { data, error } = await supabaseAdmin
       .from("payouts")
       .select("id")
-      .eq("chip_send_instruction_id", chipId)
+      .eq("gateway_payout_id", chipId)
       .maybeSingle();
     if (error) {
       return internalErrorResponse(

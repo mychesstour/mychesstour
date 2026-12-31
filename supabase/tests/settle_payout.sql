@@ -93,7 +93,7 @@ BEGIN
   UPDATE organizations SET email = 'ben@test.local' WHERE id = v_ben;
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_ben, current_organizer_agreement_version());
 
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000001', 'verified', 920001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000002', 'verified', 920002, now());
 
@@ -142,8 +142,8 @@ BEGIN
 
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
   IF v_po.status <> 'paid' OR v_po.processed_at IS NULL
-     OR v_po.chip_receipt_url <> 'https://receipt.test/1'
-     OR v_po.chip_send_instruction_id <> 5001 THEN
+     OR v_po.gateway_receipt_url <> 'https://receipt.test/1'
+     OR v_po.gateway_payout_id <> 5001 THEN
     RAISE EXCEPTION '3 FAIL: payout not stamped correctly';
   END IF;
 
@@ -205,7 +205,7 @@ BEGIN
   v_res := settle_payout(v_id, 5003, false, NULL, NULL, 'send_instruction_rejected');
   SELECT * INTO v_po FROM payouts WHERE id = v_id;
   IF v_po.status <> 'failed' OR v_po.processed_at IS NULL
-     OR v_po.failure_reason <> 'send_instruction_rejected' OR v_po.chip_send_instruction_id <> 5003 THEN
+     OR v_po.failure_reason <> 'send_instruction_rejected' OR v_po.gateway_payout_id <> 5003 THEN
     RAISE EXCEPTION '6 FAIL: failed payout not stamped terminal';
   END IF;
   IF EXISTS (SELECT 1 FROM ledger WHERE tournament_id = v_t AND type = 'payout') THEN
@@ -542,7 +542,7 @@ BEGIN
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_ben, 'standard');
   UPDATE organizations SET email = 'ep-ben-org@test.local' WHERE id = v_ben;
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_ben, current_organizer_agreement_version());
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000101', 'verified', 930001, now()),
            (v_ben, 'Maybank', 'MBBEMYKL', 'Ben', '514100000102', 'verified', 930002, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES
@@ -759,7 +759,7 @@ BEGIN
   -- ===== V4: approval sends to the account verified at approval =============
   -- v_rq2 still waits. The organizer replaces their account in the meantime.
   UPDATE organization_bank_accounts SET is_active = false WHERE organization_id = v_org AND is_active;
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'CIMB', 'CIBBMYKL', 'Org', '800100000202', 'verified', 940002, now()) RETURNING id INTO v_new_bank;
   v_pay := (review_payout_request(v_rq2, v_reviewer, 'approve', NULL)->>'payout_id')::uuid;
   IF (SELECT recipient_org_bank_acc_id FROM payouts WHERE id = v_pay) IS DISTINCT FROM v_new_bank THEN
@@ -824,7 +824,7 @@ BEGIN
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   UPDATE organizations SET email = 'cg-org@test.local' WHERE id = v_org;
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
@@ -858,7 +858,7 @@ BEGIN
   -- ===== C2: a payout being sent blocks it too =============================
   v_t := pg_temp.closed_tournament(v_org, 2);
   v_id := pg_temp.early_transfer(v_t, v_owner, v_reviewer, 4000);
-  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 9002, sent_at = now() WHERE id = v_id;
+  UPDATE payouts SET status = 'processing', gateway_payout_id = 9002, sent_at = now() WHERE id = v_id;
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
     VALUES (v_t, v_owner, 'Venue fell through') RETURNING id INTO v_req;
   BEGIN
@@ -891,7 +891,7 @@ BEGIN
   v_claim := claim_payout_send(v_id);
   IF v_claim IS NOT NULL
      OR (SELECT status FROM payouts WHERE id = v_id) <> 'processing'
-     OR (SELECT chip_send_instruction_id FROM payouts WHERE id = v_id) IS NOT NULL THEN
+     OR (SELECT gateway_payout_id FROM payouts WHERE id = v_id) IS NOT NULL THEN
     RAISE EXCEPTION 'C4 FAIL: an approved payout was not claimed';
   END IF;
   IF claim_payout_send(v_id) IS DISTINCT FROM 'not_claimable' THEN
@@ -1080,10 +1080,10 @@ BEGIN
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_lapsed, 'standard');
   UPDATE organizations SET email = 'sw-lapsed@test.local' WHERE id = v_lapsed;
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_lapsed, current_organizer_agreement_version());
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000401', 'verified', 960001, now());
   -- Registered with CHIP, not yet verified.
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id)
     VALUES (v_lapsed, 'Maybank', 'MBBEMYKL', 'Lapsed', '514100000402', 'pending', 960002);
   INSERT INTO organization_staff (organization_id, user_id, role_id) VALUES (v_org, v_owner, v_owner_role);
 
@@ -1194,7 +1194,7 @@ BEGIN
   -- A failed automatic payout is retried.
   v_t := pg_temp.ended_tournament(v_org, v_ended);
   v_id := queue_payout(v_t, NULL, NULL);
-  PERFORM settle_payout(v_id, NULL, false, NULL, NULL, 'chip_send_422: bad account');
+  PERFORM settle_payout(v_id, NULL, false, NULL, NULL, 'gateway_422: bad account');
   IF NOT pg_temp.payable(v_t) THEN RAISE EXCEPTION 'S3 FAIL: a failed automatic payout is not retried'; END IF;
 
   -- A draft never is, ended or not. Nothing moves a tournament back to draft:

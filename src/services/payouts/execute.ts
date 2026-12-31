@@ -34,13 +34,13 @@ interface PayoutRow {
   amount_cents: number;
   status: string;
   processed_at: string | null;
-  chip_send_instruction_id: number | null;
+  gateway_payout_id: number | null;
   tournament: { name: string | null } | null;
   recipient: { email: string | null } | null;
   bank: {
     is_active: boolean;
     status: string;
-    chip_bank_account_id: number | null;
+    gateway_bank_account_id: number | null;
   } | null;
 }
 
@@ -50,7 +50,7 @@ async function releaseClaim(payoutId: string): Promise<void> {
     .update({ status: "pending" })
     .eq("id", payoutId)
     .eq("status", "processing")
-    .is("chip_send_instruction_id", null)
+    .is("gateway_payout_id", null)
     .is("processed_at", null);
   if (error) {
     console.error(
@@ -122,10 +122,10 @@ async function execute(
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select(
-      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, chip_send_instruction_id,
+      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, gateway_payout_id,
        tournament:tournaments(name),
        recipient:organizations!payouts_recipient_org_id_fkey(email),
-       bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(is_active, status, chip_bank_account_id)`,
+       bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(is_active, status, gateway_bank_account_id)`,
     )
     .eq("id", payoutId)
     .maybeSingle();
@@ -142,7 +142,7 @@ async function execute(
   }
 
   const claimed =
-    payout.status === "processing" && payout.chip_send_instruction_id === null;
+    payout.status === "processing" && payout.gateway_payout_id === null;
   if (
     payout.processed_at ||
     (payout.status !== "pending" && !claimed)
@@ -154,7 +154,7 @@ async function execute(
   }
 
   if (claimed) {
-    const chipBankAccountId = payout.bank?.chip_bank_account_id;
+    const chipBankAccountId = payout.bank?.gateway_bank_account_id;
     const recipientEmail = payout.recipient?.email;
     if (!chipBankAccountId || !recipientEmail) {
       console.error(
@@ -211,12 +211,12 @@ async function execute(
     !bank ||
     !bank.is_active ||
     bank.status !== "verified" ||
-    bank.chip_bank_account_id === null
+    bank.gateway_bank_account_id === null
   ) {
     return failPayout(payoutId, "bank_account_not_verified", {
       detail: !bank
         ? "no bank account on the payout"
-        : `bank account active=${bank.is_active}, status=${bank.status}, chip id ${bank.chip_bank_account_id ?? "none"}`,
+        : `bank account active=${bank.is_active}, status=${bank.status}, chip id ${bank.gateway_bank_account_id ?? "none"}`,
     });
   }
 
@@ -306,7 +306,7 @@ async function execute(
 
   return send(
     payout,
-    bank.chip_bank_account_id,
+    bank.gateway_bank_account_id,
     recipientEmail,
     amountCents,
     short,
@@ -364,7 +364,7 @@ async function send(
 
   const { error: persistError } = await supabaseAdmin
     .from("payouts")
-    .update({ chip_send_instruction_id: instruction.id, status: "processing" })
+    .update({ gateway_payout_id: instruction.id, status: "processing" })
     .eq("id", payoutId)
     .is("processed_at", null);
   if (persistError) {

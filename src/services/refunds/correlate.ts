@@ -2,7 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 
 interface CheckoutRefund {
   id: number;
-  chip_refund_id: string | null;
+  gateway_refund_id: string | null;
   processed_at: string | null;
   last_fired_at: string | null;
   created_at: string;
@@ -30,14 +30,14 @@ export async function findRefundForPurchase(
   const { data, error } = await supabaseAdmin
     .from("checkout_refunds")
     .select(
-      "id, chip_refund_id, processed_at, last_fired_at, created_at, checkout_attempt:checkout_attempts!checkout_attempt_id!inner(chip_purchase_id), refunds!checkout_refund_id(amount_cents)",
+      "id, gateway_refund_id, processed_at, last_fired_at, created_at, checkout_attempt:checkout_attempts!checkout_attempt_id!inner(gateway_transaction_id), refunds!checkout_refund_id(amount_cents)",
     )
-    .eq("checkout_attempt.chip_purchase_id", purchaseId);
+    .eq("checkout_attempt.gateway_transaction_id", purchaseId);
   if (error) return { error };
   const all: CheckoutRefund[] = data ?? [];
 
   if (chipRefundId) {
-    const known = all.find((r) => r.chip_refund_id === chipRefundId);
+    const known = all.find((r) => r.gateway_refund_id === chipRefundId);
     if (known) return { checkoutRefundId: known.id };
   }
 
@@ -52,7 +52,7 @@ export async function findRefundForPurchase(
   const only = all.length === 1 ? all[0] : null;
   const sameRefund =
     only?.processed_at &&
-    (!chipRefundId || !only.chip_refund_id) &&
+    (!chipRefundId || !only.gateway_refund_id) &&
     (amountCents === null || totalOf(only) === amountCents);
   return { checkoutRefundId: only && sameRefund ? only.id : null };
 }

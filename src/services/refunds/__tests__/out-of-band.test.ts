@@ -68,8 +68,8 @@ describe("recordOutOfBandRefund", () => {
     );
 
     expect(mockRpc).toHaveBeenCalledWith("record_out_of_band_refund", {
-      p_chip_purchase_id: "purchase-1",
-      p_chip_refund_id: "refund-1",
+      p_gateway_transaction_id: "purchase-1",
+      p_gateway_refund_id: "refund-1",
       p_amount_cents: 11000,
       p_gateway_fee_cents: 100,
     });

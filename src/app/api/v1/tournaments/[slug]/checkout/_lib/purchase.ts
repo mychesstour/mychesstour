@@ -205,7 +205,7 @@ export async function payForCheckout(
   const { error: updateError } = await supabaseAdmin
     .from("checkout_attempts")
     .update({
-      chip_purchase_id: purchase.id,
+      gateway_transaction_id: purchase.id,
       checkout_url: purchase.checkout_url,
     })
     .eq("id", checkout.attemptId);

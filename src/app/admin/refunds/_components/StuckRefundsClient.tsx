@@ -42,7 +42,7 @@ const REASONS: Record<
 // Why this refund is stuck. Listing is refund_fire_due's call; this only
 // labels it.
 function stuckReason(r: StuckRefund): StuckReason {
-  if (!r.original_chip_purchase_id) return "no_purchase";
+  if (!r.original_gateway_transaction_id) return "no_purchase";
   if (
     r.failed_at &&
     (!r.last_fired_at || Date.parse(r.failed_at) >= Date.parse(r.last_fired_at))
@@ -138,15 +138,15 @@ function StuckRefundCard({
             <dd>{formatInstant(refund.failed_at)}</dd>
           </>
         )}
-        {refund.original_chip_purchase_id && (
+        {refund.original_gateway_transaction_id && (
           <>
             <dt>CHIP purchase</dt>
-            <dd className="break-all">{refund.original_chip_purchase_id}</dd>
+            <dd className="break-all">{refund.original_gateway_transaction_id}</dd>
           </>
         )}
       </dl>
 
-      {refund.original_chip_purchase_id && (
+      {refund.original_gateway_transaction_id && (
         <RefireRefundButton checkoutRefundId={refund.checkout_refund_id} onResult={onResult} />
       )}
       {result && <ResultLine result={result} />}

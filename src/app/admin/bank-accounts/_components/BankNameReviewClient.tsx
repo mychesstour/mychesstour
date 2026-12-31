@@ -78,7 +78,7 @@ function AccountDetails({ review }: { review: BankNameReview }) {
         <NameRow label="Submitted holder">{review.account_holder}</NameRow>
       )}
       <NameRow label="Bank holder name">
-        {review.chip_bank_holder_name ?? (
+        {review.gateway_bank_holder_name ?? (
           <span className="text-danger">Not returned by CHIP</span>
         )}
       </NameRow>

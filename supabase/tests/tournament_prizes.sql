@@ -265,7 +265,7 @@ BEGIN
   PERFORM pg_temp.expect_refusal('R2 not registered', pg_temp.record(v_t, v_second, test.player_of(v_outsider), v_owner), 'winner_not_registered');
   -- A charged-back player, until the dispute is won (#1121).
   WITH a AS (
-    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id)
+    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, gateway_transaction_id)
     VALUES (v_t, v_owner, 10000, now() + interval '10 minutes', 'tp_purchase') RETURNING id
   ), p AS (
     INSERT INTO payments (checkout_attempt_id, registration_id, tournament_id, entry_fee_id, net_amount_cents, platform_fee_cents, gross_amount_cents)
@@ -314,7 +314,7 @@ BEGIN
 
   -- ===== F3: after a payment prizes only grow ==============================
   WITH a AS (
-    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, chip_purchase_id)
+    INSERT INTO checkout_attempts (tournament_id, payer_user_id, total_gross_cents, due_at, gateway_transaction_id)
     VALUES (v_future, v_owner, 10000, now() + interval '10 minutes', 'tp_f3') RETURNING id
   ), p AS (
     INSERT INTO payments (checkout_attempt_id, registration_id, tournament_id, entry_fee_id, net_amount_cents, platform_fee_cents, gross_amount_cents)

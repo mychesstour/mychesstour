@@ -86,7 +86,7 @@ const pendingRow = {
   account_number: "157380112229",
   status: "pending",
   is_active: true,
-  chip_bank_account_id: null,
+  gateway_bank_account_id: null,
 };
 
 function queue(table: string, ...results: Array<{ data: unknown; error: unknown }>) {
@@ -167,7 +167,7 @@ describe("registerOrganizationBankAccount", () => {
     expect(mockRpc.mock.calls).toEqual([
       [
         "record_bank_account_registration",
-        { p_bank_account_id: BANK_ID, p_chip_bank_account_id: 84 },
+        { p_bank_account_id: BANK_ID, p_gateway_bank_account_id: 84 },
       ],
     ]);
     expect(mockRecordFee.mock.calls).toEqual([[BANK_ID, 84]]);
@@ -188,7 +188,7 @@ describe("registerOrganizationBankAccount", () => {
 
     expect(mockRpc).toHaveBeenCalledWith("settle_bank_account_verification", {
       p_bank_account_id: BANK_ID,
-      p_chip_bank_account_id: 84,
+      p_gateway_bank_account_id: 84,
       p_verified: true,
       p_reason: null,
       p_bank_holder_name: "KL CHESS CLUB",
@@ -374,7 +374,7 @@ describe("registerOrganizationBankAccount with too little CHIP Send balance (#55
 });
 
 describe("registerOrganizationBankAccount on an account CHIP already has (#553)", () => {
-  const registered = { ...pendingRow, chip_bank_account_id: 84 };
+  const registered = { ...pendingRow, gateway_bank_account_id: 84 };
 
   it("leaves one CHIP is still verifying pending, writing nothing", async () => {
     queue("organization_bank_accounts", { data: registered, error: null });
@@ -402,7 +402,7 @@ describe("registerOrganizationBankAccount on an account CHIP already has (#553)"
     );
     expect(mockRpc).toHaveBeenCalledWith("record_bank_account_registration", {
       p_bank_account_id: BANK_ID,
-      p_chip_bank_account_id: 91,
+      p_gateway_bank_account_id: 91,
     });
     expect(mockRecordFee.mock.calls).toEqual([[BANK_ID, 91]]);
   });
@@ -499,7 +499,7 @@ describe("registerPendingBankAccounts", () => {
     queue(
       "organization_bank_accounts",
       { data: [{ id: BANK_ID }], error: null },
-      { data: { ...pendingRow, chip_bank_account_id: 84 }, error: null },
+      { data: { ...pendingRow, gateway_bank_account_id: 84 }, error: null },
     );
     mockGetBank.mockResolvedValue({
       id: 84,

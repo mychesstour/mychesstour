@@ -154,9 +154,9 @@ BEGIN
     '23503%refunds_payment_id_registration_id_fkey%');
   PERFORM pg_temp.expect_error('L3 twice',
     pg_temp.error_of(format(
-      'INSERT INTO refunds (registration_id, payment_id, amount_cents, reason) VALUES (%L, %s, 1, ''chip_dashboard'')', v_reg_a, v_line_a)),
+      'INSERT INTO refunds (registration_id, payment_id, amount_cents, reason) VALUES (%L, %s, 1, ''gateway_dashboard'')', v_reg_a, v_line_a)),
     '23514%REFUND_EXCEEDS_PAYMENT%');
-  INSERT INTO refunds (registration_id, payment_id, reason) VALUES (v_reg_a, v_line_a, 'chip_dashboard');
+  INSERT INTO refunds (registration_id, payment_id, reason) VALUES (v_reg_a, v_line_a, 'gateway_dashboard');
   IF (SELECT count(*) FROM refunds WHERE payment_id = v_line_a) <> 1 THEN
     RAISE EXCEPTION 'L3 FAIL: with nothing left, a refund of the rest should be skipped';
   END IF;

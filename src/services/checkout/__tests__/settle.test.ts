@@ -40,7 +40,7 @@ describe("findCheckoutAttempt", () => {
     await expect(findCheckoutAttempt("chip-1", ATTEMPT_ID)).resolves.toEqual({
       attempt: { id: ATTEMPT_ID },
     });
-    expect(calls).toContainEqual(["eq", "chip_purchase_id", "chip-1"]);
+    expect(calls).toContainEqual(["eq", "gateway_transaction_id", "chip-1"]);
     expect(mockFrom).toHaveBeenCalledTimes(1);
   });
 

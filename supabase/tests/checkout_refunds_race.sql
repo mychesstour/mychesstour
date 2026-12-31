@@ -113,7 +113,7 @@ BEGIN
            jsonb_build_object('player_id', %L::uuid, 'entry_fee_id', 1)))->>'checkout_attempt_id')::uuid$q$,
       v_payer, v_t, v_player, v_kid)) AS r(id uuid);
     PERFORM dblink_exec('race_a', format(
-      $q$UPDATE checkout_attempts SET chip_purchase_id = %L WHERE id = %L$q$, 'refund-race-' || v_tag, v_checkout));
+      $q$UPDATE checkout_attempts SET gateway_transaction_id = %L WHERE id = %L$q$, 'refund-race-' || v_tag, v_checkout));
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_checkout_attempt(%L, true, 20000, 'fpx_b2c')::text$q$, v_checkout)) AS r(res text);
 
