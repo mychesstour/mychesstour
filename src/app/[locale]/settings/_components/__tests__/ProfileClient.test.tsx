@@ -290,3 +290,18 @@ describe("ProfileClient FIDE ID", () => {
     expect(sentBodies()).toEqual([{ fide_id: 35700002 }]);
   });
 });
+
+describe("ProfileClient profile claim", () => {
+  it("shows when a claim was sent in place of the invitation to claim", () => {
+    const { rerender } = render(<ProfileClient profile={PROFILE} />);
+    expect(screen.getByText(/claim your old profile to keep/)).toBeDefined();
+    rerender(
+      <ProfileClient
+        profile={PROFILE}
+        claimRequestedAt="2026-12-30T17:00:00Z"
+      />,
+    );
+    expect(screen.queryByText(/claim your old profile to keep/)).toBeNull();
+    expect(screen.getByText("Request sent on 31 Dec 2026")).toBeDefined();
+  });
+});

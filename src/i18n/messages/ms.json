@@ -1161,6 +1161,8 @@
     "nationalityRequired": "Pilih kewarganegaraan.",
     "firstNameRequired": "Masukkan nama pertama anda.",
     "lastNameRequired": "Masukkan nama akhir anda.",
+    "sentOn": "Permintaan dihantar pada {date}",
+    "sendAgain": "Jika anda tersilap, hantar borang ini sekali lagi.",
     "receivedTitle": "Permintaan diterima",
     "receivedBody": "Jika butirannya sepadan dengan profil lama, pasukan kami akan menyemak permintaan anda dan menghantar e-mel kepada anda. Jika anda tidak menerima jawapan dalam masa 7 hari, hubungi {email}.",
     "back": "Kembali ke tetapan"

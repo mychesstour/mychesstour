@@ -10,6 +10,7 @@ import IdentityDocumentFields, {
   useIdentityLabel,
 } from "@/components/IdentityDocumentFields";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
+import ClaimRequestSent from "../claim-profile/_components/ClaimRequestSent";
 import {
   checkIdentityDocument,
   lastFour,
@@ -114,9 +115,13 @@ function SectionCard({ title, children }: SectionCardProps) {
 
 interface Props {
   profile: PlayerProfile;
+  claimRequestedAt?: string | null;
 }
 
-export default function ProfileClient({ profile }: Props) {
+export default function ProfileClient({
+  profile,
+  claimRequestedAt = null,
+}: Props) {
   const t = useTranslations("Settings");
   const tChess = useTranslations("Chess");
   const tCommon = useTranslations("Common");
@@ -813,9 +818,13 @@ export default function ProfileClient({ profile }: Props) {
 
           {canEditIdentity && (
             <SectionCard title={tClaim("cardTitle")}>
-              <p className="font-lato text-text-secondary mb-4 text-sm">
-                {tClaim("cardBody")}
-              </p>
+              {claimRequestedAt ? (
+                <ClaimRequestSent requestedAt={claimRequestedAt} />
+              ) : (
+                <p className="font-lato text-text-secondary mb-4 text-sm">
+                  {tClaim("cardBody")}
+                </p>
+              )}
               <Link
                 href="/settings/claim-profile"
                 className="btn-secondary inline-flex"

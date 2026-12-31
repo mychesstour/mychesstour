@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
 import NavBar from "@/components/NavBar";
 import { localePath } from "@/i18n/server";
+import { profileClaimRequestedAt } from "@/services/profile-claims/requested-at";
 import { getAuthClaims } from "@/services/supabase/permission";
 import ClaimProfileForm from "./_components/ClaimProfileForm";
 
@@ -38,7 +39,9 @@ export default async function ClaimProfilePage() {
           <p className="font-lato text-text-secondary mt-2 mb-6 text-sm">
             {t("intro")}
           </p>
-          <ClaimProfileForm />
+          <ClaimProfileForm
+            requestedAt={await profileClaimRequestedAt(claims.id)}
+          />
         </div>
       </PlayerDashboardShell>
     </div>

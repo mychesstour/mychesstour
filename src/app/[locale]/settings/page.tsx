@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import NavBar from "@/components/NavBar";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
+import { profileClaimRequestedAt } from "@/services/profile-claims/requested-at";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { GET as getProfile } from "@/app/api/v1/profile/route";
 import { callRoute } from "@/lib/http/call-route";
@@ -33,7 +34,10 @@ export default async function SettingsPage() {
     redirect(await localePath("/auth/login"));
   }
 
-  const profile = await fetchProfile();
+  const [profile, claimRequestedAt] = await Promise.all([
+    fetchProfile(),
+    profileClaimRequestedAt(claims.id),
+  ]);
 
   if (!profile) {
     redirect(await localePath("/auth/login"));
@@ -43,7 +47,7 @@ export default async function SettingsPage() {
     <div className="bg-bg-base flex-1">
       <NavBar />
       <PlayerDashboardShell>
-        <ProfileClient profile={profile} />
+        <ProfileClient profile={profile} claimRequestedAt={claimRequestedAt} />
       </PlayerDashboardShell>
     </div>
   );
