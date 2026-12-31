@@ -1,9 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
-import { sendTournamentCancellationEmail } from "@/services/email/email";
-import { notifyCancellationReviewers } from "@/services/cancellations/notify";
+import {
+  notifyCancellationReviewers,
+  notifyCancelledPlayers,
+} from "@/services/cancellations/notify";
 import { formatRinggit, parseSentinel } from "@/services/payouts/format";
 import {
   PURGE_PROFILE,
@@ -15,93 +16,9 @@ import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { afterResponse } from "@/lib/http/after-response";
 import { withAuditContext } from "@/services/supabase/audit-context";
-import { addRecipient } from "@/services/email/recipients";
-import type { Enums } from "@/services/supabase/database";
-import {
-  loadParticipantRecipientsFor,
-  nameForRecipient,
-} from "@/services/email/participant-recipients";
 
 const ID_RE = /^[1-9]\d{0,9}$/;
 const MAX_ID = 2_147_483_647;
-
-// Registration states that still represent an active spot in the tournament and
-// therefore warrant a cancellation notice. Players whose registration already
-// failed, expired, or was forfeited are intentionally excluded.
-const NOTIFIABLE_STATUSES: Enums<"registration_status">[] = [
-  "confirmed",
-  "pending_payment",
-];
-
-// Emails every player with an active registration that the tournament has been
-// cancelled. Best-effort: a failure to load recipients or send an email is
-// logged but never fails the cancellation, which has already been committed.
-async function notifyRegisteredPlayers(
-  tournamentId: string,
-  tournamentName: string,
-): Promise<void> {
-  const { data, error } = await supabaseAdmin
-    .from("registrations")
-    .select(
-      "id, player_id, payment:payments!current_payment_id(...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))",
-    )
-    .eq("tournament_id", tournamentId)
-    .in("status", NOTIFIABLE_STATUSES);
-
-  if (error) {
-    console.error(
-      `Failed to load registrations for cancelled tournament ${tournamentId}:`,
-      error,
-    );
-    return;
-  }
-
-  const registrations = data;
-  const chargedBack = await loadChargedBackIds([tournamentId]);
-  if (chargedBack.error) {
-    console.error(
-      `Failed to check chargebacks for cancelled tournament ${tournamentId}:`,
-      chargedBack.error,
-    );
-  }
-  const contactsById = await loadParticipantRecipientsFor(
-    registrations.flatMap((r) => (r.player_id ? [r.player_id] : [])),
-  );
-  if (!contactsById) return;
-
-  const sends: Promise<unknown>[] = [];
-  for (const registration of registrations) {
-    const contacts = registration.player_id
-      ? contactsById.get(registration.player_id)
-      : undefined;
-    if (!contacts) continue;
-    const recipients = new Map(contacts.recipients);
-    addRecipient(
-      recipients,
-      registration.payment?.payer?.email,
-      registration.payment?.payer?.first_name,
-      registration.payment?.payer?.locale,
-    );
-    for (const recipient of recipients.values()) {
-      sends.push(
-        sendTournamentCancellationEmail(recipient.email, {
-          recipientName: recipient.name,
-          tournamentName,
-          aboutPlayer: nameForRecipient(contacts, recipient),
-          refundDue: !chargedBack.ids.has(registration.id),
-        }, recipient.locale),
-      );
-    }
-  }
-
-  const results = await Promise.allSettled(sends);
-  const failed = results.filter((r) => r.status === "rejected").length;
-  if (failed > 0) {
-    console.error(
-      `Failed to send ${failed}/${sends.length} cancellation email(s) for tournament ${tournamentId}`,
-    );
-  }
-}
 
 // review_tournament_cancellation refuses approval once organizer money has left,
 // because the refunds would then be unfundable. Its detail is either
@@ -306,7 +223,7 @@ async function handlePatch(
   // follow from the sweep, which waits out a grace period so this notice goes
   // out before any "refund completed" email.
   if (action === "approve") {
-    afterResponse(() => notifyRegisteredPlayers(tournamentId, tournamentName));
+    afterResponse(() => notifyCancelledPlayers(tournamentId, tournamentName));
   }
 
   // Notify the organization members who can cancel tournaments of the review

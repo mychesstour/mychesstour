@@ -63,7 +63,7 @@ The payer gets one email per CHIP refund (#1258). When it covers several players
 
 Both settle paths hand it `settle_refund`'s result: `fireRefund` (from the sweep or an admin retry) on a terminal CHIP response, and the webhook on `payment.refunded` / `purchase.refund_failure`. It sends only on `newly_settled` or `newly_failed`, so a refund settled by both the sync response and the webhook emails once, and a redelivered failure doesn't email again. A refund that fails, is retried and then clears gets one failure email and one completed email. Best-effort and sent after the response: a send failure never fails the webhook (CHIP would redeliver the settle), the sweep, or the admin's retry.
 
-The admin route sends the cancellation notice after its response, and the sweep leaves a refund alone for `REFUND_SWEEP_GRACE_INTERVAL` (1 minute) after it was queued, so "refund completed" can't arrive ahead of "tournament cancelled". A synchronous failure (the CHIP call throws, or answers with a failure status) records nothing and sends nothing: only the `purchase.refund_failure` webhook marks a refund failed.
+The admin route sends the cancellation notice after its response (`notifyCancelledPlayers`, `src/services/cancellations/notify.ts`). Each address gets one, listing the players it covers (#1250). The sweep leaves a refund alone for `REFUND_SWEEP_GRACE_INTERVAL` (1 minute) after it was queued, so "refund completed" can't arrive ahead of "tournament cancelled". A synchronous failure (the CHIP call throws, or answers with a failure status) records nothing and sends nothing: only the `purchase.refund_failure` webhook marks a refund failed.
 
 ## The refund sweep (#496)
 
@@ -162,7 +162,7 @@ Chargebacks (`payment.charged_back`, `payment.chargeback_reversed`) are routed o
 
 **A charged-back player isn't refunded.** Their bank has already returned the money, so a refund on top would pay them twice. `is_payment_charged_back(payment_id)` is true while a line has a chargeback that hasn't been reversed, open or lost, and:
 
-- approving a cancellation queues no refund for that line, and the cancellation email leaves out the refund promise;
+- approving a cancellation queues no refund for that line, and the cancellation email names the players who get no refund, or leaves out the refund promise when none of them does (#1250);
 - a date change offers no refund (`RESCHEDULE_CHOICE_CLOSED: charged_back`);
 - a refund already queued but not sent when the dispute arrives is never sent: the claim refuses it, and the sweep, the stuck list and the payout hold leave it out. The dispute is booked as usual. A refund already sent to CHIP is left alone, and the dispute is recorded without being booked.
 

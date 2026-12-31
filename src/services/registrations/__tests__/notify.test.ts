@@ -126,7 +126,12 @@ describe("a checkout for one player", () => {
           tournamentDates: "10 Aug – 12 Aug 2026 (MYT)",
           venue: "Dewan Besar, Selangor",
           entries: [
-            { playerName: "Farid Hamzah", isRecipient: true, feePaidCents: 5500 },
+            {
+              playerName: "Farid Hamzah",
+              isRecipient: true,
+              isPayer: true,
+              feePaidCents: 5500,
+            },
           ],
         },
         "en",
@@ -257,7 +262,7 @@ describe("a checkout for several players (#1228)", () => {
     await notify("farid", "aina", "kai");
 
     expect(sentTo("kai@example.com").entries).toEqual([
-      { playerName: "Kai", isRecipient: true, feePaidCents: 0 },
+      { playerName: "Kai", isRecipient: true, isPayer: false, feePaidCents: 0 },
     ]);
     expect(mockConfirm).toHaveBeenCalledTimes(3);
   });

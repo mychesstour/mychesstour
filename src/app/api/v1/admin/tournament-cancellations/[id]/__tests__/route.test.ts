@@ -416,14 +416,26 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("ali@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
-      aboutPlayer: null,
-      refundDue: true,
+      entries: [
+        {
+          playerName: "Ali Hassan",
+          isRecipient: true,
+          isPayer: false,
+          refundDue: true,
+        },
+      ],
     }, "en");
     expect(mockSendCancellationEmail).toHaveBeenCalledWith("siti@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
-      aboutPlayer: null,
-      refundDue: true,
+      entries: [
+        {
+          playerName: "Siti Aminah",
+          isRecipient: true,
+          isPayer: false,
+          refundDue: true,
+        },
+      ],
     }, "en");
   });
 
@@ -446,56 +458,62 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       Object.fromEntries(
         mockSendCancellationEmail.mock.calls.map(([to, params]) => [
           to,
-          params.refundDue,
+          params.entries[0].refundDue,
         ]),
       ),
     ).toEqual({ "ali@example.com": false, "siti@example.com": true });
   });
 
-  it("emails a dependent's guardians and payer, naming the dependent (#716)", async () => {
+  it("sends each address one email, naming only the players it is about (#1250)", async () => {
+    const mum = { email: "mum@example.com", first_name: "Siti" };
+    const uncle = { email: "Uncle@example.com", first_name: "Hadi" };
+    const entry = (n: number, player_id: string, payer: object) => ({
+      id: `reg-${n}`,
+      player_id,
+      payment: { id: n, payer },
+    });
     mockRegistrationsBuilder.result = {
       data: [
-        {
-          player_id: "aina-id",
-          payment: { payer: { email: "mum@example.com", first_name: "Siti" } },
-        },
-        {
-          player_id: "aina-sister-id",
-          payment: { payer: { email: "uncle@example.com", first_name: "Hadi" } },
-        },
+        entry(4, "dan-id", mum),
+        entry(1, "mum-id", mum),
+        entry(2, "aina-id", mum),
+        entry(3, "nur-id", uncle),
       ],
       error: null,
     };
     mockLoadContactsFor.mockResolvedValue(
       new Map([
+        ["mum-id", contactsOf("Siti Rahman", [], [["mum@example.com", "Siti"]])],
         ["aina-id", contactsOf("Aina Rahman", [["mum@example.com", "Siti"]])],
-        ["aina-sister-id", contactsOf("Nur Rahman", [["mum@example.com", "Siti"]])],
+        ["nur-id", contactsOf("Nur Rahman", [["mum@example.com", "Siti"]])],
+        ["dan-id", contactsOf("Dan Lee", [], [["dan@example.com", "Dan"]])],
       ]),
     );
+    chargedBackRows = [{ registration_id: "reg-2", dispute_lost: false }];
     await PATCH(makeRequest({ action: "approve" }), {
       params: Promise.resolve({ id: REQ_ID }),
     });
     await runAfterCallbacks();
+    chargedBackRows = [];
 
-    expect(mockSendCancellationEmail).toHaveBeenCalledTimes(3);
-    expect(mockSendCancellationEmail).toHaveBeenCalledWith("mum@example.com", {
-      recipientName: "Siti",
-      tournamentName: "KL Open 2026",
-      aboutPlayer: "Aina Rahman",
-      refundDue: true,
-    }, "en");
-    expect(mockSendCancellationEmail).toHaveBeenCalledWith("mum@example.com", {
-      recipientName: "Siti",
-      tournamentName: "KL Open 2026",
-      aboutPlayer: "Nur Rahman",
-      refundDue: true,
-    }, "en");
-    expect(mockSendCancellationEmail).toHaveBeenCalledWith("uncle@example.com", {
-      recipientName: "Hadi",
-      tournamentName: "KL Open 2026",
-      aboutPlayer: "Nur Rahman",
-      refundDue: true,
-    }, "en");
+    const sent = mockSendCancellationEmail.mock.calls.map(([to, params]) => [
+      to,
+      params.entries.map(
+        (e: { playerName: string; refundDue: boolean }) =>
+          `${e.playerName}${e.refundDue ? "" : " (no refund)"}`,
+      ),
+    ]);
+    expect(Object.fromEntries(sent)).toEqual({
+      "mum@example.com": [
+        "Siti Rahman",
+        "Aina Rahman (no refund)",
+        "Nur Rahman",
+        "Dan Lee",
+      ],
+      "Uncle@example.com": ["Nur Rahman"],
+      "dan@example.com": ["Dan Lee"],
+    });
+    expect(sent).toHaveLength(3);
   });
 
   it.each([

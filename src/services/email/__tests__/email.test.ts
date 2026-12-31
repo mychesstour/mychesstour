@@ -188,6 +188,56 @@ describe("sendPasswordResetEmail", () => {
 });
 
 describe("sendTournamentCancellationEmail", () => {
+  const SELF = { playerName: "Ali Hassan", isRecipient: true, refundDue: true };
+  const AINA = {
+    playerName: "Aina Rahman",
+    isRecipient: false,
+    refundDue: true,
+  };
+
+  it.each([
+    ["en", "KL Open has been cancelled", "Players:", "There is no refund for"],
+    ["ms", "KL Open telah dibatalkan", "Pemain:", "Tiada bayaran balik bagi"],
+  ] as const)(
+    "names several players once, and who gets no refund (%s)",
+    async (locale, subject, players, noRefund) => {
+      const file = `src/services/email/templates/${locale}/tournament-cancellation.html`;
+      mockLoadTemplate.mockReturnValue(fs.readFileSync(file, "utf-8"));
+      const send = (paid: boolean[]) =>
+        sendTournamentCancellationEmail(
+          "a@example.com",
+          {
+            recipientName: "Ali",
+            tournamentName: "KL Open",
+            entries: [SELF, AINA, { ...AINA, playerName: "Nur <R>" }].map(
+              (entry, i) => ({ ...entry, refundDue: paid[i] }),
+            ),
+          },
+          locale,
+        );
+      await send([true, false, false]);
+      await send([true, true, true]);
+      await send([false, false, false]);
+      const [some, all, none] = mockSend.mock.calls.map(([mail]) => mail);
+      expect(some.subject).toBe(subject);
+      expect(some.html).toMatch(
+        new RegExp(
+          `${players}</strong> Ali Hassan, Aina Rahman.* Nur &lt;R&gt;</p>`,
+        ),
+      );
+      expect(some.html).toMatch(
+        new RegExp(`${noRefund} Aina Rahman (and|dan) Nur &lt;R&gt;,`),
+      );
+      expect(all.html).not.toContain(noRefund);
+      expect(none.html).toContain(players);
+      expect(none.html).not.toContain(noRefund);
+      expect(none.html).not.toMatch(/Refunds:|Bayaran balik:/);
+      for (const { html } of [some, all, none]) {
+        expect(html).not.toMatch(/\{\{/);
+      }
+    },
+  );
+
   it.each(["en", "ms"] as const)(
     "promises no refund when none is due (%s)",
     async (locale) => {
@@ -198,10 +248,14 @@ describe("sendTournamentCancellationEmail", () => {
           "utf-8",
         ),
       );
-      await sendTournamentCancellationEmail("a@example.com", params, locale);
       await sendTournamentCancellationEmail(
         "a@example.com",
-        { ...params, refundDue: false },
+        { ...params, entries: [SELF] },
+        locale,
+      );
+      await sendTournamentCancellationEmail(
+        "a@example.com",
+        { ...params, entries: [{ ...SELF, refundDue: false }] },
         locale,
       );
       const [due, notDue] = mockSend.mock.calls.map(([mail]) => mail.html);
@@ -216,7 +270,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("g@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
-      aboutPlayer: "Aina Rahman",
+      entries: [AINA],
     }, "en");
 
     const { html, subject } = mockSend.mock.calls[0][0];
@@ -240,6 +294,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation.html", "en");
@@ -249,6 +304,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
@@ -264,6 +320,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "<script>x</script>",
       tournamentName: "Rook & Roll <b>2026</b>",
+      entries: [SELF],
     }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
@@ -276,6 +333,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     expect(mockSend).toHaveBeenCalledWith(
@@ -287,6 +345,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     const { subject } = mockSend.mock.calls[0][0];
@@ -301,6 +360,7 @@ describe("sendTournamentCancellationEmail", () => {
       sendTournamentCancellationEmail("player@example.com", {
         recipientName: "Ali",
         tournamentName: "KL Open 2026",
+        entries: [SELF],
       }, "en"),
     ).rejects.toThrow(/sending failed/i);
   });
@@ -310,6 +370,7 @@ describe("sendTournamentCancellationEmail", () => {
       sendTournamentCancellationEmail("player@example.com", {
         recipientName: "Ali",
         tournamentName: "KL Open 2026",
+        entries: [SELF],
       }, "en"),
     ).resolves.toBeUndefined();
   });
@@ -1882,7 +1943,11 @@ describe("emails in Bahasa Malaysia", () => {
     mockLoadTemplate.mockReturnValue("{{recipientName}}");
     await sendTournamentCancellationEmail(
       "p@example.com",
-      { recipientName: "", tournamentName: "KL Open" },
+      {
+        recipientName: "",
+        tournamentName: "KL Open",
+        entries: [{ playerName: "", isRecipient: true, refundDue: true }],
+      },
       "ms",
     );
     expect(sent().html).toBe("tuan/puan");
@@ -1892,7 +1957,11 @@ describe("emails in Bahasa Malaysia", () => {
     mockLoadTemplate.mockReturnValue("{{recipientName}}");
     await sendTournamentCancellationEmail(
       "p@example.com",
-      { recipientName: "  ", tournamentName: "KL Open" },
+      {
+        recipientName: "  ",
+        tournamentName: "KL Open",
+        entries: [{ playerName: "", isRecipient: true, refundDue: true }],
+      },
       "en",
     );
     expect(sent().html).toBe("there");
@@ -1916,6 +1985,98 @@ const RESCHEDULE_DATES = {
 };
 
 describe("sendTournamentRescheduledEmail", () => {
+  const PAID = {
+    playerName: "Aina Tan",
+    isRecipient: true,
+    isPayer: true,
+    refund: "available" as const,
+    checkoutId: "c1",
+  };
+  const other = (playerName: string, over: object = {}) => ({
+    ...PAID,
+    playerName,
+    isRecipient: false,
+    ...over,
+  });
+  const sendAll = async (
+    entries: Parameters<typeof sendTournamentRescheduledEmail>[1]["entries"],
+    locale: "en" | "ms" = "en",
+  ) => {
+    mockLoadTemplate.mockReturnValue(
+      fs.readFileSync(
+        `src/services/email/templates/${locale}/tournament-rescheduled.html`,
+        "utf-8",
+      ),
+    );
+    await sendTournamentRescheduledEmail(
+      "p@example.com",
+      {
+        recipientName: "Aina",
+        tournamentName: "KL Open",
+        entries,
+        dates: RESCHEDULE_DATES,
+        choiceDeadline: "2027-01-17T04:00:00Z",
+        reason: "Hall flooded",
+      },
+      locale,
+    );
+    const mail = mockSend.mock.calls.at(-1)?.[0];
+    expect(mail.html).not.toMatch(/\{\{|undefined/);
+    return mail;
+  };
+
+  it("shows the payer each player's option, with the deadline and the button", async () => {
+    const { subject, html } = await sendAll([
+      PAID,
+      other("Free Tan", { refund: "free" }),
+      other("Dee Tan", { refund: "charged_back" }),
+    ]);
+    expect(subject).toBe("KL Open has new dates");
+    expect(html).toContain("Aina Tan:</strong> keep the place, or take a refund");
+    expect(html).toMatch(/Free Tan:<\/strong> the place is kept.*was free/);
+    expect(html).toMatch(/Dee Tan:<\/strong> the place is kept.*returned/);
+    expect(html).toMatch(/by <strong>17 Jan 2027[^<]*<\/strong>, once for all/);
+    expect(html).toContain("Choose Now");
+    expect(html).not.toContain("separate payments");
+    expect(html).not.toContain("Whoever paid");
+  });
+
+  it("says that each of the payer's checkouts has its own choice", async () => {
+    const entries = [PAID, other("Ben Tan", { checkoutId: "c2" })];
+    expect((await sendAll(entries)).html).toMatch(
+      /2 separate payments, and each one has its own choice/,
+    );
+    expect((await sendAll(entries, "ms")).html).toMatch(
+      /2 bayaran berasingan/,
+    );
+  });
+
+  it("tells someone who paid for none of them that the payer decides, with no button", async () => {
+    const { html } = await sendAll([
+      other("Ben Tan", { isPayer: false }),
+      other("Cal Tan", { isPayer: false }),
+    ]);
+    expect(html).toContain("Ben Tan:</strong> the person who paid chooses");
+    expect(html).toMatch(/Whoever paid for an entry.*<strong>17 Jan 2027/);
+    expect(html).not.toMatch(/class="cta-btn"|you choose/);
+  });
+
+  it("covers both when someone paid for only one of their players", async () => {
+    const { html } = await sendAll([PAID, other("Ben Tan", { isPayer: false })]);
+    expect(html).toContain("For the players you paid for, you choose");
+    expect(html).toContain("Whoever paid for an entry");
+    expect(html).toContain("Choose Now");
+  });
+
+  it("shows no deadline when nobody has a refund to choose", async () => {
+    const { html } = await sendAll([
+      other("Ben Tan", { refund: "free" }),
+      other("Cal Tan", { refund: "free" }),
+    ]);
+    expect(html).toContain("View My Tournaments");
+    expect(html).not.toMatch(/17 Jan|Choose Now/);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockLoadTemplate.mockReturnValue(
@@ -1933,8 +2094,7 @@ describe("sendTournamentRescheduledEmail", () => {
       {
         recipientName: "Aina",
         tournamentName: "KL Open",
-        refund: "available",
-        isPayer: true,
+        entries: [PAID],
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall <flooded>",
@@ -1964,9 +2124,7 @@ describe("sendTournamentRescheduledEmail", () => {
       {
         recipientName: "Hafiz",
         tournamentName: "KL Open",
-        refund: "available",
-        isPayer: true,
-        aboutPlayer: "Adam",
+        entries: [{ ...PAID, playerName: "Adam", isRecipient: false }],
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall flooded",
@@ -1990,9 +2148,14 @@ describe("sendTournamentRescheduledEmail", () => {
         {
           recipientName: "Aina",
           tournamentName: "KL Open",
-          refund: "available",
-          isPayer: false,
-          aboutPlayer,
+          entries: [
+            {
+              ...PAID,
+              isPayer: false,
+              playerName: aboutPlayer ?? "Aina Tan",
+              isRecipient: aboutPlayer === null,
+            },
+          ],
           dates: RESCHEDULE_DATES,
           choiceDeadline: "2027-01-17T04:00:00Z",
           reason: "Hall flooded",
@@ -2015,8 +2178,7 @@ describe("sendTournamentRescheduledEmail", () => {
       {
         recipientName: "Aina",
         tournamentName: "KL Open",
-        refund,
-        isPayer: true,
+        entries: [{ ...PAID, refund }],
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall flooded",
@@ -2037,8 +2199,7 @@ describe("sendTournamentRescheduledEmail", () => {
         {
           recipientName: "Aina",
           tournamentName: "KL Open",
-        refund: "available",
-        isPayer: true,
+        entries: [PAID],
           dates: RESCHEDULE_DATES,
           choiceDeadline: "2027-01-17T04:00:00Z",
           reason: "x",

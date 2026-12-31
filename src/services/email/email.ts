@@ -31,6 +31,28 @@ function whom(about: string | null) {
     : { subject: "self", player: "" };
 }
 
+export interface EmailedEntry {
+  playerName: string;
+  isRecipient: boolean;
+}
+
+function whomAll(entries: EmailedEntry[]) {
+  const [first] = entries;
+  return {
+    ...(entries.length > 1
+      ? { subject: "several", player: "" }
+      : whom(first.isRecipient ? null : first.playerName)),
+    count: entries.length,
+  };
+}
+
+function namesOf(entries: EmailedEntry[], locale: Locale): string {
+  return joinNames(
+    entries.map((entry) => entry.playerName),
+    locale,
+  );
+}
+
 function greeting(name: string, t: ReturnType<typeof emailCopy>): string {
   return name.trim() || t("greetingFallback");
 }
@@ -91,26 +113,41 @@ export async function sendTournamentCancellationEmail(
   params: {
     recipientName: string;
     tournamentName: string;
-    aboutPlayer?: string | null;
-    refundDue?: boolean;
+    entries: (EmailedEntry & { refundDue: boolean })[];
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
-  const about = params.aboutPlayer ?? null;
+  const { entries } = params;
+  const who = whomAll(entries);
+  const notRefunded = entries.filter((entry) => !entry.refundDue);
   const template = loadTemplate("tournament-cancellation.html", locale);
   const html = (
-    params.refundDue === false
+    notRefunded.length === entries.length
       ? template.replace(/<div class="notice">[\s\S]*?<\/div>/, "")
       : template
   )
     .replace(
       /\{\{lead\}\}/g,
-      escapeHtml(t("tournamentCancellation.lead", whom(about))),
+      escapeHtml(t("tournamentCancellation.lead", who)),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(t("tournamentCancellation.footerReason", whom(about))),
+      escapeHtml(t("tournamentCancellation.footerReason", who)),
+    )
+    .replace(/\{\{players\}\}/g, () =>
+      entries.length > 1
+        ? `<div class="notice"><p><strong>${escapeHtml(t("tournamentCancellation.players"))}</strong> ${escapeHtml(namesOf(entries, locale))}</p></div>`
+        : "",
+    )
+    .replace(/\{\{noRefund\}\}/g, () =>
+      notRefunded.length > 0
+        ? `<p>${escapeHtml(
+            t("tournamentCancellation.noRefund", {
+              players: namesOf(notRefunded, locale),
+            }),
+          )}</p>`
+        : "",
     )
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
@@ -119,7 +156,7 @@ export async function sendTournamentCancellationEmail(
   const { error } = await deliverEmail({
     to: email,
     subject: t("tournamentCancellation.subject", {
-      ...whom(about),
+      ...who,
       tournament: params.tournamentName,
     }),
     html,
@@ -189,47 +226,77 @@ export interface RescheduleDates {
   timeZone: string;
 }
 
+export interface RescheduledEntry extends EmailedEntry {
+  refund: RefundOption;
+  isPayer: boolean;
+  checkoutId: string | null;
+}
+
 function rescheduleChoice(
   t: ReturnType<typeof emailCopy>,
-  refund: RefundOption,
-  isPayer: boolean,
-  about: string | null,
+  entries: RescheduledEntry[],
+  deadline: string,
 ): string {
-  if (refund !== "available") {
-    return escapeHtml(
+  const [first] = entries;
+  const several = entries.length > 1;
+  const who = whomAll(entries);
+  const withDeadline = (
+    key: "chooseBy" | "chooseByCheckout" | "payerDecides",
+    values: Record<string, string | number> = {},
+  ) =>
+    escapeHtml(
+      t(`tournamentRescheduled.${key}`, { ...values, deadline: "{{deadline}}" }),
+    ).replace("{{deadline}}", `<strong>${escapeHtml(deadline)}</strong>`);
+
+  if (!several && first.refund !== "available") {
+    return `<p>${escapeHtml(
       t(
-        refund === "free"
+        first.refund === "free"
           ? "tournamentRescheduled.freeEntry"
           : "tournamentRescheduled.chargedBack",
-        whom(about),
+        who,
       ),
+    )}</p>`;
+  }
+
+  const open = entries.filter((entry) => entry.refund === "available");
+  const mine = open.filter((entry) => entry.isPayer);
+  const checkouts = new Set(mine.map((entry) => entry.checkoutId)).size;
+  const paragraphs: string[] = [];
+  if (several) {
+    for (const entry of entries) {
+      const option =
+        entry.refund === "available"
+          ? entry.isPayer
+            ? "yours"
+            : "payers"
+          : entry.refund;
+      paragraphs.push(
+        `<strong>${escapeHtml(entry.playerName)}:</strong> ${escapeHtml(t("tournamentRescheduled.option", { option }))}`,
+      );
+    }
+  }
+  if (mine.length > 0) {
+    paragraphs.push(
+      `<strong>${escapeHtml(t("tournamentRescheduled.choiceLabel"))}</strong> ${escapeHtml(t("tournamentRescheduled.choice", who))} ${
+        checkouts > 1
+          ? withDeadline("chooseByCheckout", { count: checkouts })
+          : withDeadline("chooseBy")
+      }`,
     );
   }
-  const strongDeadline = (text: string) =>
-    escapeHtml(text).replace(
-      "{{choiceDeadline}}",
-      "<strong>{{choiceDeadline}}</strong>",
-    );
-  const deadline = "{{choiceDeadline}}";
-  if (!isPayer) {
-    return strongDeadline(
-      t("tournamentRescheduled.payerDecides", { ...whom(about), deadline }),
-    );
+  if (open.length > mine.length) {
+    paragraphs.push(withDeadline("payerDecides", who));
   }
-  const chooseBy = strongDeadline(
-    t("tournamentRescheduled.chooseBy", { deadline }),
-  );
-  return `<strong>${escapeHtml(t("tournamentRescheduled.choiceLabel"))}</strong> ${escapeHtml(t("tournamentRescheduled.choice", whom(about)))} ${chooseBy}`;
+  return paragraphs.map((text) => `<p>${text}</p>`).join("");
 }
 
 export async function sendTournamentRescheduledEmail(
   email: string,
   params: {
-    refund: RefundOption;
-    isPayer: boolean;
     recipientName: string;
     tournamentName: string;
-    aboutPlayer?: string | null;
+    entries: RescheduledEntry[];
     dates: RescheduleDates;
     choiceDeadline: string;
     reason: string;
@@ -237,25 +304,34 @@ export async function sendTournamentRescheduledEmail(
   locale: Locale,
 ) {
   const t = emailCopy(locale);
-  const about = params.aboutPlayer ?? null;
+  const { entries } = params;
+  const who = whomAll(entries);
   const { dates } = params;
+  const open = entries.filter((entry) => entry.refund === "available");
+  const canChoose = open.some((entry) => entry.isPayer);
   const cta =
-    params.refund === "available" && !params.isPayer
+    open.length > 0 && !canChoose
       ? ""
       : `<a href="${pageUrl("/my", locale)}" class="cta-btn">${escapeHtml(
           t(
-            params.refund === "available"
+            canChoose
               ? "tournamentRescheduled.choose"
               : "tournamentRescheduled.view",
           ),
         )}</a>`;
   const html = loadTemplate("tournament-rescheduled.html", locale)
-    .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", whom(about))))
-    .replace(/\{\{choice\}\}/g, rescheduleChoice(t, params.refund, params.isPayer, about))
+    .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", who)))
+    .replace(/\{\{choice\}\}/g, () =>
+      rescheduleChoice(
+        t,
+        entries,
+        formatInstantDateTime(params.choiceDeadline, dates.timeZone, locale),
+      ),
+    )
     .replace(/\{\{cta\}\}/g, cta)
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(t("tournamentRescheduled.footerReason", whom(about))),
+      escapeHtml(t("tournamentRescheduled.footerReason", who)),
     )
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
@@ -267,17 +343,13 @@ export async function sendTournamentRescheduledEmail(
       /\{\{newDates\}\}/g,
       escapeHtml(formatCalendarDateRange(dates.newStart, dates.newEnd, dates.timeZone, locale)),
     )
-    .replace(
-      /\{\{choiceDeadline\}\}/g,
-      escapeHtml(formatInstantDateTime(params.choiceDeadline, dates.timeZone, locale)),
-    )
     .replace(/\{\{reason\}\}/g, escapeHtml(params.reason))
     .replace(/\{\{browseUrl\}\}/g, pageUrl("/", locale));
 
   const { error } = await deliverEmail({
     to: email,
     subject: t("tournamentRescheduled.subject", {
-      ...whom(about),
+      ...who,
       tournament: params.tournamentName,
     }),
     html,
@@ -1280,9 +1352,7 @@ export async function sendOkuReviewEmail(
   }
 }
 
-export interface ConfirmedEntry {
-  playerName: string;
-  isRecipient: boolean;
+interface ConfirmedEntry extends EmailedEntry {
   feePaidCents: number;
 }
 
@@ -1323,13 +1393,7 @@ export async function sendRegistrationConfirmationEmail(
   locale: Locale,
 ) {
   const t = emailCopy(locale);
-  const [first] = params.entries;
-  const who = {
-    ...(params.entries.length > 1
-      ? { subject: "several", player: "" }
-      : whom(first.isRecipient ? null : first.playerName)),
-    count: params.entries.length,
-  };
+  const who = whomAll(params.entries);
   const siteUrl = pageUrl("/", locale);
   const tournamentUrl = params.tournamentSlug
     ? pageUrl(`/tournaments/${encodeURIComponent(params.tournamentSlug)}`, locale)

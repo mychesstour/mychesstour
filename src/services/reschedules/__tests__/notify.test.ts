@@ -270,21 +270,33 @@ describe("notifyRescheduledPlayers", () => {
     ]);
     expect(
       mockSendRescheduled.mock.calls
-        .filter(([, sent]) => sent.isPayer)
+        .filter(([, sent]) => sent.entries[0].isPayer)
         .map(([email]) => email),
     ).toEqual(["payer@x.com", "b@x.com"]);
     expect(mockSendRescheduled).toHaveBeenCalledWith(
       "a@x.com",
       expect.objectContaining({
         recipientName: "Aina",
-        aboutPlayer: null,
+        entries: [
+          expect.objectContaining({
+            playerName: "Aina Tan",
+            isRecipient: true,
+          }),
+        ],
         reason: "Hall flooded",
       }),
       "en",
     );
     expect(mockSendRescheduled).toHaveBeenCalledWith(
       "guardian@x.com",
-      expect.objectContaining({ aboutPlayer: "Aina Tan" }),
+      expect.objectContaining({
+        entries: [
+          expect.objectContaining({
+            playerName: "Aina Tan",
+            isRecipient: false,
+          }),
+        ],
+      }),
       "en",
     );
     expect(mockSendRescheduled).toHaveBeenCalledWith(
@@ -292,6 +304,58 @@ describe("notifyRescheduledPlayers", () => {
       expect.anything(),
       "ms",
     );
+  });
+
+  it("sends a payer of several checkouts one email, and a guardian only their players (#1250)", async () => {
+    const payer = { email: "pat@x.com", first_name: "Pat", locale: "en" };
+    const entry = (n: number, checkout_attempt_id: string) => ({
+      registration: {
+        id: `r${n}`,
+        tournament_id: "t1",
+        player_id: `u${n}`,
+        payment: {
+          id: n,
+          gross_amount_cents: n === 3 ? 0 : 5000,
+          checkout_attempt_id,
+          payer,
+        },
+      },
+    });
+    results.tournament_reschedule_responses = {
+      data: [entry(4, "c2"), entry(1, "c1"), entry(2, "c1"), entry(3, "c1")],
+      error: null,
+    };
+    mockLoadContacts.mockResolvedValue(
+      new Map([
+        ["u1", contacts("pat@x.com", "Pat")],
+        ["u2", contacts("b@x.com", "Ben", [["g@x.com", "Gina"]])],
+        ["u3", contacts("c@x.com", "Cal", [["g@x.com", "Gina"]])],
+        ["u4", contacts("d@x.com", "Dee")],
+      ]),
+    );
+
+    await notifyRescheduledPlayers(4, params);
+
+    const told = mockSendRescheduled.mock.calls.map(([to, { entries }]) => [
+      to,
+      entries.map(
+        (e: Record<string, unknown>) =>
+          `${e.playerName} ${e.refund} ${e.checkoutId}${e.isPayer ? " payer" : ""}`,
+      ),
+    ]);
+    expect(told).toHaveLength(5);
+    expect(Object.fromEntries(told)).toEqual({
+      "pat@x.com": [
+        "Pat Tan available c1 payer",
+        "Ben Tan available c1 payer",
+        "Cal Tan free c1 payer",
+        "Dee Tan available c2 payer",
+      ],
+      "g@x.com": ["Ben Tan available c1", "Cal Tan free c1"],
+      "b@x.com": ["Ben Tan available c1"],
+      "c@x.com": ["Cal Tan free c1"],
+      "d@x.com": ["Dee Tan available c2"],
+    });
   });
 
   it("says which players have no refund to choose", async () => {
@@ -324,7 +388,7 @@ describe("notifyRescheduledPlayers", () => {
 
     expect(mockChargedBack).toHaveBeenCalledWith(["t1"]);
     expect(
-      mockSendRescheduled.mock.calls.map((c) => [c[0], c[1].refund]),
+      mockSendRescheduled.mock.calls.map((c) => [c[0], c[1].entries[0].refund]),
     ).toEqual([
       ["paid@x.com", "available"],
       ["free@x.com", "free"],

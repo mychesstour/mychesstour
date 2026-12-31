@@ -1,19 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import {
-  sendRegistrationConfirmationEmail,
-  type ConfirmedEntry,
-} from "@/services/email/email";
-import {
-  addRecipient,
-  sendToAll,
-  type EmailRecipient,
-} from "@/services/email/recipients";
-import {
-  fullName,
-  loadParticipantRecipientsFor,
-  nameForRecipient,
-  type ParticipantRecipients,
-} from "@/services/email/participant-recipients";
+import { sendRegistrationConfirmationEmail } from "@/services/email/email";
+import { groupByRecipient } from "@/services/email/grouped-recipients";
+import { sendToAll } from "@/services/email/recipients";
 import {
   formatCalendarDateRange,
   resolveTimeZone,
@@ -25,11 +13,6 @@ import { hasDates } from "@/lib/tournaments/scheduled";
 const CONFIRMATION_COLUMNS = `id, status, player_id,
   tournament:tournaments(name, slug, start_date, end_date, timezone, venue_name, venue_state),
   payment:payments!current_payment_id(gross_amount_cents, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name))))`;
-
-interface RecipientEntries {
-  contacts: ParticipantRecipients;
-  feePaidCents: number;
-}
 
 export async function notifyRegistrationsConfirmed(
   registrationIds: string[],
@@ -68,36 +51,16 @@ export async function notifyRegistrationsConfirmed(
       return;
     }
 
-    const contactsByPlayer = await loadParticipantRecipientsFor(
-      registrations.map((reg) => reg.player_id),
+    const grouped = await groupByRecipient(
+      registrations.map((reg) => ({
+        id: reg.id,
+        player_id: reg.player_id,
+        payer: reg.payment?.payer,
+        entry: { feePaidCents: reg.payment?.gross_amount_cents ?? 0 },
+      })),
     );
-    if (!contactsByPlayer) return;
-
-    const recipients = new Map<string, EmailRecipient>();
-    const entriesByAddress = new Map<string, RecipientEntries[]>();
-    for (const reg of registrations) {
-      const contacts = contactsByPlayer.get(reg.player_id);
-      if (!contacts) {
-        console.error(
-          `Registration ${reg.id}: failed to load who to email about its player`,
-        );
-        continue;
-      }
-      const told = new Map(contacts.recipients);
-      const payer = reg.payment?.payer;
-      addRecipient(told, payer?.email, payer?.first_name, payer?.locale);
-      const entry = {
-        contacts,
-        feePaidCents: reg.payment?.gross_amount_cents ?? 0,
-      };
-      for (const [address, recipient] of told) {
-        if (!recipients.has(address)) recipients.set(address, recipient);
-        entriesByAddress.set(address, [
-          ...(entriesByAddress.get(address) ?? []),
-          entry,
-        ]);
-      }
-    }
+    if (!grouped) return;
+    const { recipients, entriesFor } = grouped;
     if (recipients.size === 0) {
       console.error(
         `${label}: no player, guardian or payer address for the confirmation email`,
@@ -119,15 +82,6 @@ export async function notifyRegistrationsConfirmed(
         .filter(Boolean)
         .join(", "),
     });
-    const entriesFor = (recipient: EmailRecipient): ConfirmedEntry[] =>
-      (entriesByAddress.get(recipient.email.toLowerCase()) ?? []).map(
-        ({ contacts, feePaidCents }) => ({
-          playerName: fullName(contacts.participant, recipient.locale),
-          isRecipient: nameForRecipient(contacts, recipient) === null,
-          feePaidCents,
-        }),
-      );
-
     await sendToAll(
       recipients,
       (recipient) =>
