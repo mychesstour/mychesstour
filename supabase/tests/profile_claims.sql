@@ -35,6 +35,7 @@ $$;
 
 DO $$
 DECLARE
+  v_first    uuid;
   v_admin    uuid := test.admin();
   v_user     uuid := test.account('claim.ada@test.local', 'Ada', 'Tan Wei', gen_random_uuid(), DATE '1990-01-01');
   v_guardian uuid := test.account('claim.guard@test.local', 'Gina', 'Guard', gen_random_uuid(), DATE '1970-01-01');
@@ -59,8 +60,14 @@ BEGIN
   SELECT id_hash INTO v_hash FROM player_details WHERE player_id = v_old;
 
   -- ===== R1 ===============================================================
-  PERFORM request_profile_claim(v_user, ' ADA ', 'tan wei', 'passport', v_hash);
-  PERFORM request_profile_claim(v_user, 'Ada', 'TanWei', 'passport', v_hash);
+  v_first := request_profile_claim(v_user, ' ADA ', 'tan wei', 'passport', v_hash);
+  IF v_first IS NULL OR request_profile_claim(v_user, 'Ada', 'TanWei', 'passport', v_hash) IS NOT NULL THEN
+    RAISE EXCEPTION 'R1 FAIL: only the first of two requests should be reported as new';
+  END IF;
+  IF (SELECT profile_claim_requested_at FROM users WHERE id = v_user) IS NULL THEN
+    RAISE EXCEPTION 'R1 FAIL: the player isn''t shown that they asked';
+  END IF;
+  UPDATE users SET profile_claim_requested_at = NULL WHERE id = v_user;
   SELECT count(*) INTO v_count FROM profile_claim_requests
    WHERE player_id = v_old AND user_id = v_user AND status = 'pending';
   IF v_count <> 1 THEN RAISE EXCEPTION 'R1 FAIL: % pending requests, expected 1', v_count; END IF;
@@ -83,6 +90,10 @@ BEGIN
     (SELECT id_hash::text FROM player_details WHERE player_id = v_gone));
   SELECT count(*) INTO v_count FROM profile_claim_requests;
   IF v_count <> 1 THEN RAISE EXCEPTION 'R2 FAIL: % requests, expected only the first', v_count; END IF;
+  IF request_profile_claim(v_user, 'No', 'Body', 'passport', test.id_hash('nobody')) IS NOT NULL
+     OR (SELECT profile_claim_requested_at FROM users WHERE id = v_user) IS NULL THEN
+    RAISE EXCEPTION 'R2 FAIL: a request that matches nothing looks different to the player';
+  END IF;
   RAISE NOTICE 'R2 PASS: no match makes no request and says nothing';
 
   -- ===== R3 ===============================================================
@@ -197,6 +208,9 @@ BEGIN
                   WHERE id = v_req AND status = 'approved' AND reviewed_by = v_admin) THEN
     RAISE EXCEPTION 'A1 FAIL: the request isn''t approved';
   END IF;
+  IF (SELECT profile_claim_requested_at FROM users WHERE id = v_user) IS NOT NULL THEN
+    RAISE EXCEPTION 'A1 FAIL: the player still sees a request waiting';
+  END IF;
   PERFORM pg_temp.refused(format('SELECT approve_profile_claim(%L, %L)', v_req, v_admin), 'CLAIM_REVIEWED');
   RAISE NOTICE 'A1 PASS: the old record has the account and both histories';
 
@@ -214,6 +228,13 @@ BEGIN
   END IF;
   IF test.pid(v_owner) = v_old THEN RAISE EXCEPTION 'J1 FAIL: a rejection linked the account'; END IF;
   PERFORM pg_temp.refused(format('SELECT reject_profile_claim(%L, %L, ''Again'')', v_req, v_admin), 'CLAIM_REVIEWED');
+  IF (SELECT profile_claim_requested_at FROM users WHERE id = v_owner) IS NOT NULL THEN
+    RAISE EXCEPTION 'J1 FAIL: the player still sees a request waiting';
+  END IF;
+  IF request_profile_claim(v_owner, 'Olu', 'Owner', 'passport',
+       (SELECT id_hash::text FROM player_details WHERE player_id = v_old)) IS NULL THEN
+    RAISE EXCEPTION 'J1 FAIL: the player can''t ask again';
+  END IF;
   RAISE NOTICE 'J1 PASS: a rejection needs a reason, once';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';

@@ -182,9 +182,11 @@ BEGIN
   RAISE NOTICE 'P1 PASS: an account that never paid is deleted';
 
   -- ===== P2 ===============================================================
+  UPDATE users SET profile_claim_requested_at = now() WHERE id = v_paid;
   v_text := purge_account(v_paid);
   SELECT * INTO v_row FROM users WHERE id = v_paid;
   IF v_text <> 'closed' OR v_row.closed_at IS NULL OR v_row.email LIKE 'purge.paid%'
+     OR v_row.profile_claim_requested_at IS NOT NULL
      OR EXISTS (SELECT 1 FROM players WHERE user_id = v_paid) THEN
     RAISE EXCEPTION 'P2 FAIL: the account is %: %', v_text, v_row;
   END IF;
