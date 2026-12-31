@@ -121,6 +121,10 @@
         font-weight: 300;
       }
 
+      .notice p + p {
+        margin-top: 12px;
+      }
+
       .notice strong {
         color: #c9a84c;
         font-weight: 400;
@@ -205,6 +209,8 @@
           dan tidak akan diadakan.
         </p>
 
+        {{players}}
+
         <div class="notice">
           <p>
             <strong>Bayaran balik:</strong> Jika anda telah membayar yuran
@@ -213,6 +219,7 @@
             anda. Kami akan menghantar e-mel lagi sebaik sahaja bayaran balik
             selesai.
           </p>
+          {{noRefund}}
         </div>
 
         <a href="{{browseUrl}}" class="cta-btn">Layari Kejohanan</a>

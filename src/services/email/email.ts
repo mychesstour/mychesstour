@@ -31,6 +31,28 @@ function whom(about: string | null) {
     : { subject: "self", player: "" };
 }
 
+export interface EmailedEntry {
+  playerName: string;
+  isRecipient: boolean;
+}
+
+function whomAll(entries: EmailedEntry[]) {
+  const [first] = entries;
+  return {
+    ...(entries.length > 1
+      ? { subject: "several", player: "" }
+      : whom(first.isRecipient ? null : first.playerName)),
+    count: entries.length,
+  };
+}
+
+function namesOf(entries: EmailedEntry[], locale: Locale): string {
+  return joinNames(
+    entries.map((entry) => entry.playerName),
+    locale,
+  );
+}
+
 function greeting(name: string, t: ReturnType<typeof emailCopy>): string {
   return name.trim() || t("greetingFallback");
 }
@@ -91,26 +113,41 @@ export async function sendTournamentCancellationEmail(
   params: {
     recipientName: string;
     tournamentName: string;
-    aboutPlayer?: string | null;
-    refundDue?: boolean;
+    entries: (EmailedEntry & { refundDue: boolean })[];
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
-  const about = params.aboutPlayer ?? null;
+  const { entries } = params;
+  const who = whomAll(entries);
+  const notRefunded = entries.filter((entry) => !entry.refundDue);
   const template = loadTemplate("tournament-cancellation.html", locale);
   const html = (
-    params.refundDue === false
+    notRefunded.length === entries.length
       ? template.replace(/<div class="notice">[\s\S]*?<\/div>/, "")
       : template
   )
     .replace(
       /\{\{lead\}\}/g,
-      escapeHtml(t("tournamentCancellation.lead", whom(about))),
+      escapeHtml(t("tournamentCancellation.lead", who)),
     )
     .replace(
       /\{\{footerReason\}\}/g,
-      escapeHtml(t("tournamentCancellation.footerReason", whom(about))),
+      escapeHtml(t("tournamentCancellation.footerReason", who)),
+    )
+    .replace(/\{\{players\}\}/g, () =>
+      entries.length > 1
+        ? `<div class="notice"><p><strong>${escapeHtml(t("tournamentCancellation.players"))}</strong> ${escapeHtml(namesOf(entries, locale))}</p></div>`
+        : "",
+    )
+    .replace(/\{\{noRefund\}\}/g, () =>
+      notRefunded.length > 0
+        ? `<p>${escapeHtml(
+            t("tournamentCancellation.noRefund", {
+              players: namesOf(notRefunded, locale),
+            }),
+          )}</p>`
+        : "",
     )
     .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
     .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
@@ -119,7 +156,7 @@ export async function sendTournamentCancellationEmail(
   const { error } = await deliverEmail({
     to: email,
     subject: t("tournamentCancellation.subject", {
-      ...whom(about),
+      ...who,
       tournament: params.tournamentName,
     }),
     html,
@@ -1280,9 +1317,7 @@ export async function sendOkuReviewEmail(
   }
 }
 
-export interface ConfirmedEntry {
-  playerName: string;
-  isRecipient: boolean;
+interface ConfirmedEntry extends EmailedEntry {
   feePaidCents: number;
 }
 
@@ -1323,13 +1358,7 @@ export async function sendRegistrationConfirmationEmail(
   locale: Locale,
 ) {
   const t = emailCopy(locale);
-  const [first] = params.entries;
-  const who = {
-    ...(params.entries.length > 1
-      ? { subject: "several", player: "" }
-      : whom(first.isRecipient ? null : first.playerName)),
-    count: params.entries.length,
-  };
+  const who = whomAll(params.entries);
   const siteUrl = pageUrl("/", locale);
   const tournamentUrl = params.tournamentSlug
     ? pageUrl(`/tournaments/${encodeURIComponent(params.tournamentSlug)}`, locale)

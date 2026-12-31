@@ -188,6 +188,56 @@ describe("sendPasswordResetEmail", () => {
 });
 
 describe("sendTournamentCancellationEmail", () => {
+  const SELF = { playerName: "Ali Hassan", isRecipient: true, refundDue: true };
+  const AINA = {
+    playerName: "Aina Rahman",
+    isRecipient: false,
+    refundDue: true,
+  };
+
+  it.each([
+    ["en", "KL Open has been cancelled", "Players:", "There is no refund for"],
+    ["ms", "KL Open telah dibatalkan", "Pemain:", "Tiada bayaran balik bagi"],
+  ] as const)(
+    "names several players once, and who gets no refund (%s)",
+    async (locale, subject, players, noRefund) => {
+      const file = `src/services/email/templates/${locale}/tournament-cancellation.html`;
+      mockLoadTemplate.mockReturnValue(fs.readFileSync(file, "utf-8"));
+      const send = (paid: boolean[]) =>
+        sendTournamentCancellationEmail(
+          "a@example.com",
+          {
+            recipientName: "Ali",
+            tournamentName: "KL Open",
+            entries: [SELF, AINA, { ...AINA, playerName: "Nur <R>" }].map(
+              (entry, i) => ({ ...entry, refundDue: paid[i] }),
+            ),
+          },
+          locale,
+        );
+      await send([true, false, false]);
+      await send([true, true, true]);
+      await send([false, false, false]);
+      const [some, all, none] = mockSend.mock.calls.map(([mail]) => mail);
+      expect(some.subject).toBe(subject);
+      expect(some.html).toMatch(
+        new RegExp(
+          `${players}</strong> Ali Hassan, Aina Rahman.* Nur &lt;R&gt;</p>`,
+        ),
+      );
+      expect(some.html).toMatch(
+        new RegExp(`${noRefund} Aina Rahman (and|dan) Nur &lt;R&gt;,`),
+      );
+      expect(all.html).not.toContain(noRefund);
+      expect(none.html).toContain(players);
+      expect(none.html).not.toContain(noRefund);
+      expect(none.html).not.toMatch(/Refunds:|Bayaran balik:/);
+      for (const { html } of [some, all, none]) {
+        expect(html).not.toMatch(/\{\{/);
+      }
+    },
+  );
+
   it.each(["en", "ms"] as const)(
     "promises no refund when none is due (%s)",
     async (locale) => {
@@ -198,10 +248,14 @@ describe("sendTournamentCancellationEmail", () => {
           "utf-8",
         ),
       );
-      await sendTournamentCancellationEmail("a@example.com", params, locale);
       await sendTournamentCancellationEmail(
         "a@example.com",
-        { ...params, refundDue: false },
+        { ...params, entries: [SELF] },
+        locale,
+      );
+      await sendTournamentCancellationEmail(
+        "a@example.com",
+        { ...params, entries: [{ ...SELF, refundDue: false }] },
         locale,
       );
       const [due, notDue] = mockSend.mock.calls.map(([mail]) => mail.html);
@@ -216,7 +270,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("g@example.com", {
       recipientName: "Siti",
       tournamentName: "KL Open 2026",
-      aboutPlayer: "Aina Rahman",
+      entries: [AINA],
     }, "en");
 
     const { html, subject } = mockSend.mock.calls[0][0];
@@ -240,6 +294,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     expect(mockLoadTemplate).toHaveBeenCalledWith("tournament-cancellation.html", "en");
@@ -249,6 +304,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
@@ -264,6 +320,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "<script>x</script>",
       tournamentName: "Rook & Roll <b>2026</b>",
+      entries: [SELF],
     }, "en");
 
     const { html } = mockSend.mock.calls[0][0];
@@ -276,6 +333,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     expect(mockSend).toHaveBeenCalledWith(
@@ -287,6 +345,7 @@ describe("sendTournamentCancellationEmail", () => {
     await sendTournamentCancellationEmail("player@example.com", {
       recipientName: "Ali",
       tournamentName: "KL Open 2026",
+      entries: [SELF],
     }, "en");
 
     const { subject } = mockSend.mock.calls[0][0];
@@ -301,6 +360,7 @@ describe("sendTournamentCancellationEmail", () => {
       sendTournamentCancellationEmail("player@example.com", {
         recipientName: "Ali",
         tournamentName: "KL Open 2026",
+        entries: [SELF],
       }, "en"),
     ).rejects.toThrow(/sending failed/i);
   });
@@ -310,6 +370,7 @@ describe("sendTournamentCancellationEmail", () => {
       sendTournamentCancellationEmail("player@example.com", {
         recipientName: "Ali",
         tournamentName: "KL Open 2026",
+        entries: [SELF],
       }, "en"),
     ).resolves.toBeUndefined();
   });
@@ -1882,7 +1943,11 @@ describe("emails in Bahasa Malaysia", () => {
     mockLoadTemplate.mockReturnValue("{{recipientName}}");
     await sendTournamentCancellationEmail(
       "p@example.com",
-      { recipientName: "", tournamentName: "KL Open" },
+      {
+        recipientName: "",
+        tournamentName: "KL Open",
+        entries: [{ playerName: "", isRecipient: true, refundDue: true }],
+      },
       "ms",
     );
     expect(sent().html).toBe("tuan/puan");
@@ -1892,7 +1957,11 @@ describe("emails in Bahasa Malaysia", () => {
     mockLoadTemplate.mockReturnValue("{{recipientName}}");
     await sendTournamentCancellationEmail(
       "p@example.com",
-      { recipientName: "  ", tournamentName: "KL Open" },
+      {
+        recipientName: "  ",
+        tournamentName: "KL Open",
+        entries: [{ playerName: "", isRecipient: true, refundDue: true }],
+      },
       "en",
     );
     expect(sent().html).toBe("there");

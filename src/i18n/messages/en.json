@@ -2375,9 +2375,11 @@
       "subject": "Reset your MY Chess Tour password"
     },
     "tournamentCancellation": {
-      "lead": "{subject, select, self {We're sorry to let you know that} other {We're sorry to let you know that {player}''s tournament}}",
-      "footerReason": "{subject, select, self {You received this email because you were registered for} other {You received this email because {player} was registered for}}",
-      "subject": "{subject, select, self {{tournament} has been cancelled} other {{tournament}, which {player} entered, has been cancelled}}"
+      "lead": "{subject, select, self {We're sorry to let you know that} several {We''re sorry to let you know that} other {We're sorry to let you know that {player}''s tournament}}",
+      "footerReason": "{subject, select, self {You received this email because you were registered for} several {You received this email because you registered these players, or look after their entries, for} other {You received this email because {player} was registered for}}",
+      "subject": "{subject, select, self {{tournament} has been cancelled} several {{tournament} has been cancelled} other {{tournament}, which {player} entered, has been cancelled}}",
+      "players": "Players:",
+      "noRefund": "There is no refund for {players}, because the bank or e-wallet has already returned the payment."
     },
     "cancellationReview": {
       "subject": "{approved, select, yes {Your cancellation request for {tournament} was approved} other {Your cancellation request for {tournament} was declined}}"

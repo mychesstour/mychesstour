@@ -2375,9 +2375,11 @@
       "subject": "Tetapkan semula kata laluan MY Chess Tour anda"
     },
     "tournamentCancellation": {
-      "lead": "{subject, select, self {Dukacita kami memaklumkan bahawa} other {Dukacita kami memaklumkan bahawa kejohanan yang disertai {player},}}",
-      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk} other {Anda menerima e-mel ini kerana {player} telah mendaftar untuk}}",
-      "subject": "{subject, select, self {{tournament} telah dibatalkan} other {{tournament}, yang disertai {player}, telah dibatalkan}}"
+      "lead": "{subject, select, self {Dukacita kami memaklumkan bahawa} several {Dukacita kami memaklumkan bahawa} other {Dukacita kami memaklumkan bahawa kejohanan yang disertai {player},}}",
+      "footerReason": "{subject, select, self {Anda menerima e-mel ini kerana anda telah mendaftar untuk} several {Anda menerima e-mel ini kerana anda mendaftarkan pemain-pemain ini, atau menguruskan penyertaan mereka, untuk} other {Anda menerima e-mel ini kerana {player} telah mendaftar untuk}}",
+      "subject": "{subject, select, self {{tournament} telah dibatalkan} several {{tournament} telah dibatalkan} other {{tournament}, yang disertai {player}, telah dibatalkan}}",
+      "players": "Pemain:",
+      "noRefund": "Tiada bayaran balik bagi {players}, kerana bank atau e-dompet telah memulangkan bayaran itu."
     },
     "cancellationReview": {
       "subject": "{approved, select, yes {Permohonan pembatalan anda untuk {tournament} telah diluluskan} other {Permohonan pembatalan anda untuk {tournament} telah ditolak}}"
