@@ -352,11 +352,10 @@ describe("login action", () => {
     await login(INITIAL_LOGIN_STATE, fd);
 
     expect(mocks.createClient).toHaveBeenCalledWith({ sessionOnly: true });
-    expect(mocks.cookieSet).toHaveBeenCalledWith(
-      "mct_session_only",
-      "1",
-      expect.objectContaining({ httpOnly: true }),
-    );
+    expect(mocks.cookieSet).toHaveBeenCalledWith("mct_session_only", "1", {
+      sameSite: "lax",
+      path: "/",
+    });
   });
 
   it("calls supabase signInWithPassword with correct credentials", async () => {
