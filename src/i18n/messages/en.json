@@ -2555,6 +2555,18 @@
     "profileClaim": {
       "approved": "Your old profile is now linked to your account",
       "rejected": "We couldn't approve your profile claim"
+    },
+    "refundSummary": {
+      "player": "Player",
+      "refund": "Refund",
+      "total": "Total refunded",
+      "outcome": "{outcome, select, completed {Refunded to {method}} failed {Not completed: the refund to {method} did not go through} other {Still processing, to {method}}}",
+      "postingTime": "Refunds usually appear within 5 to 14 working days, depending on your bank or payment provider.",
+      "whatToDo": "A refund that was not completed is still owed to you, and none of the money has been lost. Please email {email} with the tournament name, and we will arrange it.",
+      "stillProcessing": "We'll email you again when the refunds still processing have finished.",
+      "contact": "Contact Support",
+      "view": "My Tournaments",
+      "subject": "{result, select, failed {Action needed: {failed, plural, one {# refund} other {# refunds}} for {tournament} {failed, plural, one {was} other {were}} not completed} processing {An update on your refunds for {tournament}} other {Your {count} refunds for {tournament} are on their way}}"
     }
   },
   "ArchivedTournaments": {
