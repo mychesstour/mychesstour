@@ -6,7 +6,7 @@ interface Row {
   [column: string]: unknown;
 }
 
-const { db, mockAccounts, mockGetLimit, mockIncrease, mockAlert } = vi.hoisted(
+const { db, mockAccount, mockGetRequest, mockRequest, mockAlert } = vi.hoisted(
   () => ({
     db: {
       payouts: [] as Row[],
@@ -14,9 +14,9 @@ const { db, mockAccounts, mockGetLimit, mockIncrease, mockAlert } = vi.hoisted(
       fail: {} as Record<string, { code?: string; message: string }>,
       beforeInsert: null as (() => void) | null,
     },
-    mockAccounts: vi.fn(),
-    mockGetLimit: vi.fn(),
-    mockIncrease: vi.fn(),
+    mockAccount: vi.fn(),
+    mockGetRequest: vi.fn(),
+    mockRequest: vi.fn(),
     mockAlert: vi.fn(),
   }),
 );
@@ -68,16 +68,15 @@ vi.mock("@/services/supabase/admin", () => ({
   },
 }));
 
-vi.mock("@/services/chip/send", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/services/chip/send")>()),
-  getChipSendAccounts: mockAccounts,
-  getChipSendLimit: mockGetLimit,
-  increaseChipSendLimit: mockIncrease,
+vi.mock("@/services/gateway/payouts", () => ({
+  getPayoutAccount: mockAccount,
+  getBudgetRequest: mockGetRequest,
+  requestBudget: mockRequest,
 }));
 
 vi.mock("../balance", () => ({ alertBudgetRequested: mockAlert }));
 
-import { ChipSendError } from "@/services/chip/send";
+import { GatewayError } from "@/services/gateway/errors";
 import { topUpSendBudget } from "../send-budget";
 
 function payout(id: string, amount: number, extra: Record<string, unknown> = {}): Row {
@@ -92,14 +91,10 @@ function payout(id: string, amount: number, extra: Record<string, unknown> = {})
 }
 
 function givenBalance(current: number, convertible = 100000) {
-  mockAccounts.mockResolvedValue({
-    results: [
-      {
-        currency: "MYR",
-        current_balance: current,
-        convertible_balance_from_statement: convertible,
-      },
-    ],
+  mockAccount.mockResolvedValue({
+    balanceCents: current * 100,
+    movableCents: convertible * 100,
+    verificationFeeCents: 100,
   });
 }
 
@@ -117,7 +112,7 @@ beforeEach(() => {
   db.fail = {};
   db.beforeInsert = null;
   givenBalance(0);
-  mockIncrease.mockResolvedValue({ id: 78 });
+  mockRequest.mockResolvedValue(78);
   mockAlert.mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -131,8 +126,8 @@ describe("topUpSendBudget", () => {
       outcome: "none",
       requested_cents: null,
     });
-    expect(mockAccounts).not.toHaveBeenCalled();
-    expect(mockIncrease).not.toHaveBeenCalled();
+    expect(mockAccount).not.toHaveBeenCalled();
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 
   it("asks once for every short payout and its fee, less the balance", async () => {
@@ -142,12 +137,12 @@ describe("topUpSendBudget", () => {
       outcome: "requested",
       requested_cents: 85300,
     });
-    expect(mockIncrease).toHaveBeenCalledOnce();
-    expect(mockIncrease).toHaveBeenCalledWith(85300);
+    expect(mockRequest).toHaveBeenCalledOnce();
+    expect(mockRequest).toHaveBeenCalledWith(85300);
     expect(db.requests).toMatchObject([{ gateway_budget_request_id: 78, amount_cents: 85300 }]);
     expect(pointers()).toEqual({ a: 1, b: 1, c: 1 });
     expect(vi.mocked(console.warn).mock.calls.join()).toContain(
-      "requested send limit 78 for 85300 cents (3 payout(s), 90300 cents with fees, balance 5000 cents)",
+      "requested budget 78 for 85300 cents (3 payout(s), 90300 cents with fees, balance 5000 cents)",
     );
   });
 
@@ -168,7 +163,7 @@ describe("topUpSendBudget", () => {
   it("leaves out payouts that weren't short or have since been settled", async () => {
     db.payouts[1].processed_at = "2026-12-01T00:00:00Z";
     await topUpSendBudget(["a", "b"]);
-    expect(mockIncrease).toHaveBeenCalledWith(30100);
+    expect(mockRequest).toHaveBeenCalledWith(30100);
     expect(pointers()).toEqual({ a: 1, b: null, c: null });
   });
 
@@ -181,11 +176,11 @@ describe("topUpSendBudget", () => {
     });
     db.payouts[2].send_budget_request_id = 1;
     await topUpSendBudget(["a"], { includeParked: true });
-    expect(mockIncrease).toHaveBeenCalledWith(70200);
+    expect(mockRequest).toHaveBeenCalledWith(70200);
     expect(pointers()).toEqual({ a: 2, b: null, c: 2 });
   });
 
-  it("asks for no more than CHIP can move", async () => {
+  it("asks for no more than the gateway can move", async () => {
     givenBalance(0, 400);
     expect((await topUpSendBudget(["a", "b", "c"])).requested_cents).toBe(40000);
     await runAfterCallbacks();
@@ -194,33 +189,32 @@ describe("topUpSendBudget", () => {
     );
   });
 
-  it("asks for the full amount when CHIP refused a send its balance seemed to cover", async () => {
+  it("asks for the full amount when the gateway refused a send its balance seemed to cover", async () => {
     givenBalance(5000);
     await topUpSendBudget(["a"]);
-    expect(mockIncrease).toHaveBeenCalledWith(30100);
+    expect(mockRequest).toHaveBeenCalledWith(30100);
   });
 
   it("waits on the pending request without emailing anyone again", async () => {
     givenPendingRequest();
-    mockGetLimit.mockResolvedValue({ id: 77, status: "pending" });
+    mockGetRequest.mockResolvedValue({ status: "pending", expiryReason: null });
     expect(await topUpSendBudget(["a", "b"])).toEqual({
       short: 2,
       outcome: "waiting",
       requested_cents: null,
     });
-    expect(mockIncrease).not.toHaveBeenCalled();
+    expect(mockRequest).not.toHaveBeenCalled();
     expect(pointers()).toEqual({ a: 1, b: 1, c: null });
     await runAfterCallbacks();
     expect(mockAlert).not.toHaveBeenCalled();
   });
 
-  it("records an expired request with CHIP's reason and replaces it", async () => {
+  it("records an expired request with the gateway's reason and replaces it", async () => {
     givenPendingRequest();
     db.payouts[0].send_budget_request_id = 1;
-    mockGetLimit.mockResolvedValue({
-      id: 77,
+    mockGetRequest.mockResolvedValue({
       status: "expired",
-      expiry_reason: "Approval cut-off passed.",
+      expiryReason: "Approval cut-off passed.",
     });
     expect((await topUpSendBudget(["a"])).outcome).toBe("requested");
     expect(db.requests[0]).toMatchObject({
@@ -230,38 +224,35 @@ describe("topUpSendBudget", () => {
     expect(pointers().a).toBe(2);
   });
 
-  it.each(["approved", "success"])(
-    "records a %s request as approved and asks again when still short",
-    async (status) => {
-      givenPendingRequest();
-      mockGetLimit.mockResolvedValue({ id: 77, status, expiry_reason: null });
-      expect((await topUpSendBudget(["a"])).outcome).toBe("requested");
-      expect(db.requests[0].approved_at).toEqual(expect.any(String));
-    },
-  );
-
-  it("assumes the pending request is live when CHIP can't be read", async () => {
+  it("records an approved request and asks again when still short", async () => {
     givenPendingRequest();
-    mockGetLimit.mockRejectedValue(new ChipSendError(500, "down"));
-    expect((await topUpSendBudget(["a"])).outcome).toBe("waiting");
-    expect(mockIncrease).not.toHaveBeenCalled();
+    mockGetRequest.mockResolvedValue({ status: "approved", expiryReason: null });
+    expect((await topUpSendBudget(["a"])).outcome).toBe("requested");
+    expect(db.requests[0].approved_at).toEqual(expect.any(String));
   });
 
-  it("asks nothing of CHIP when the pending request can't be read", async () => {
+  it("assumes the pending request is live when the gateway can't be read", async () => {
+    givenPendingRequest();
+    mockGetRequest.mockRejectedValue(new GatewayError("unclear", 500, "down"));
+    expect((await topUpSendBudget(["a"])).outcome).toBe("waiting");
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it("asks nothing of the gateway when the pending request can't be read", async () => {
     db.fail["select send_budget_requests"] = { code: "57014", message: "timeout" };
     expect((await topUpSendBudget(["a"])).outcome).toBe("unknown");
-    expect(mockIncrease).not.toHaveBeenCalled();
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 
   it("throws when the short payouts can't be loaded", async () => {
     db.fail["select payouts"] = { message: "timeout" };
     await expect(topUpSendBudget(["a"])).rejects.toThrow("timeout");
-    expect(mockIncrease).not.toHaveBeenCalled();
+    expect(mockRequest).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["CHIP refuses the request", () => mockIncrease.mockRejectedValue(new ChipSendError(400, "no"))],
-    ["the balance can't be read", () => mockAccounts.mockRejectedValue(new ChipSendError(503, "down"))],
+    ["the gateway refuses the request", () => mockRequest.mockRejectedValue(new GatewayError("refused", 400, "no"))],
+    ["the balance can't be read", () => mockAccount.mockRejectedValue(new GatewayError("unclear", 503, "down"))],
   ])("reports unknown when %s", async (_label, arrange) => {
     arrange();
     expect((await topUpSendBudget(["a"])).outcome).toBe("unknown");
@@ -279,7 +270,7 @@ describe("topUpSendBudget", () => {
     expect(mockAlert).not.toHaveBeenCalled();
   });
 
-  it("still reports the CHIP request when it can't be recorded", async () => {
+  it("still reports the gateway request when it can't be recorded", async () => {
     db.fail["insert send_budget_requests"] = { code: "XX000", message: "boom" };
     expect(await topUpSendBudget(["a"])).toEqual({
       short: 1,

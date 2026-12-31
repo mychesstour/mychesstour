@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
+import type { GatewayPayout } from "@/services/gateway/payouts";
 
 // ---------------------------------------------------------------------------
-// Mocks: the database, CHIP Send's GET, and the payout services the run drives.
-// chipSendOutcome and chipSendAmountToCents stay real, so a state is classified
-// here exactly as the webhook classifies it.
+// Mocks: the database, the gateway, and the payout services the run drives.
 // ---------------------------------------------------------------------------
 
 const {
@@ -14,7 +13,7 @@ const {
   responses,
   mockExecute,
   mockSettle,
-  mockGetInstruction,
+  mockGetPayout,
   mockRegisterBanks,
 } = vi.hoisted(() => {
   // Each from("payouts") query records its filters; the stuck pass is the one
@@ -54,7 +53,7 @@ const {
     mockRpc: vi.fn(),
     mockExecute: vi.fn(),
     mockSettle: vi.fn(),
-    mockGetInstruction: vi.fn(),
+    mockGetPayout: vi.fn(),
     mockRegisterBanks: vi.fn(),
   };
 });
@@ -73,7 +72,7 @@ vi.mock("@/services/payouts/bank-account", () => ({
 }));
 const { mockCheckBalance } = vi.hoisted(() => ({ mockCheckBalance: vi.fn() }));
 vi.mock("@/services/payouts/balance", () => ({
-  checkChipSendBalance: mockCheckBalance,
+  checkPayoutBalance: mockCheckBalance,
 }));
 const { mockWinnerReminders } = vi.hoisted(() => ({ mockWinnerReminders: vi.fn() }));
 const { mockTopUp } = vi.hoisted(() => ({ mockTopUp: vi.fn() }));
@@ -87,10 +86,7 @@ vi.mock("@/services/payouts/unreviewed", () => ({
 vi.mock("@/services/prizes/winner-reminders", () => ({
   sendWinnerReminders: mockWinnerReminders,
 }));
-vi.mock("@/services/chip/send", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/services/chip/send")>();
-  return { ...actual, getChipSendInstruction: mockGetInstruction };
-});
+vi.mock("@/services/gateway/payouts", () => ({ getPayout: mockGetPayout }));
 
 import { POST } from "../route";
 import {
@@ -154,8 +150,19 @@ function setRpcs(
   });
 }
 
-function instruction(id: number, state: string, amount = "100.00") {
-  return { id, state, amount, receipt_url: `https://receipt.test/${id}` };
+function sent(
+  id: number,
+  outcome: GatewayPayout["outcome"],
+  amountCents = 10000,
+): GatewayPayout {
+  return {
+    id,
+    outcome,
+    rawStatus: outcome,
+    amountCents,
+    receiptUrl: `https://receipt.test/${id}`,
+    failureReason: "send_instruction_rejected",
+  };
 }
 
 describe("POST /api/v1/cron/payouts", () => {
@@ -320,7 +327,7 @@ describe("POST /api/v1/cron/payouts", () => {
     });
   });
 
-  it("settles stuck payouts from CHIP's record of the instruction", async () => {
+  it("settles stuck payouts from the gateway's record of the instruction", async () => {
     responses.stuck = {
       data: [
         { id: "p-done", gateway_payout_id: 11 },
@@ -330,10 +337,10 @@ describe("POST /api/v1/cron/payouts", () => {
       ],
       error: null,
     };
-    mockGetInstruction.mockImplementation(async (id: number) => {
-      if (id === 11) return instruction(11, "completed", "250.50");
-      if (id === 12) return instruction(12, "rejected");
-      if (id === 13) return instruction(13, "accepted");
+    mockGetPayout.mockImplementation(async (id: number) => {
+      if (id === 11) return sent(11, "completed", 25050);
+      if (id === 12) return sent(12, "failed");
+      if (id === 13) return sent(13, "pending");
       throw new Error("timeout");
     });
 
@@ -343,7 +350,7 @@ describe("POST /api/v1/cron/payouts", () => {
 
     expect(mockSettle).toHaveBeenCalledWith({
       payoutId: "p-done",
-      chipSendInstructionId: 11,
+      gatewayPayoutId: 11,
       paid: true,
       amountCents: 25050,
       receiptUrl: "https://receipt.test/11",
@@ -351,13 +358,13 @@ describe("POST /api/v1/cron/payouts", () => {
     });
     expect(mockSettle).toHaveBeenCalledWith({
       payoutId: "p-rejected",
-      chipSendInstructionId: 12,
+      gatewayPayoutId: 12,
       paid: false,
       amountCents: null,
       receiptUrl: null,
       failureReason: "send_instruction_rejected",
     });
-    // Still under review at CHIP, or unreadable: left processing.
+    // Still under review at the gateway, or unreadable: left processing.
     expect(mockSettle).toHaveBeenCalledTimes(2);
     expect(mockExecute).not.toHaveBeenCalled();
     expect(data.stuck).toEqual({
@@ -378,14 +385,14 @@ describe("POST /api/v1/cron/payouts", () => {
     mockExecute.mockResolvedValue("paid");
 
     const { data } = await (await authed()).json();
-    expect(mockGetInstruction).not.toHaveBeenCalled();
+    expect(mockGetPayout).not.toHaveBeenCalled();
     expect(mockExecute).toHaveBeenCalledWith("p-claimed", expect.anything());
     expect(data.stuck).toEqual({ ...ZERO, checked: 1, paid: 1 });
   });
 
   it("reports a stuck payout the webhook already settled as skipped", async () => {
     responses.stuck = { data: [{ id: "p1", gateway_payout_id: 21 }], error: null };
-    mockGetInstruction.mockResolvedValue(instruction(21, "completed"));
+    mockGetPayout.mockResolvedValue(sent(21, "completed"));
     mockSettle.mockResolvedValue({ error: null, settled: false });
 
     const { data } = await (await authed()).json();
@@ -394,7 +401,7 @@ describe("POST /api/v1/cron/payouts", () => {
 
   it("counts a failed settlement as an error and leaves the row", async () => {
     responses.stuck = { data: [{ id: "p1", gateway_payout_id: 22 }], error: null };
-    mockGetInstruction.mockResolvedValue(instruction(22, "completed"));
+    mockGetPayout.mockResolvedValue(sent(22, "completed"));
     mockSettle.mockResolvedValue({ error: { code: "57014", message: "timeout" }, settled: false });
 
     const res = await authed();
@@ -456,7 +463,7 @@ describe("POST /api/v1/cron/payouts", () => {
     );
   });
 
-  it("checks the CHIP Send balance first, and reports it (#552)", async () => {
+  it("checks the payout balance first, and reports it (#552)", async () => {
     setRpcs(["t1"]);
 
     const res = await authed();
@@ -472,7 +479,7 @@ describe("POST /api/v1/cron/payouts", () => {
   });
 
   it("500s when the balance can't be read, after running every other pass", async () => {
-    mockCheckBalance.mockRejectedValue(new Error("CHIP Send API error 503"));
+    mockCheckBalance.mockRejectedValue(new Error("gateway down"));
     setRpcs(["t1"]);
 
     const res = await authed();

@@ -175,7 +175,7 @@ describe("signature verification", () => {
     expect(res.status).toBe(200);
     expect(mockSettle).toHaveBeenCalledWith({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
       reason: null,
       bankHolderName: "KL CHESS CLUB",
@@ -197,7 +197,7 @@ describe("signature verification", () => {
     expect(res.status).toBe(200);
     expect(eqCalls[0]).toEqual(["gateway_bank_account_id", 1042]);
     expect(mockSettle).toHaveBeenCalledWith(
-      expect.objectContaining({ chipBankAccountId: 1042, verified: true }),
+      expect.objectContaining({ gatewayBankAccountId: 1042, verified: true }),
     );
   });
 
@@ -319,7 +319,7 @@ describe("bank account events", () => {
     );
     expect(mockSettle).toHaveBeenCalledWith({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: false,
       reason: "Account closed",
       bankHolderName: null,
@@ -338,7 +338,7 @@ describe("bank account events", () => {
     lookups.push({ data: { id: BANK_ID }, error: null });
     await POST(bankRequest({ id: "84", reference: BANK_ID, status: "verified" }));
     expect(mockSettle).toHaveBeenCalledWith(
-      expect.objectContaining({ chipBankAccountId: 84, verified: true }),
+      expect.objectContaining({ gatewayBankAccountId: 84, verified: true }),
     );
   });
 
@@ -404,7 +404,7 @@ describe("send instruction events", () => {
     expect(eqCalls[0]).toEqual(["id", PAYOUT_ID]);
     expect(mockSettlePayout).toHaveBeenCalledWith({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
       amountCents: 9950,
       receiptUrl: "https://chip.test/r/8",
@@ -429,7 +429,7 @@ describe("send instruction events", () => {
       sendRequest({ id: "8", reference: PAYOUT_ID, state: "completed", amount: "10.00" }),
     );
     expect(mockSettlePayout).toHaveBeenCalledWith(
-      expect.objectContaining({ chipSendInstructionId: 8, paid: true, amountCents: 1000 }),
+      expect.objectContaining({ gatewayPayoutId: 8, paid: true, amountCents: 1000 }),
     );
   });
 
@@ -469,7 +469,7 @@ describe("send instruction events", () => {
     expect(res.status).toBe(200);
     expect(mockSettlePayout).toHaveBeenCalledWith({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: false,
       amountCents: null,
       receiptUrl: null,

@@ -1,13 +1,16 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { chipFeeCents, getChipPurchase } from "@/services/chip/chip";
-import type { ChipSendLimit } from "@/services/chip/interfaces/send-limit";
+import {
+  listTransfersSince,
+  type GatewayTransfer,
+} from "@/services/gateway/payouts";
+import { getPurchase } from "@/services/gateway/purchases";
 import {
   recordGatewayFee,
   verificationPriceCents,
   type GatewayFeeResult,
   type GatewayFeeSource,
 } from "./record";
-import { listTransfersSince, transferFeeCents } from "./transfers";
+import { transferFeeCents } from "./transfers";
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -89,7 +92,7 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 async function ask(
   row: PendingFee,
   now: number,
-  transfers: () => Promise<ChipSendLimit[]>,
+  transfers: () => Promise<GatewayTransfer[]>,
   verificationPrice: () => Promise<number | null>,
 ): Promise<Answer> {
   const settledLongAgo =
@@ -99,9 +102,7 @@ async function ask(
     const purchaseId = row.checkout_attempts?.gateway_transaction_id;
     return {
       source: { checkoutAttemptId: row.checkout_attempt_id },
-      feeCents: purchaseId
-        ? chipFeeCents((await getChipPurchase(purchaseId)).payment)
-        : null,
+      feeCents: purchaseId ? (await getPurchase(purchaseId)).feeCents : null,
       final: settledLongAgo,
     };
   }
@@ -121,7 +122,7 @@ async function ask(
           ? null
           : transferFeeCents(
               {
-                instructionId: payout.gateway_payout_id,
+                gatewayPayoutId: payout.gateway_payout_id,
                 amountCents: payout.amount_cents,
                 sentAt: payout.sent_at ?? payout.created_at,
                 processedAt: payout.processed_at,
@@ -181,7 +182,7 @@ export async function sweepMissingGatewayFees({
       });
     } catch (err) {
       console.error(
-        "Gateway fees: CHIP couldn't be asked; tried again on the next run",
+        "Gateway fees: the gateway couldn't be asked; tried again on the next run",
         err instanceof Error ? err.message : err,
       );
       return "error";

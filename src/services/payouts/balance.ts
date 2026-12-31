@@ -1,12 +1,12 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { getChipSendAccounts } from "@/services/chip/send";
+import { getPayoutAccount } from "@/services/gateway/payouts";
 import { sendAdminPayoutAlertEmail } from "@/services/email/email";
 import { sendToAll } from "@/services/email/recipients";
 import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { formatRinggit } from "@/services/payouts/format";
 import {
-  CHIP_SEND_FEE_CENTS,
   LOW_BALANCE_VERIFICATIONS,
+  PAYOUT_FEE_CENTS,
 } from "@/services/payouts/constants";
 
 const DEFAULT_VERIFICATION_FEE_CENTS = 100;
@@ -35,26 +35,23 @@ async function sumWaitingPayouts(): Promise<{ count: number; cents: number }> {
   };
 }
 
-export async function checkChipSendBalance(): Promise<BalanceCheckStats> {
-  const accounts = await getChipSendAccounts();
-  const account = accounts.results.find((a) => a.currency === "MYR");
-  if (!account) throw new Error("no MYR CHIP Send account");
+export async function checkPayoutBalance(): Promise<BalanceCheckStats> {
+  const account = await getPayoutAccount();
+  if (!account) throw new Error("no MYR payout account");
 
-  const balanceCents = Math.round(account.current_balance * 100);
+  const { balanceCents } = account;
   const verificationFeeCents =
-    account.account_verification_fee_type === "flat"
-      ? Math.round(account.account_verification_fee * 100)
-      : DEFAULT_VERIFICATION_FEE_CENTS;
+    account.verificationFeeCents ?? DEFAULT_VERIFICATION_FEE_CENTS;
   const payouts = await sumWaitingPayouts();
   const verificationsCents = verificationFeeCents * LOW_BALANCE_VERIFICATIONS;
   const waitingCount = payouts.count;
-  const waitingCents = payouts.cents + waitingCount * CHIP_SEND_FEE_CENTS;
+  const waitingCents = payouts.cents + waitingCount * PAYOUT_FEE_CENTS;
   const thresholdCents = verificationsCents + waitingCents;
   const low = balanceCents < thresholdCents;
 
   if (low) {
     console.warn(
-      `CHIP Send balance ${balanceCents} cents is below the ${thresholdCents} cents needed`,
+      `Payout balance ${balanceCents} cents is below the ${thresholdCents} cents needed`,
     );
     await alertAdmins({
       alert: "send_balance_low",

@@ -59,7 +59,7 @@ function queueEmailData(overrides: Record<string, unknown> = {}) {
         status: "paid",
         amount_cents: 10000,
         failure_reason: null,
-        gateway_receipt_url: "https://chip.test/r/1",
+        gateway_receipt_url: "https://gateway.test/r/1",
         recipient_org_id: ORG,
         tournament: { name: "KL Open", organization_id: ORG },
         bank: { account_number: "514000001234" },
@@ -100,10 +100,10 @@ describe("settlePayout", () => {
     queueEmailData();
     await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
       amountCents: 9000,
-      receiptUrl: "https://chip.test/r/1",
+      receiptUrl: "https://gateway.test/r/1",
     });
     await runAfterCallbacks();
     expect(mockRpc).toHaveBeenCalledWith("settle_payout", {
@@ -111,7 +111,7 @@ describe("settlePayout", () => {
       p_gateway_payout_id: 8,
       p_paid: true,
       p_amount_cents: 9000,
-      p_receipt_url: "https://chip.test/r/1",
+      p_receipt_url: "https://gateway.test/r/1",
       p_failure_reason: null,
     });
   });
@@ -120,7 +120,7 @@ describe("settlePayout", () => {
     queueEmailData();
     const res = await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
     });
     await runAfterCallbacks();
@@ -131,40 +131,40 @@ describe("settlePayout", () => {
       tournamentName: "KL Open",
       amountCents: 10000,
       accountLast4: "1234",
-      receiptUrl: "https://chip.test/r/1",
+      receiptUrl: "https://gateway.test/r/1",
       early: false,
     });
     expect(mockNotifyFailed).not.toHaveBeenCalled();
   });
 
-  it("emails what CHIP says left, not what was queued", async () => {
+  it("emails what the gateway says left, not what was queued", async () => {
     mockRpc.mockResolvedValue({
       data: { already_processed: false, paid: true, amount_cents: 9000 },
       error: null,
     });
     queueEmailData();
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
     expect(mockProcessed.mock.calls[0][1]).toMatchObject({ amountCents: 9000 });
   });
 
   it("calls a transfer made for an early payout request early", async () => {
     queueEmailData({ early_payout_request_id: 4 });
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
     expect(mockProcessed.mock.calls[0][1]).toMatchObject({ early: true });
   });
 
   it("never hands the full account number to the email", async () => {
     queueEmailData();
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
     expect(JSON.stringify(mockProcessed.mock.calls)).not.toContain("514000001234");
   });
 
   it("notifies both sides when a beneficiary was paid", async () => {
     queueEmailData({ recipient_org_id: BENEFICIARY });
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
     const inCall = (mockFrom.mock.results.find(
       (_r, i) => mockFrom.mock.calls[i][0] === "organization_staff",
@@ -172,17 +172,17 @@ describe("settlePayout", () => {
     expect(inCall).toHaveBeenCalledWith("organization_id", [ORG, BENEFICIARY]);
   });
 
-  it("sends the failure email in plain language, not CHIP's raw message", async () => {
+  it("sends the failure email in plain language, not the gateway's raw message", async () => {
     mockRpc.mockResolvedValue({
       data: { already_processed: false, paid: false },
       error: null,
     });
-    queueEmailData({ status: "failed", failure_reason: 'chip_send_400: {"message":"x"}' });
+    queueEmailData({ status: "failed", failure_reason: 'gateway_400: {"message":"x"}' });
     await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: null,
+      gatewayPayoutId: null,
       paid: false,
-      failureReason: 'chip_send_400: {"message":"x"}',
+      failureReason: 'gateway_400: {"message":"x"}',
     });
     await runAfterCallbacks();
     expect(mockProcessed).not.toHaveBeenCalled();
@@ -199,7 +199,7 @@ describe("settlePayout", () => {
     });
     const res = await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
     });
     await runAfterCallbacks();
@@ -217,7 +217,7 @@ describe("settlePayout", () => {
     queueEmailData();
     const res = await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
     });
     await runAfterCallbacks();
@@ -227,7 +227,7 @@ describe("settlePayout", () => {
     );
   });
 
-  it("books a transfer CHIP completes after it was written off, and alerts the admins", async () => {
+  it("books a transfer the gateway completes after it was written off, and alerts the admins", async () => {
     queueEmailData();
     mockRpc.mockResolvedValue({
       data: {
@@ -241,7 +241,7 @@ describe("settlePayout", () => {
       },
       error: null,
     });
-    const res = await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    const res = await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
 
     expect(res).toEqual({ error: null, settled: true });
@@ -268,7 +268,7 @@ describe("settlePayout", () => {
       },
       error: null,
     });
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
 
     expect(mockAlertLatePaid).toHaveBeenCalledWith(
@@ -286,7 +286,7 @@ describe("settlePayout", () => {
     });
     const res = await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
     });
     await runAfterCallbacks();
@@ -301,7 +301,7 @@ describe("settlePayout", () => {
     mockProcessed.mockRejectedValue(new Error("resend down"));
     const res = await settlePayout({
       payoutId: PAYOUT_ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
     });
     await runAfterCallbacks();
@@ -311,7 +311,7 @@ describe("settlePayout", () => {
   it("logs why each settlement email failed", async () => {
     queueEmailData();
     mockProcessed.mockRejectedValue(new Error("resend down"));
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining(`payout email(s) for payout ${PAYOUT_ID}`),
@@ -322,7 +322,7 @@ describe("settlePayout", () => {
   it("still emails members when the contact addresses can't be loaded", async () => {
     queueEmailData();
     tables.organizations = [{ data: null, error: { message: "orgs down" } }];
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: true });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: true });
     await runAfterCallbacks();
     expect(console.error).toHaveBeenCalledWith(
       expect.stringContaining("failed to load organization contact addresses"),
@@ -332,7 +332,7 @@ describe("settlePayout", () => {
   });
 
   it("logs which way a payout settled", async () => {
-    await settlePayout({ payoutId: PAYOUT_ID, chipSendInstructionId: 8, paid: false });
+    await settlePayout({ payoutId: PAYOUT_ID, gatewayPayoutId: 8, paid: false });
     await runAfterCallbacks();
     expect(console.info).toHaveBeenCalledWith(
       `Payout ${PAYOUT_ID}: settled as failed (instruction 8)`,

@@ -12,7 +12,7 @@ import {
 } from "@/services/payouts/sweep";
 import {
   type BalanceCheckStats,
-  checkChipSendBalance,
+  checkPayoutBalance,
 } from "@/services/payouts/balance";
 import {
   type TopUpResult,
@@ -32,11 +32,11 @@ import {
 } from "@/services/prizes/winner-reminders";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
-// Session-less background job (mirrors the CHIP webhook and the FIDE cron): uses
-// supabaseAdmin only, and needs the Node runtime for CHIP Send's HMAC signing and
+// Session-less background job (mirrors the gateway webhook and the FIDE cron): uses
+// supabaseAdmin only, and needs the Node runtime for the gateway's HMAC signing and
 // the email templates read from disk.
 export const runtime = "nodejs";
-// Each payout is a handful of database calls and one or two CHIP Send requests,
+// Each payout is a handful of database calls and one or two gateway requests,
 // PAYOUT_CONCURRENCY at a time. Keep the window generous.
 export const maxDuration = 300;
 
@@ -70,11 +70,11 @@ async function runPass<T>(
 /**
  * The daily organizer payout run. Triggered by a GitHub Actions schedule (see
  * .github/workflows/organizer-payouts.yml) that POSTs here with the shared
- * CRON_SECRET. Re-registers bank accounts still waiting on a CHIP Send verdict
+ * CRON_SECRET. Re-registers bank accounts still waiting on a gateway verdict
  * (src/services/payouts/bank-account.ts), reconciles stuck payouts, retries
  * pending ones, closes early payout requests nobody reviewed before the end
  * (src/services/payouts/unreviewed.ts), then pays every tournament whose automatic payout has fallen due
- * (src/services/payouts/sweep.ts), and asks CHIP for one top-up covering every
+ * (src/services/payouts/sweep.ts), and asks the gateway for one top-up covering every
  * payout the balance was too low for (src/services/payouts/send-budget.ts).
  *
  * Per-payout failures are counted and skipped, never failing the whole run. A pass
@@ -102,12 +102,12 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // In this order: an account CHIP verifies on the spot can be paid by this
+  // In this order: an account the gateway verifies on the spot can be paid by this
   // run's sweep, and a payout the sweep parks on budget shouldn't be retried a
   // moment later by the pending pass.
   const short: string[] = [];
   const stats: RunStats = {
-    balance: await runPass("CHIP Send balance", checkChipSendBalance),
+    balance: await runPass("payout balance", checkPayoutBalance),
     bankAccounts: await runPass("pending bank account", () =>
       registerPendingBankAccounts(),
     ),
@@ -120,7 +120,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     sweep: await runPass("payable tournament", () =>
       sweepPayableTournaments(short),
     ),
-    topUp: await runPass("CHIP Send top-up", () => topUpSendBudget(short)),
+    topUp: await runPass("payout balance top-up", () => topUpSendBudget(short)),
     winnerReminders: await runPass("winner reminder", sendWinnerReminders),
   };
 

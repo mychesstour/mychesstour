@@ -39,14 +39,10 @@ vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
-vi.mock("@/services/chip/send", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/services/chip/send")>();
-  return {
-    ...actual,
-    registerChipBankAccount: mockRegister,
-    getChipBankAccount: mockGetBank,
-  };
-});
+vi.mock("@/services/gateway/payouts", () => ({
+  registerBankAccount: mockRegister,
+  getBankAccount: mockGetBank,
+}));
 
 vi.mock("@/services/email/email", () => ({
   sendBankVerificationEmail: mockSendEmail,
@@ -64,7 +60,8 @@ vi.mock("@/services/gateway-fees/record", () => ({
   recordVerificationFee: mockRecordFee,
 }));
 
-import { ChipSendError } from "@/services/chip/send";
+import { GatewayError } from "@/services/gateway/errors";
+import type { GatewayBankAccount } from "@/services/gateway/payouts";
 import {
   notifyBankVerification,
   registerActiveOrganizationBankAccount,
@@ -76,6 +73,20 @@ import {
 
 const ORG_ID = "11111111-1111-4111-8111-111111111111";
 const BANK_ID = "22222222-2222-4222-8222-222222222222";
+
+function bankAccount(
+  over: Partial<GatewayBankAccount> = {},
+): GatewayBankAccount {
+  return {
+    id: 84,
+    reference: BANK_ID,
+    outcome: "pending",
+    rawStatus: "pending",
+    holderName: "KL Chess Club",
+    rejectionReason: null,
+    ...over,
+  };
+}
 
 const pendingRow = {
   id: BANK_ID,
@@ -152,17 +163,19 @@ beforeEach(() => {
 });
 
 describe("registerOrganizationBankAccount", () => {
-  it("registers with our row id as the reference and persists CHIP's id", async () => {
+  it("registers with our row id as the reference and persists the gateway's id", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({ id: 84, status: "pending", rejection_reason: null });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84 }),
+    );
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
 
     expect(mockRegister).toHaveBeenCalledWith({
-      account_number: "157380112229",
-      bank_code: "MBBEMYKL",
-      name: "KL Chess Club",
       reference: BANK_ID,
+      accountNumber: "157380112229",
+      bankCode: "MBBEMYKL",
+      holderName: "KL Chess Club",
     });
     expect(mockRpc.mock.calls).toEqual([
       [
@@ -173,14 +186,11 @@ describe("registerOrganizationBankAccount", () => {
     expect(mockRecordFee.mock.calls).toEqual([[BANK_ID, 84]]);
   });
 
-  it("settles immediately when CHIP answers verified synchronously", async () => {
+  it("settles immediately when the gateway answers verified synchronously", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({
-      id: 84,
-      status: "verified",
-      rejection_reason: null,
-      name: "KL CHESS CLUB",
-    });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84, outcome: "verified", holderName: "KL CHESS CLUB" }),
+    );
     queueExpectedName();
     queueNotifyData("verified");
 
@@ -198,13 +208,11 @@ describe("registerOrganizationBankAccount", () => {
     expect(mockSendEmail).toHaveBeenCalled();
   });
 
-  it("settles a synchronous rejection with CHIP's reason", async () => {
+  it("settles a synchronous rejection with the gateway's reason", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({
-      id: 84,
-      status: "rejected",
-      rejection_reason: "Invalid account",
-    });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84, outcome: "rejected", rejectionReason: "Invalid account" }),
+    );
     queueNotifyData("rejected", "Invalid account");
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("rejected");
@@ -217,12 +225,9 @@ describe("registerOrganizationBankAccount", () => {
 
   it("holds a verified account in someone else's name for review, without emailing", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({
-      id: 84,
-      status: "verified",
-      rejection_reason: null,
-      name: "SOMEONE ELSE",
-    });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84, outcome: "verified", holderName: "SOMEONE ELSE" }),
+    );
     queueExpectedName();
     mockRpc.mockResolvedValue({
       data: {
@@ -252,7 +257,9 @@ describe("registerOrganizationBankAccount", () => {
 
   it("treats an unverified sync response as pending", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({ id: 84, status: "unverified", rejection_reason: null });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84, rawStatus: "unverified" }),
+    );
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
     expect(mockRpc).not.toHaveBeenCalledWith(
@@ -263,7 +270,9 @@ describe("registerOrganizationBankAccount", () => {
 
   it("reports an error, leaving the row pending, when the verdict can't be recorded", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({ id: 84, status: "verified", rejection_reason: null });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84, outcome: "verified" }),
+    );
     mockRpc.mockResolvedValue({ data: null, error: { message: "db down" } });
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
@@ -275,16 +284,16 @@ describe("registerOrganizationBankAccount", () => {
     ["rejected", { ...pendingRow, status: "rejected" }],
     ["superseded", { ...pendingRow, is_active: false }],
     ["missing", null],
-  ])("skips a %s row without calling CHIP", async (_label, row) => {
+  ])("skips a %s row without calling the gateway", async (_label, row) => {
     queue("organization_bank_accounts", { data: row, error: null });
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("skipped");
     expect(mockRegister).not.toHaveBeenCalled();
   });
 
-  it("never throws when CHIP fails, and keeps account digits out of logs", async () => {
+  it("never throws when the gateway fails, and keeps account digits out of logs", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
     mockRegister.mockRejectedValue(
-      new ChipSendError(400, '{"account_number":"157380112229 is invalid"}'),
+      new GatewayError("refused", 400, '{"account_number":"157380112229 is invalid"}'),
     );
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
@@ -311,11 +320,11 @@ describe("registerOrganizationBankAccount", () => {
   });
 });
 
-describe("registerOrganizationBankAccount with too little CHIP Send balance (#552)", () => {
-  const empty = new ChipSendError(
+describe("registerOrganizationBankAccount with too little payout balance (#552)", () => {
+  const empty = new GatewayError(
+    "insufficient_balance",
     400,
     '{"message":"Balance not enough. Please increase your Send Limit","code":400,"data":{}}',
-    true,
   );
 
   it("reports it as its own outcome, leaves the row pending and alerts the admins", async () => {
@@ -329,7 +338,7 @@ describe("registerOrganizationBankAccount with too little CHIP Send balance (#55
     expect(updates).toEqual([]);
     expect(mockBalanceAlert).toHaveBeenCalledWith(BANK_ID);
     expect(console.error).toHaveBeenCalledWith(
-      `Bank account ${BANK_ID}: CHIP Send balance too low for the verification fee; left pending`,
+      `Bank account ${BANK_ID}: payout balance too low for the verification fee; left pending`,
       expect.any(String),
     );
   });
@@ -343,9 +352,9 @@ describe("registerOrganizationBankAccount with too little CHIP Send balance (#55
     expect(mockBalanceAlert).not.toHaveBeenCalled();
   });
 
-  it("treats any other CHIP error as an error, with no balance alert", async () => {
+  it("treats any other gateway error as an error, with no balance alert", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockRejectedValue(new ChipSendError(500, "oops"));
+    mockRegister.mockRejectedValue(new GatewayError("unclear", 500, "oops"));
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
     expect(mockBalanceAlert).not.toHaveBeenCalled();
@@ -368,22 +377,19 @@ describe("registerOrganizationBankAccount with too little CHIP Send balance (#55
     expect(mockRegister).toHaveBeenCalledTimes(3);
     expect(mockBalanceAlert).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(
-      "Pending bank accounts: CHIP Send balance too low; 2 left for the next run",
+      "Pending bank accounts: payout balance too low; 2 left for the next run",
     );
   });
 });
 
-describe("registerOrganizationBankAccount on an account CHIP already has (#553)", () => {
+describe("registerOrganizationBankAccount on an account the gateway already has (#553)", () => {
   const registered = { ...pendingRow, gateway_bank_account_id: 84 };
 
-  it("leaves one CHIP is still verifying pending, writing nothing", async () => {
+  it("leaves one the gateway is still verifying pending, writing nothing", async () => {
     queue("organization_bank_accounts", { data: registered, error: null });
-    mockGetBank.mockResolvedValue({
-      id: 84,
-      status: "reviewing",
-      reference: BANK_ID,
-      rejection_reason: null,
-    });
+    mockGetBank.mockResolvedValue(
+      bankAccount({ id: 84, rawStatus: "reviewing", reference: BANK_ID }),
+    );
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
     expect(mockRegister).not.toHaveBeenCalled();
@@ -391,10 +397,12 @@ describe("registerOrganizationBankAccount on an account CHIP already has (#553)"
     expect(mockRecordFee).not.toHaveBeenCalled();
   });
 
-  it("registers it again when CHIP no longer has it, and keeps the new id", async () => {
+  it("registers it again when the gateway no longer has it, and keeps the new id", async () => {
     queue("organization_bank_accounts", { data: registered, error: null });
-    mockGetBank.mockRejectedValue(new ChipSendError(404, "Not found"));
-    mockRegister.mockResolvedValue({ id: 91, status: "pending", rejection_reason: null });
+    mockGetBank.mockResolvedValue(null);
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 91 }),
+    );
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
     expect(mockRegister).toHaveBeenCalledWith(
@@ -409,12 +417,9 @@ describe("registerOrganizationBankAccount on an account CHIP already has (#553)"
 
   it("refuses an id that belongs to another reference", async () => {
     queue("organization_bank_accounts", { data: registered, error: null });
-    mockGetBank.mockResolvedValue({
-      id: 84,
-      status: "verified",
-      reference: "someone-else",
-      rejection_reason: null,
-    });
+    mockGetBank.mockResolvedValue(
+      bankAccount({ id: 84, outcome: "verified", reference: "someone-else" }),
+    );
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
     expect(mockRpc).not.toHaveBeenCalled();
@@ -422,7 +427,7 @@ describe("registerOrganizationBankAccount on an account CHIP already has (#553)"
 
   it("is an error, left pending, when the lookup fails", async () => {
     queue("organization_bank_accounts", { data: registered, error: null });
-    mockGetBank.mockRejectedValue(new ChipSendError(503, "down"));
+    mockGetBank.mockRejectedValue(new GatewayError("unclear", 503, "down"));
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("error");
     expect(mockRegister).not.toHaveBeenCalled();
@@ -433,7 +438,9 @@ describe("registerActiveOrganizationBankAccount", () => {
   it("registers the organization's active row", async () => {
     queue("organization_bank_accounts", { data: { id: BANK_ID }, error: null });
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    mockRegister.mockResolvedValue({ id: 84, status: "pending", rejection_reason: null });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84 }),
+    );
 
     await registerActiveOrganizationBankAccount(ORG_ID);
     expect(mockRegister).toHaveBeenCalledWith(
@@ -475,7 +482,9 @@ describe("registerPendingBankAccounts", () => {
       { data: null, error: { message: "db down" } },
       { data: null, error: null },
     );
-    mockRegister.mockResolvedValue({ id: 84, status: "pending", rejection_reason: null });
+    mockRegister.mockResolvedValue(
+      bankAccount({ id: 84 }),
+    );
 
     const stats = await registerPendingBankAccounts(NOW);
 
@@ -495,19 +504,15 @@ describe("registerPendingBankAccounts", () => {
     );
   });
 
-  it("settles an account CHIP already has from its current verdict, looked up rather than registered again (#553)", async () => {
+  it("settles an account the gateway already has from its current verdict, looked up rather than registered again (#553)", async () => {
     queue(
       "organization_bank_accounts",
       { data: [{ id: BANK_ID }], error: null },
       { data: { ...pendingRow, gateway_bank_account_id: 84 }, error: null },
     );
-    mockGetBank.mockResolvedValue({
-      id: 84,
-      status: "verified",
-      reference: BANK_ID,
-      rejection_reason: null,
-      name: "KL CHESS CLUB",
-    });
+    mockGetBank.mockResolvedValue(
+      bankAccount({ id: 84, outcome: "verified", reference: BANK_ID, holderName: "KL CHESS CLUB" }),
+    );
     queueExpectedName();
     queueNotifyData("verified");
 
@@ -552,7 +557,7 @@ describe("settleBankAccountVerification", () => {
 
     await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
       bankHolderName: "KL CHESS CLUB",
     });
@@ -566,7 +571,7 @@ describe("settleBankAccountVerification", () => {
     queueExpectedName("Persatuan Catur Kuala Lumpur");
     await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
       bankHolderName: "PERSATUAN CATUR KUALA LUMPUR",
     });
@@ -580,7 +585,7 @@ describe("settleBankAccountVerification", () => {
     queueExpectedName();
     await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
     });
     expect(mockRpc).toHaveBeenCalledWith(
@@ -592,7 +597,7 @@ describe("settleBankAccountVerification", () => {
   it("does not look up the expected name for a rejection", async () => {
     await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: false,
       reason: "Non-Active Status",
     });
@@ -610,7 +615,7 @@ describe("settleBankAccountVerification", () => {
     });
     const res = await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
       bankHolderName: "KL CHESS CLUB",
     });
@@ -622,7 +627,7 @@ describe("settleBankAccountVerification", () => {
     mockRpc.mockResolvedValue({ data: null, error: { code: "XX000", message: "boom" } });
     const res = await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: false,
     });
     expect(res).toEqual({ error: { code: "XX000", message: "boom" }, settled: false });
@@ -642,7 +647,7 @@ describe("settleBankAccountVerification", () => {
     });
     const res = await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
     });
     expect(res.settled).toBe(false);
@@ -662,7 +667,7 @@ describe("settleBankAccountVerification", () => {
     });
     const res = await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
     });
     expect(res.settled).toBe(true);
@@ -676,7 +681,7 @@ describe("settleBankAccountVerification", () => {
     mockSendEmail.mockRejectedValue(new Error("resend down"));
     const res = await settleBankAccountVerification({
       bankAccountId: BANK_ID,
-      chipBankAccountId: 84,
+      gatewayBankAccountId: 84,
       verified: true,
       bankHolderName: "KL CHESS CLUB",
     });

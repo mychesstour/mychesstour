@@ -12,8 +12,8 @@ const {
   mockRpc,
   mockGetUser,
   mockSessionRpc,
-  mockCreateChipPurchase,
-  mockCancelChipPurchase,
+  mockCreatePurchase,
+  mockCancelPurchase,
   mockNotifyConfirmed,
   mockPurge,
 } = vi.hoisted(() => {
@@ -46,8 +46,8 @@ const {
     mockRpc: vi.fn(),
     mockGetUser: vi.fn(),
     mockSessionRpc: vi.fn(),
-    mockCreateChipPurchase: vi.fn(),
-    mockCancelChipPurchase: vi.fn(),
+    mockCreatePurchase: vi.fn(),
+    mockCancelPurchase: vi.fn(),
     mockNotifyConfirmed: vi.fn(),
     mockPurge: vi.fn(),
   };
@@ -80,13 +80,13 @@ vi.mock("@/services/tournaments/purge-pages", () => ({
   purgeTournamentPages: mockPurge,
 }));
 
-vi.mock("@/services/chip/chip", () => ({
-  createChipPurchase: mockCreateChipPurchase,
-  cancelChipPurchase: mockCancelChipPurchase,
+vi.mock("@/services/gateway/purchases", () => ({
+  createPurchase: mockCreatePurchase,
+  cancelPurchase: mockCancelPurchase,
 }));
 
 import { POST } from "../route";
-import { chipProductName, chipReceiptNotes } from "../_lib/purchase";
+import { purchaseItemName, purchaseNotes } from "../_lib/purchase";
 import { lookupAppUserId } from "@/services/supabase/identity";
 import { appIdFor, playerIdFor } from "@/test/identity";
 import { hitWindow } from "@/services/rate-limit/window";
@@ -311,8 +311,8 @@ beforeEach(() => {
     Promise.resolve({ data: actsFor.has(args.p_player_id), error: null }),
   );
   rpcDefaults();
-  mockCreateChipPurchase.mockResolvedValue({ id: "chip-purchase-1", checkout_url: "https://pay.example/checkout" });
-  mockCancelChipPurchase.mockResolvedValue(undefined);
+  mockCreatePurchase.mockResolvedValue({ id: "purchase-1", checkoutUrl: "https://pay.example/checkout" });
+  mockCancelPurchase.mockResolvedValue(undefined);
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "warn").mockImplementation(() => {});
 });
@@ -322,7 +322,7 @@ afterEach(() => {
 });
 
 describe("checkout — one player", () => {
-  it("starts a checkout for the caller and sends them to CHIP", async () => {
+  it("starts a checkout for the caller and sends them to the gateway", async () => {
     const res = await checkout();
     const json = await res.json();
 
@@ -349,100 +349,99 @@ describe("checkout — one player", () => {
     ]);
   });
 
-  it("names the player and the tier on the CHIP line, priced at the line's gross", async () => {
+  it("names the player and the tier on the purchase line, priced at the line's gross", async () => {
     await checkout();
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.purchase.products).toEqual([
-      { name: "Test Open · Player: Pat Player · Standard entry", price: gross(5000), quantity: "1" },
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.items).toEqual([
+      { name: "Test Open · Player: Pat Player · Standard entry", priceCents: gross(5000) },
     ]);
-    expect(purchase.client).toEqual({ email: "p@example.com", full_name: "Pat Player" });
+    expect(purchase.payer).toEqual({ email: "p@example.com", name: "Pat Player" });
     expect(purchase.reference).toBe(ATTEMPT_ID);
   });
 
-  it("names the paying account on the CHIP receipt when a guardian pays for a dependent (#849)", async () => {
+  it("names the paying account on the receipt when a guardian pays for a dependent (#849)", async () => {
     await checkout({ entry_fee_id: 2, participant_id: KAI });
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.client).toEqual({ email: "p@example.com", full_name: "Pat Player" });
-    expect(purchase.purchase.products[0].name).toBe("Test Open · Player: Kai Kid · Age Based entry");
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.payer).toEqual({ email: "p@example.com", name: "Pat Player" });
+    expect(purchase.items[0].name).toBe("Test Open · Player: Kai Kid · Age Based entry");
   });
 
-  it("puts the tournament's dates and venue in the CHIP receipt notes (#849)", async () => {
+  it("puts the tournament's dates and venue in the receipt notes (#849)", async () => {
     await checkout();
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.purchase.notes).toBe(
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.notes).toBe(
       "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
     );
-    expect(purchase.purchase.timezone).toBe("Asia/Kuala_Lumpur");
+    expect(purchase.timezone).toBe("Asia/Kuala_Lumpur");
   });
 
-  it("dates the CHIP receipt in the venue's timezone (#849)", async () => {
+  it("dates the receipt in the venue's timezone (#849)", async () => {
     tournament = makeTournament({ timezone: "Asia/Jakarta", start_date: "2027-06-01", end_date: "2027-06-01" });
     await checkout();
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.purchase.timezone).toBe("Asia/Jakarta");
-    expect(purchase.purchase.notes).toMatch(/^1 Jun 2027 \(WIB\) · /);
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.timezone).toBe("Asia/Jakarta");
+    expect(purchase.notes).toMatch(/^1 Jun 2027 \(WIB\) · /);
   });
 
-  it("leaves the payer's name for CHIP to ask when the account has none (#849)", async () => {
+  it("sends no name when the account has none (#849)", async () => {
     people[0] = { ...people[0], first_name: null, last_name: null };
     await checkout();
 
-    expect(mockCreateChipPurchase.mock.calls[0][0].client).toEqual({ email: "p@example.com" });
+    expect(mockCreatePurchase.mock.calls[0][0].payer).toEqual({ email: "p@example.com", name: null });
   });
 
-  it("builds the CHIP redirects from the slug and the checkout attempt", async () => {
+  it("builds the gateway redirects from the slug and the checkout attempt", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.test");
     await checkout();
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.success_redirect).toBe(
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.successUrl).toBe(
       `https://example.test/en/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`,
     );
-    expect(purchase.failure_redirect).toBe(
+    expect(purchase.failureUrl).toBe(
       `https://example.test/en/tournaments/${SLUG}/register/failure?checkout=${ATTEMPT_ID}`,
     );
-    expect(purchase.cancel_redirect).toBe(`https://example.test/en/tournaments/${SLUG}/register`);
+    expect(purchase.cancelUrl).toBe(`https://example.test/en/tournaments/${SLUG}/register`);
     vi.unstubAllEnvs();
   });
 
-  it("brings the payer back from CHIP in the language they paid in (#892)", async () => {
+  it("brings the payer back from the gateway in the language they paid in (#892)", async () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://example.test");
     await checkout(undefined, { cookie: "NEXT_LOCALE=ms" });
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.success_redirect).toBe(
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.successUrl).toBe(
       `https://example.test/ms/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`,
     );
-    expect(purchase.failure_redirect).toBe(
+    expect(purchase.failureUrl).toBe(
       `https://example.test/ms/tournaments/${SLUG}/register/failure?checkout=${ATTEMPT_ID}`,
     );
-    expect(purchase.cancel_redirect).toBe(`https://example.test/ms/tournaments/${SLUG}/register`);
+    expect(purchase.cancelUrl).toBe(`https://example.test/ms/tournaments/${SLUG}/register`);
     vi.unstubAllEnvs();
   });
 
   it("makes the link unpayable once the hold lapses", async () => {
     await checkout();
 
-    const purchase = mockCreateChipPurchase.mock.calls[0][0];
-    expect(purchase.purchase.due_strict).toBe(true);
-    expect(purchase.due).toBe(Math.floor(new Date(NEW_DUE).getTime() / 1000));
+    const purchase = mockCreatePurchase.mock.calls[0][0];
+    expect(purchase.dueAt).toBe(NEW_DUE);
   });
 
-  it("records the CHIP purchase and link on the checkout attempt", async () => {
+  it("records the purchase and link on the checkout attempt", async () => {
     await checkout();
 
     const update = db.log.find((l) => l.table === "checkout_attempts" && l.calls.some((c) => c[0] === "update"));
     expect(update?.calls).toEqual([
-      ["update", { gateway_transaction_id: "chip-purchase-1", checkout_url: "https://pay.example/checkout" }],
+      ["update", { gateway_transaction_id: "purchase-1", checkout_url: "https://pay.example/checkout" }],
       ["eq", "id", ATTEMPT_ID],
     ]);
   });
 
-  it("confirms a free tier without CHIP and emails only what the settle confirmed", async () => {
+  it("confirms a free tier without the gateway and emails only what the settle confirmed", async () => {
     rpcDefaults({
       settle_checkout_attempt: () => ({ data: { newly_confirmed: [`reg-${ME}`] }, error: null }),
     });
@@ -453,7 +452,7 @@ describe("checkout — one player", () => {
     await runAfterCallbacks();
 
     expect(res.status).toBe(201);
-    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+    expect(mockCreatePurchase).not.toHaveBeenCalled();
     expect(rpcCalls("settle_checkout_attempt")).toEqual([
       {
         p_checkout_attempt_id: ATTEMPT_ID,
@@ -524,11 +523,11 @@ describe("checkout — one player", () => {
       total_cents: 10000,
       now: expect.any(String),
     });
-    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+    expect(mockCreatePurchase).not.toHaveBeenCalled();
   });
 
-  it("returns 503 when CHIP won't create the purchase", async () => {
-    mockCreateChipPurchase.mockRejectedValue(new Error("gateway down"));
+  it("returns 503 when the gateway won't create the purchase", async () => {
+    mockCreatePurchase.mockRejectedValue(new Error("gateway down"));
 
     const res = await checkout();
 
@@ -554,16 +553,15 @@ describe("checkout — one player", () => {
     await checkout();
 
     expect(rpcCalls("start_checkout")[0].p_items).toEqual([{ player_id: ME, entry_fee_id: 1 }]);
-    expect(mockCreateChipPurchase.mock.calls[0][0].purchase.products[0]).toEqual({
+    expect(mockCreatePurchase.mock.calls[0][0].items[0]).toEqual({
       name: `Test Open · Player: Pat Player · ${label}`,
-      price: gross(price),
-      quantity: "1",
+      priceCents: gross(price),
     });
   });
 
-  it("doesn't tell CHIP that a player pays the OKU fee", () => {
+  it("doesn't tell the gateway that a player pays the OKU fee", () => {
     const line = { participantName: "Pat Player", feeTier: "oku" };
-    expect(chipProductName("Test Open", line)).toBe("Test Open · Player: Pat Player · Entry");
+    expect(purchaseItemName("Test Open", line)).toBe("Test Open · Player: Pat Player · Entry");
   });
 
   it.each([
@@ -680,7 +678,7 @@ describe("checkout — existing registrations", () => {
       items: [{ registration_id: `reg-${ME}`, participant_id: ME }],
     });
     expect(rpcCalls("start_checkout")).toHaveLength(0);
-    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+    expect(mockCreatePurchase).not.toHaveBeenCalled();
   });
 
   it("locks the fee while the live link is open", async () => {
@@ -728,18 +726,18 @@ describe("checkout — existing registrations", () => {
     },
   );
 
-  it("cancels the purchases of the attempts it superseded, and carries on if CHIP refuses", async () => {
+  it("cancels the purchases of the attempts it superseded, and carries on if the gateway refuses", async () => {
     rpcDefaults({
       start_checkout: (args) =>
         started(args.p_items as never, { superseded_purchase_ids: ["old-1", "old-2"] }),
     });
-    mockCancelChipPurchase.mockRejectedValueOnce(new Error("already expired"));
+    mockCancelPurchase.mockRejectedValueOnce(new Error("already expired"));
 
     const res = await checkout();
 
     expect(res.status).toBe(201);
-    expect(mockCancelChipPurchase.mock.calls).toEqual([["old-1"], ["old-2"]]);
-    expect(mockCreateChipPurchase).toHaveBeenCalled();
+    expect(mockCancelPurchase.mock.calls).toEqual([["old-1"], ["old-2"]]);
+    expect(mockCreatePurchase).toHaveBeenCalled();
   });
 });
 
@@ -762,7 +760,7 @@ describe("checkout — database refusals", () => {
 
     expect(res.status).toBe(status);
     expect((await res.json()).error.code).toBe(errorCode);
-    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+    expect(mockCreatePurchase).not.toHaveBeenCalled();
   });
 
   it("recovers from losing a create race by re-reading and reusing the winner's live link", async () => {
@@ -820,14 +818,14 @@ describe("checkout — several players at once (#506)", () => {
     expect(json.data.items.map((i: { participant_id: string }) => i.participant_id)).toEqual([ME, KAI, LIA]);
   });
 
-  it("puts one product line per player on the single CHIP purchase", async () => {
+  it("puts one product line per player on the single purchase", async () => {
     await checkout(cart);
 
-    expect(mockCreateChipPurchase).toHaveBeenCalledTimes(1);
-    expect(mockCreateChipPurchase.mock.calls[0][0].purchase.products).toEqual([
-      { name: "Test Open · Player: Pat Player · Standard entry", price: gross(5000), quantity: "1" },
-      { name: "Test Open · Player: Kai Kid · Age Based entry", price: gross(2000), quantity: "1" },
-      { name: "Test Open · Player: Lia Kid · Age Based entry", price: gross(2000), quantity: "1" },
+    expect(mockCreatePurchase).toHaveBeenCalledTimes(1);
+    expect(mockCreatePurchase.mock.calls[0][0].items).toEqual([
+      { name: "Test Open · Player: Pat Player · Standard entry", priceCents: gross(5000) },
+      { name: "Test Open · Player: Kai Kid · Age Based entry", priceCents: gross(2000) },
+      { name: "Test Open · Player: Lia Kid · Age Based entry", priceCents: gross(2000) },
     ]);
   });
 
@@ -852,7 +850,7 @@ describe("checkout — several players at once (#506)", () => {
       expect(res.status).toBe(422);
       expect((await res.json()).error).toEqual({ code: "CAPACITY_FULL", message });
       expect(rpcCalls("count_taken_seats")).toEqual([{ p_tournament_id: TOURNAMENT_ID }]);
-      expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+      expect(mockCreatePurchase).not.toHaveBeenCalled();
     });
 
     it("says it's full when no spots are left", async () => {
@@ -1058,7 +1056,7 @@ describe("checkout — complete profiles", () => {
 });
 
 describe("checkout — identity, audit and rate limit", () => {
-  it("429s over the limit, before any registration or CHIP call", async () => {
+  it("429s over the limit, before any registration or gateway call", async () => {
     vi.mocked(hitWindow).mockResolvedValueOnce(420);
 
     const res = await checkout();
@@ -1067,7 +1065,7 @@ describe("checkout — identity, audit and rate limit", () => {
     expect(res.status).toBe(429);
     expect(res.headers.get("Retry-After")).toBe("420");
     expect(mockRpc).not.toHaveBeenCalled();
-    expect(mockCreateChipPurchase).not.toHaveBeenCalled();
+    expect(mockCreatePurchase).not.toHaveBeenCalled();
   });
 
   it("pays as the account and registers the account's player row", async () => {
@@ -1112,7 +1110,7 @@ describe("checkout — identity, audit and rate limit", () => {
   });
 });
 
-describe("chipReceiptNotes (#849)", () => {
+describe("purchaseNotes (#849)", () => {
   const base = {
     name: "Test Open",
     start_date: "2027-06-01",
@@ -1124,22 +1122,18 @@ describe("chipReceiptNotes (#849)", () => {
   };
 
   it("doesn't repeat the state when the address already names it", () => {
-    expect(chipReceiptNotes({ ...base, venue_city: "Jalan Sultan Idris, 30000 Ipoh, Perak" })).toBe(
+    expect(purchaseNotes({ ...base, venue_city: "Jalan Sultan Idris, 30000 Ipoh, Perak" })).toBe(
       "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
     );
   });
 
   it("joins a multi-line address onto one line", () => {
-    expect(chipReceiptNotes({ ...base, venue_city: "Jalan Sultan Idris,\r\n30000 Ipoh\n" })).toBe(
+    expect(purchaseNotes({ ...base, venue_city: "Jalan Sultan Idris,\r\n30000 Ipoh\n" })).toBe(
       "1 Jun – 2 Jun 2027 (MYT) · Dewan Orang Ramai, Jalan Sultan Idris, 30000 Ipoh, Perak",
     );
   });
 
   it("falls back to Malaysia time for an unknown timezone", () => {
-    expect(chipReceiptNotes({ ...base, timezone: null })).toMatch(/^1 Jun – 2 Jun 2027 \(MYT\) · /);
-  });
-
-  it("stays within CHIP's 10,000-character notes limit", () => {
-    expect(chipReceiptNotes({ ...base, venue_city: "x".repeat(20_000) })).toHaveLength(10_000);
+    expect(purchaseNotes({ ...base, timezone: null })).toMatch(/^1 Jun – 2 Jun 2027 \(MYT\) · /);
   });
 });

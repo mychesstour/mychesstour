@@ -76,30 +76,30 @@ const ack = () =>
 async function handleOutOfBandRefund(
   payload: ChipCallbackPayload,
   originalPurchaseId: string,
-  chipRefundId: string,
+  gatewayRefundId: string,
 ): Promise<NextResponse> {
   const result = await recordOutOfBandRefund(
     originalPurchaseId,
-    chipRefundId,
+    gatewayRefundId,
     payload.payment?.amount ?? null,
     chipFeeCents(payload.payment),
   );
   if ("error" in result) {
     return internalErrorResponse(
-      `CHIP webhook: failed to record out-of-band refund ${chipRefundId} on purchase ${originalPurchaseId}; asking CHIP to redeliver`,
+      `CHIP webhook: failed to record out-of-band refund ${gatewayRefundId} on purchase ${originalPurchaseId}; asking CHIP to redeliver`,
       result.error,
     );
   }
   if (result.recorded) {
     console.warn("CHIP webhook: recorded a refund made in the CHIP dashboard", {
       originalPurchaseId,
-      chipRefundId,
+      gatewayRefundId,
       registrations: result.registration_ids.length,
     });
   } else {
     console.warn("CHIP webhook: refund made in the CHIP dashboard was not recorded", {
       originalPurchaseId,
-      chipRefundId,
+      gatewayRefundId,
       reason: result.reason,
     });
   }
@@ -217,11 +217,11 @@ async function handleRefundEvent(
 
   // On success the refund Payment id (payload.id) is the CHIP refund id; a failure
   // event has none.
-  const chipRefundId = paid ? (payload.id ?? null) : null;
+  const gatewayRefundId = paid ? (payload.id ?? null) : null;
 
   const { data: settled, error: rpcErr } = await supabaseAdmin.rpc("settle_refund", {
     p_checkout_refund_id: checkoutRefundId,
-    p_gateway_refund_id: chipRefundId,
+    p_gateway_refund_id: gatewayRefundId,
     p_paid: paid,
     p_gateway_fee_cents: paid ? chipFeeCents(payload.payment) : null,
   });

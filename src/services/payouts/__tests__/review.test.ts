@@ -339,7 +339,7 @@ describe("loadPayoutReview", () => {
     expect(data?.approval_blocked).toMatch(/more than can be paid early/);
   });
 
-  it("offers a re-send of the transfer until it is out with CHIP", async () => {
+  it("offers a re-send of the transfer until it is out with the gateway", async () => {
     const first = (await loadPayoutReview(ID)).data;
     expect(first?.can_resend).toBe(false);
     expect(first?.payout_id).toBeNull();
@@ -412,12 +412,12 @@ describe("loadPayoutReview", () => {
       transfers: [
         transfer({
           status: "failed",
-          failure_reason: 'chip_send_422: {"message":"bank account rejected"}',
+          failure_reason: 'gateway_422: {"message":"bank account rejected"}',
         }),
       ],
     });
     const { data } = await loadPayoutReview(ID);
     expect(data?.failure_reason).toBe("The transfer could not be completed.");
-    expect(data?.failure_detail).toBe('chip_send_422: {"message":"bank account rejected"}');
+    expect(data?.failure_detail).toBe('gateway_422: {"message":"bank account rejected"}');
   });
 });

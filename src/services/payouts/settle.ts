@@ -14,7 +14,7 @@ import { notifyAdminsOfFailedPayout } from "./notify";
 
 export interface SettlePayoutInput {
   payoutId: string;
-  chipSendInstructionId: number | null;
+  gatewayPayoutId: number | null;
   paid: boolean;
   amountCents?: number | null;
   receiptUrl?: string | null;
@@ -50,7 +50,7 @@ export async function settlePayout(
 ): Promise<SettlePayoutResult> {
   const { data, error } = await supabaseAdmin.rpc("settle_payout", {
     p_payout_id: input.payoutId,
-    p_gateway_payout_id: input.chipSendInstructionId,
+    p_gateway_payout_id: input.gatewayPayoutId,
     p_paid: input.paid,
     p_amount_cents: input.amountCents ?? null,
     p_receipt_url: input.receiptUrl ?? null,
@@ -65,7 +65,7 @@ export async function settlePayout(
 
   if (result.paid_after_failed) {
     console.error(
-      `Payout ${input.payoutId}: CHIP reports the transfer complete after it was marked failed. Booked as paid.`,
+      `Payout ${input.payoutId}: the gateway reports the transfer complete after it was marked failed. Booked as paid.`,
     );
     const detail = latePaidDetail(input.payoutId, result);
     afterResponse(() =>
@@ -84,7 +84,7 @@ export async function settlePayout(
 
   console.info(
     `Payout ${input.payoutId}: settled as ${input.paid ? "paid" : "failed"}${
-      input.chipSendInstructionId !== null ? ` (instruction ${input.chipSendInstructionId})` : ""
+      input.gatewayPayoutId !== null ? ` (instruction ${input.gatewayPayoutId})` : ""
     }`,
   );
 

@@ -35,7 +35,7 @@ describe("loadUnverifiedBankAccounts", () => {
     expect(b.order).toHaveBeenCalledWith("created_at", { ascending: true });
   });
 
-  it("masks the account number and says whether CHIP has it", async () => {
+  it("masks the account number and says whether the gateway has it", async () => {
     result.value = {
       data: [
         {

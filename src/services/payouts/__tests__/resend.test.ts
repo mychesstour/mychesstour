@@ -17,7 +17,7 @@ describe("canResend", () => {
   });
 
   it.each([
-    ["out with CHIP", { status: "processing", gateway_payout_id: 8 }],
+    ["out with the gateway", { status: "processing", gateway_payout_id: 8 }],
     ["paid", { status: "paid", processed_at: "2026-11-01T00:00:00Z" }],
     ["failed", { status: "failed", processed_at: "2026-11-01T00:00:00Z" }],
   ])("offers nothing for a payout that is %s", (_label, overrides) => {

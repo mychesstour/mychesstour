@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockFrom, results, mockAccounts, mockSendAlert, mockAdmins } =
+const { mockFrom, results, mockAccount, mockSendAlert, mockAdmins } =
   vi.hoisted(() => {
     const results: Record<string, { data: unknown; error: unknown }> = {};
     const mockFrom = vi.fn((table: string) => {
@@ -14,7 +14,7 @@ const { mockFrom, results, mockAccounts, mockSendAlert, mockAdmins } =
     return {
       mockFrom,
       results,
-      mockAccounts: vi.fn(),
+      mockAccount: vi.fn(),
       mockSendAlert: vi.fn(),
       mockAdmins: vi.fn(),
     };
@@ -23,8 +23,8 @@ const { mockFrom, results, mockAccounts, mockSendAlert, mockAdmins } =
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
 }));
-vi.mock("@/services/chip/send", () => ({
-  getChipSendAccounts: mockAccounts,
+vi.mock("@/services/gateway/payouts", () => ({
+  getPayoutAccount: mockAccount,
 }));
 vi.mock("@/services/email/email", () => ({
   sendAdminPayoutAlertEmail: mockSendAlert,
@@ -36,27 +36,22 @@ vi.mock("@/services/payouts/recipients", () => ({
 import {
   alertBudgetRequested,
   alertVerificationRefusedForBalance,
-  checkChipSendBalance,
+  checkPayoutBalance,
 } from "../balance";
 
 function account(overrides: Record<string, unknown> = {}) {
   return {
-    results: [
-      {
-        currency: "MYR",
-        current_balance: 120,
-        account_verification_fee: 1,
-        account_verification_fee_type: "flat",
-        ...overrides,
-      },
-    ],
+    balanceCents: 12000,
+    movableCents: 0,
+    verificationFeeCents: 100,
+    ...overrides,
   };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
   for (const k of Object.keys(results)) delete results[k];
-  mockAccounts.mockResolvedValue(account());
+  mockAccount.mockResolvedValue(account());
   mockAdmins.mockResolvedValue(
     new Map([["a-1", { email: "ops@mct.test", name: "Ops", locale: "en" }]]),
   );
@@ -65,14 +60,14 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
 
-describe("checkChipSendBalance", () => {
+describe("checkPayoutBalance", () => {
   it("needs twenty verifications plus what is waiting to go out, fees included", async () => {
     results.payouts = {
       data: [{ amount_cents: 5000 }, { amount_cents: 2500 }],
       error: null,
     };
 
-    const stats = await checkChipSendBalance();
+    const stats = await checkPayoutBalance();
 
     expect(stats).toEqual({
       balance_cents: 12000,
@@ -90,10 +85,10 @@ describe("checkChipSendBalance", () => {
   });
 
   it("alerts the admins when the balance is below that", async () => {
-    mockAccounts.mockResolvedValue(account({ current_balance: 5 }));
+    mockAccount.mockResolvedValue(account({ balanceCents: 500 }));
     results.payouts = { data: [{ amount_cents: 5000 }], error: null };
 
-    const stats = await checkChipSendBalance();
+    const stats = await checkPayoutBalance();
 
     expect(stats).toEqual({
       balance_cents: 500,
@@ -110,35 +105,30 @@ describe("checkChipSendBalance", () => {
     });
   });
 
-  it("assumes RM 1 a verification when CHIP charges a percentage", async () => {
-    mockAccounts.mockResolvedValue(
-      account({
-        account_verification_fee: 50,
-        account_verification_fee_type: "percentage",
-      }),
-    );
+  it("assumes RM 1 a verification when it has no flat price", async () => {
+    mockAccount.mockResolvedValue(account({ verificationFeeCents: null }));
 
-    expect((await checkChipSendBalance()).threshold_cents).toBe(2000);
+    expect((await checkPayoutBalance()).threshold_cents).toBe(2000);
   });
 
   it("fails the pass when there is no MYR account or the waiting list can't load", async () => {
-    mockAccounts.mockResolvedValue({ results: [] });
-    await expect(checkChipSendBalance()).rejects.toThrow(
-      "no MYR CHIP Send account",
+    mockAccount.mockResolvedValue(null);
+    await expect(checkPayoutBalance()).rejects.toThrow(
+      "no MYR payout account",
     );
 
-    mockAccounts.mockResolvedValue(account());
+    mockAccount.mockResolvedValue(account());
     results.payouts = { data: null, error: { message: "db down" } };
-    await expect(checkChipSendBalance()).rejects.toThrow(
+    await expect(checkPayoutBalance()).rejects.toThrow(
       "failed to load waiting payouts: db down",
     );
   });
 
   it("never fails the pass over an alert that couldn't be sent", async () => {
-    mockAccounts.mockResolvedValue(account({ current_balance: 0 }));
+    mockAccount.mockResolvedValue(account({ balanceCents: 0 }));
     mockAdmins.mockRejectedValue(new Error("db down"));
 
-    await expect(checkChipSendBalance()).resolves.toMatchObject({ low: true });
+    await expect(checkPayoutBalance()).resolves.toMatchObject({ low: true });
     expect(console.error).toHaveBeenCalledWith(
       "Failed to alert admins (send_balance_low)",
       "db down",
@@ -186,7 +176,7 @@ describe("alertBudgetRequested", () => {
     });
   });
 
-  it("says when CHIP can only move part of it", async () => {
+  it("says when the gateway can only move part of it", async () => {
     await alertBudgetRequested({ ...request, requestCents: 40000, capped: true });
     expect(mockSendAlert).toHaveBeenCalledWith(
       "ops@mct.test",

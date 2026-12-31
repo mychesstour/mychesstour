@@ -24,7 +24,7 @@ function byLatestFire(a: CheckoutRefund, b: CheckoutRefund): number {
 
 export async function findRefundForPurchase(
   purchaseId: string,
-  chipRefundId: string | null,
+  gatewayRefundId: string | null,
   amountCents: number | null,
 ): Promise<{ checkoutRefundId: number | null } | { error: unknown }> {
   const { data, error } = await supabaseAdmin
@@ -36,8 +36,8 @@ export async function findRefundForPurchase(
   if (error) return { error };
   const all: CheckoutRefund[] = data ?? [];
 
-  if (chipRefundId) {
-    const known = all.find((r) => r.gateway_refund_id === chipRefundId);
+  if (gatewayRefundId) {
+    const known = all.find((r) => r.gateway_refund_id === gatewayRefundId);
     if (known) return { checkoutRefundId: known.id };
   }
 
@@ -52,7 +52,7 @@ export async function findRefundForPurchase(
   const only = all.length === 1 ? all[0] : null;
   const sameRefund =
     only?.processed_at &&
-    (!chipRefundId || !only.gateway_refund_id) &&
+    (!gatewayRefundId || !only.gateway_refund_id) &&
     (amountCents === null || totalOf(only) === amountCents);
   return { checkoutRefundId: only && sameRefund ? only.id : null };
 }

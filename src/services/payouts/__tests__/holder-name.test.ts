@@ -113,7 +113,7 @@ describe("holderNamesMatch", () => {
 });
 
 describe("checkHolderName", () => {
-  it("reports a name CHIP never returned as not recorded", () => {
+  it("reports a name the gateway never returned as not recorded", () => {
     expect(checkHolderName(null, "Ahmad")).toBe("not_recorded");
     expect(checkHolderName("  ", "Ahmad")).toBe("not_recorded");
   });

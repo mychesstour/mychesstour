@@ -1,9 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import {
-  chipFeeCents,
-  chipOutcome,
-  getChipPurchase,
-} from "@/services/chip/chip";
+import { getPurchase } from "@/services/gateway/purchases";
 import type { RegistrationRow } from "../types";
 import { followUpCheckoutSettlement } from "@/services/checkout/follow-up";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
@@ -42,9 +38,8 @@ async function reconcileAttempt(
 ): Promise<Reconciled> {
   if (!attempt.gateway_transaction_id) return "unsettled";
   try {
-    const purchase = await getChipPurchase(attempt.gateway_transaction_id);
-    const outcome = chipOutcome(purchase.status);
-    const amountCents = purchase.purchase?.total ?? null;
+    const purchase = await getPurchase(attempt.gateway_transaction_id);
+    const { outcome, totalCents: amountCents } = purchase;
 
     if (outcome === "pending") return "pending";
     if (outcome === "failed") {
@@ -62,8 +57,8 @@ async function reconcileAttempt(
       attemptId: attempt.id,
       paid: true,
       amountCents,
-      paymentMethod: purchase.transaction_data?.payment_method ?? null,
-      gatewayFeeCents: chipFeeCents(purchase.payment),
+      paymentMethod: purchase.paymentMethod,
+      gatewayFeeCents: purchase.feeCents,
     });
     if ("error" in settled || settled.result.amount_mismatch) {
       return "unsettled";

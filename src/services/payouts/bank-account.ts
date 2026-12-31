@@ -1,10 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
+import { GatewayError } from "@/services/gateway/errors";
 import {
-  ChipSendError,
-  chipBankAccountOutcome,
-  getChipBankAccount,
-  registerChipBankAccount,
-} from "@/services/chip/send";
+  getBankAccount,
+  registerBankAccount as registerAtGateway,
+  type GatewayBankAccount,
+} from "@/services/gateway/payouts";
 import { sendBankVerificationEmail } from "@/services/email/email";
 import {
   recipientLocale,
@@ -15,6 +15,7 @@ import { afterResponse } from "@/lib/http/after-response";
 import { BANK_REGISTRATION_GRACE_MINUTES, PAYOUT_CONCURRENCY } from "./constants";
 import { holderNamesMatch } from "./holder-name";
 import { alertVerificationRefusedForBalance } from "./balance";
+import { describeSendError as describeError } from "./send-errors";
 
 const NOTIFY_ROLES = ["owner", "admin"];
 
@@ -26,20 +27,9 @@ const BANK_ACCOUNT_TABLE = {
 
 export type BankAccountStatus = "pending" | "verified" | "rejected" | "name_mismatch";
 
-function redactDigits(text: string): string {
-  return text.replace(/\d{6,}/g, "[redacted]");
-}
-
-function describeError(err: unknown): string {
-  if (err instanceof ChipSendError) {
-    return `CHIP Send ${err.status}: ${redactDigits(err.body)}`;
-  }
-  return err instanceof Error ? redactDigits(err.message) : String(err);
-}
-
 export interface SettleBankAccountInput {
   bankAccountId: string;
-  chipBankAccountId: number | null;
+  gatewayBankAccountId: number | null;
   verified: boolean;
   reason?: string | null;
   bankHolderName?: string | null;
@@ -133,7 +123,7 @@ export async function settleBankAccountVerification(
     "settle_bank_account_verification",
     {
       p_bank_account_id: input.bankAccountId,
-      p_gateway_bank_account_id: input.chipBankAccountId,
+      p_gateway_bank_account_id: input.gatewayBankAccountId,
       p_verified: input.verified,
       p_reason: input.reason ?? null,
       p_bank_holder_name: input.bankHolderName ?? null,
@@ -146,7 +136,7 @@ export async function settleBankAccountVerification(
   const result = data as BankVerdictRow;
   if (result.status === "name_mismatch" && !result.already_processed) {
     console.warn(
-      `Bank account ${input.bankAccountId}: verified by CHIP in a holder name that doesn't match; held for admin review`,
+      `Bank account ${input.bankAccountId}: verified by the gateway in a holder name that doesn't match; held for admin review`,
     );
   }
   return afterBankVerdict(input.bankAccountId, result);
@@ -294,7 +284,7 @@ async function registerBankAccount(
 
     if (error) {
       console.error(
-        `Bank account ${bankAccountId}: failed to load for CHIP registration`,
+        `Bank account ${bankAccountId}: failed to load for registration`,
         error.message,
       );
       return "error";
@@ -313,78 +303,75 @@ async function registerBankAccount(
     }
 
     const register = () =>
-      registerChipBankAccount({
-        account_number: row.account_number,
-        bank_code: row.bank_code,
-        name: row.account_holder,
+      registerAtGateway({
         reference: row.id,
+        accountNumber: row.account_number,
+        bankCode: row.bank_code,
+        holderName: row.account_holder,
       });
-    let chipAccount;
+    let account: GatewayBankAccount;
     try {
       if (row.gateway_bank_account_id === null) {
-        chipAccount = await register();
+        account = await register();
       } else {
-        let lookedUp;
-        try {
-          lookedUp = await getChipBankAccount(row.gateway_bank_account_id);
-        } catch (err) {
-          if (!(err instanceof ChipSendError && err.status === 404)) throw err;
+        const lookedUp = await getBankAccount(row.gateway_bank_account_id);
+        if (!lookedUp) {
           console.warn(
-            `Bank account ${bankAccountId}: CHIP has no bank account ${row.gateway_bank_account_id}; registering again`,
+            `Bank account ${bankAccountId}: the gateway has no bank account ${row.gateway_bank_account_id}; registering again`,
           );
         }
         if (lookedUp?.reference != null && lookedUp.reference !== row.id) {
           console.error(
-            `Bank account ${bankAccountId}: CHIP bank account ${lookedUp.id} belongs to reference ${lookedUp.reference}; left pending`,
+            `Bank account ${bankAccountId}: the gateway's bank account ${lookedUp.id} belongs to reference ${lookedUp.reference}; left pending`,
           );
           return "error";
         }
-        chipAccount = lookedUp ?? (await register());
+        account = lookedUp ?? (await register());
       }
     } catch (err) {
-      if (err instanceof ChipSendError && err.insufficientBalance) {
+      if (err instanceof GatewayError && err.kind === "insufficient_balance") {
         console.error(
-          `Bank account ${bankAccountId}: CHIP Send balance too low for the verification fee; left pending`,
+          `Bank account ${bankAccountId}: payout balance too low for the verification fee; left pending`,
           describeError(err),
         );
         return "insufficient_balance";
       }
       console.error(
-        `Bank account ${bankAccountId}: CHIP registration failed; left pending`,
+        `Bank account ${bankAccountId}: registration failed; left pending`,
         describeError(err),
       );
       return "error";
     }
 
-    if (chipAccount.id !== row.gateway_bank_account_id) {
+    if (account.id !== row.gateway_bank_account_id) {
       const { error: recordError } = await supabaseAdmin.rpc(
         "record_bank_account_registration",
-        { p_bank_account_id: row.id, p_gateway_bank_account_id: chipAccount.id },
+        { p_bank_account_id: row.id, p_gateway_bank_account_id: account.id },
       );
       if (recordError) {
         console.error(
-          `Bank account ${bankAccountId}: failed to persist gateway_bank_account_id ${chipAccount.id}`,
+          `Bank account ${bankAccountId}: failed to persist gateway_bank_account_id ${account.id}`,
           recordError.message,
         );
       } else {
-        await recordVerificationFee(row.id, chipAccount.id);
+        await recordVerificationFee(row.id, account.id);
       }
     }
 
-    const outcome = chipBankAccountOutcome(chipAccount.status);
+    const { outcome } = account;
     if (outcome === "pending") {
       console.info(
-        `Bank account ${bankAccountId}: CHIP returned ${chipAccount.status}; awaiting webhook`,
+        `Bank account ${bankAccountId}: the gateway returned ${account.rawStatus}; awaiting webhook`,
       );
       return "pending";
     }
 
     const { error: settleError, status } = await settleBankAccountVerification({
       bankAccountId: row.id,
-      chipBankAccountId: chipAccount.id,
+      gatewayBankAccountId: account.id,
       verified: outcome === "verified",
-      reason: chipAccount.rejection_reason,
-      bankHolderName: chipAccount.name,
+      reason: account.rejectionReason,
+      bankHolderName: account.holderName,
     });
     if (settleError) {
       console.error(
@@ -396,7 +383,7 @@ async function registerBankAccount(
     return status === "name_mismatch" ? "name_mismatch" : outcome;
   } catch (err) {
     console.error(
-      `Bank account ${bankAccountId}: unexpected error during CHIP registration`,
+      `Bank account ${bankAccountId}: unexpected error during registration`,
       describeError(err),
     );
     return "error";
@@ -415,7 +402,7 @@ export async function registerActiveOrganizationBankAccount(
 
   if (error) {
     console.error(
-      `Org ${organizationId}: failed to load active bank account for CHIP registration`,
+      `Org ${organizationId}: failed to load active bank account for registration`,
       error.message,
     );
     return;
@@ -468,7 +455,7 @@ export async function registerPendingBankAccounts(
     for (const outcome of outcomes) stats[outcome]++;
     if (stats.insufficient_balance > 0) {
       console.error(
-        `Pending bank accounts: CHIP Send balance too low; ${rows.length - i - batch.length} left for the next run`,
+        `Pending bank accounts: payout balance too low; ${rows.length - i - batch.length} left for the next run`,
       );
       break;
     }

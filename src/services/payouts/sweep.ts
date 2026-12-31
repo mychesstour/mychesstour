@@ -1,10 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import {
-  ChipSendError,
-  chipSendAmountToCents,
-  chipSendOutcome,
-  getChipSendInstruction,
-} from "@/services/chip/send";
+import { GatewayError } from "@/services/gateway/errors";
+import { getPayout } from "@/services/gateway/payouts";
 import {
   MIN_PAYOUT_CENTS,
   PAYOUT_CONCURRENCY,
@@ -46,7 +42,7 @@ class PayoutPassError extends Error {
 }
 
 function describeError(err: unknown): string {
-  if (err instanceof ChipSendError) return `CHIP Send ${err.status}`;
+  if (err instanceof GatewayError) return `Gateway error ${err.status}`;
   if (err instanceof Error) return err.message;
   if (err && typeof err === "object" && "message" in err) {
     const { code, message } = err as { code?: string; message: unknown };
@@ -84,49 +80,46 @@ interface StuckRow {
   gateway_payout_id: number | null;
 }
 
-async function reconcileFromChip(
+async function reconcileFromGateway(
   payoutId: string,
   instructionId: number,
 ): Promise<ExecutePayoutResult> {
-  let instruction;
+  let sent;
   try {
-    instruction = await getChipSendInstruction(instructionId);
+    sent = await getPayout(instructionId);
   } catch (err) {
     console.error(
-      `Payout ${payoutId}: could not read instruction ${instructionId} from CHIP; left processing (${describeError(err)})`,
+      `Payout ${payoutId}: could not read instruction ${instructionId} from the gateway; left processing (${describeError(err)})`,
     );
     return "error";
   }
 
-  const outcome = chipSendOutcome(instruction.state);
-  if (outcome === "pending") {
+  if (sent.outcome === "pending") {
     console.warn(
-      `Payout ${payoutId}: instruction ${instructionId} is still ${instruction.state} at CHIP after ${PAYOUT_STUCK_HOURS}h; left processing`,
+      `Payout ${payoutId}: instruction ${instructionId} is still ${sent.rawStatus} at the gateway after ${PAYOUT_STUCK_HOURS}h; left processing`,
     );
     return "sent";
   }
 
-  const paid = outcome === "completed";
+  const paid = sent.outcome === "completed";
   const { error, settled } = await settlePayout({
     payoutId,
-    chipSendInstructionId: instructionId,
+    gatewayPayoutId: instructionId,
     paid,
-    amountCents: paid ? chipSendAmountToCents(instruction.amount) : null,
-    receiptUrl: paid ? instruction.receipt_url : null,
-    failureReason: paid
-      ? null
-      : `send_instruction_${String(instruction.state).toLowerCase()}`,
+    amountCents: paid ? sent.amountCents : null,
+    receiptUrl: paid ? sent.receiptUrl : null,
+    failureReason: paid ? null : sent.failureReason,
   });
   if (error) {
     console.error(
-      `Payout ${payoutId}: CHIP reports instruction ${instructionId} ${instruction.state}, but settle_payout failed; left processing (${describeError(error)})`,
+      `Payout ${payoutId}: the gateway reports instruction ${instructionId} ${sent.rawStatus}, but settle_payout failed; left processing (${describeError(error)})`,
     );
     return "error";
   }
   if (!settled) return "skipped";
 
   console.info(
-    `Payout ${payoutId}: reconciled from CHIP as ${paid ? "paid" : "failed"} (instruction ${instructionId} ${instruction.state})`,
+    `Payout ${payoutId}: reconciled from the gateway as ${paid ? "paid" : "failed"} (instruction ${instructionId} ${sent.rawStatus})`,
   );
   return paid ? "paid" : "failed";
 }
@@ -155,7 +148,7 @@ export async function reconcileStuckPayouts(
     (row) =>
       row.gateway_payout_id === null
         ? executePayout(row.id, { short })
-        : reconcileFromChip(row.id, row.gateway_payout_id),
+        : reconcileFromGateway(row.id, row.gateway_payout_id),
     stats,
   );
   return stats;

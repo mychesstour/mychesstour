@@ -13,7 +13,7 @@ import {
 import type { RequiredDetail } from "@/lib/profile/required-details";
 import type { CheckoutResponse } from "@/app/[locale]/tournaments/[slug]/register/types";
 import { registrationStatus } from "@/lib/tournaments/registration-status";
-import { cancelChipPurchase } from "@/services/chip/chip";
+import { cancelPurchase } from "@/services/gateway/purchases";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { translatorFor } from "@/i18n/translator";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
@@ -583,9 +583,9 @@ async function cancelSuperseded(purchaseIds: string[]): Promise<void> {
   await Promise.all(
     purchaseIds.map(async (id) => {
       try {
-        await cancelChipPurchase(id);
+        await cancelPurchase(id);
       } catch (err) {
-        console.warn("CHIP purchase cancel failed (continuing):", err);
+        console.warn("Purchase cancel failed (continuing):", err);
       }
     }),
   );

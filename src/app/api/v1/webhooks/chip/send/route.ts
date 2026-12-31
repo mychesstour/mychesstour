@@ -2,6 +2,7 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   chipBankAccountOutcome,
   chipSendAmountToCents,
+  chipSendFailureReason,
   chipSendOutcome,
 } from "@/services/chip/send";
 import { settleBankAccountVerification } from "@/services/payouts/bank-account";
@@ -187,7 +188,7 @@ async function handleBankAccountEvent(
 
   const { error } = await settleBankAccountVerification({
     bankAccountId,
-    chipBankAccountId: chipId,
+    gatewayBankAccountId: chipId,
     verified: outcome === "verified",
     reason: obj.rejection_reason,
     bankHolderName: typeof obj.name === "string" ? obj.name : null,
@@ -202,10 +203,6 @@ async function handleBankAccountEvent(
   }
 
   return ack();
-}
-
-function failureReasonOf(obj: ChipSendInstructionObject): string {
-  return `send_instruction_${(obj.state ?? "failed").toLowerCase()}`;
 }
 
 async function handleSendInstructionEvent(
@@ -270,11 +267,11 @@ async function handleSendInstructionEvent(
 
   const { error } = await settlePayout({
     payoutId,
-    chipSendInstructionId: chipId,
+    gatewayPayoutId: chipId,
     paid,
     amountCents: paid ? chipSendAmountToCents(obj.amount) : null,
     receiptUrl: paid ? obj.receipt_url : null,
-    failureReason: paid ? null : failureReasonOf(obj),
+    failureReason: paid ? null : chipSendFailureReason(obj.state),
   });
 
   if (error) {
