@@ -59,6 +59,11 @@ vi.mock("../balance", () => ({
   alertVerificationRefusedForBalance: mockBalanceAlert,
 }));
 
+const { mockRecordFee } = vi.hoisted(() => ({ mockRecordFee: vi.fn() }));
+vi.mock("@/services/gateway-fees/record", () => ({
+  recordVerificationFee: mockRecordFee,
+}));
+
 import { ChipSendError } from "@/services/chip/send";
 import {
   notifyBankVerification,
@@ -149,7 +154,6 @@ beforeEach(() => {
 describe("registerOrganizationBankAccount", () => {
   it("registers with our row id as the reference and persists CHIP's id", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({ id: 84, status: "pending", rejection_reason: null });
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
@@ -160,15 +164,17 @@ describe("registerOrganizationBankAccount", () => {
       name: "KL Chess Club",
       reference: BANK_ID,
     });
-    expect(updates).toEqual([
-      { table: "organization_bank_accounts", values: { chip_bank_account_id: 84 } },
+    expect(mockRpc.mock.calls).toEqual([
+      [
+        "record_bank_account_registration",
+        { p_bank_account_id: BANK_ID, p_chip_bank_account_id: 84 },
+      ],
     ]);
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockRecordFee.mock.calls).toEqual([[BANK_ID, 84]]);
   });
 
   it("settles immediately when CHIP answers verified synchronously", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({
       id: 84,
       status: "verified",
@@ -194,7 +200,6 @@ describe("registerOrganizationBankAccount", () => {
 
   it("settles a synchronous rejection with CHIP's reason", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({
       id: 84,
       status: "rejected",
@@ -212,7 +217,6 @@ describe("registerOrganizationBankAccount", () => {
 
   it("holds a verified account in someone else's name for review, without emailing", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({
       id: 84,
       status: "verified",
@@ -248,16 +252,17 @@ describe("registerOrganizationBankAccount", () => {
 
   it("treats an unverified sync response as pending", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({ id: 84, status: "unverified", rejection_reason: null });
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
-    expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockRpc).not.toHaveBeenCalledWith(
+      "settle_bank_account_verification",
+      expect.anything(),
+    );
   });
 
   it("reports an error, leaving the row pending, when the verdict can't be recorded", async () => {
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({ id: 84, status: "verified", rejection_reason: null });
     mockRpc.mockResolvedValue({ data: null, error: { message: "db down" } });
 
@@ -382,16 +387,12 @@ describe("registerOrganizationBankAccount on an account CHIP already has (#553)"
 
     await expect(registerOrganizationBankAccount(BANK_ID)).resolves.toBe("pending");
     expect(mockRegister).not.toHaveBeenCalled();
-    expect(updates).toEqual([]);
     expect(mockRpc).not.toHaveBeenCalled();
+    expect(mockRecordFee).not.toHaveBeenCalled();
   });
 
   it("registers it again when CHIP no longer has it, and keeps the new id", async () => {
-    queue(
-      "organization_bank_accounts",
-      { data: registered, error: null },
-      { data: null, error: null },
-    );
+    queue("organization_bank_accounts", { data: registered, error: null });
     mockGetBank.mockRejectedValue(new ChipSendError(404, "Not found"));
     mockRegister.mockResolvedValue({ id: 91, status: "pending", rejection_reason: null });
 
@@ -399,9 +400,11 @@ describe("registerOrganizationBankAccount on an account CHIP already has (#553)"
     expect(mockRegister).toHaveBeenCalledWith(
       expect.objectContaining({ reference: BANK_ID }),
     );
-    expect(updates).toEqual([
-      { table: "organization_bank_accounts", values: { chip_bank_account_id: 91 } },
-    ]);
+    expect(mockRpc).toHaveBeenCalledWith("record_bank_account_registration", {
+      p_bank_account_id: BANK_ID,
+      p_chip_bank_account_id: 91,
+    });
+    expect(mockRecordFee.mock.calls).toEqual([[BANK_ID, 91]]);
   });
 
   it("refuses an id that belongs to another reference", async () => {
@@ -430,7 +433,6 @@ describe("registerActiveOrganizationBankAccount", () => {
   it("registers the organization's active row", async () => {
     queue("organization_bank_accounts", { data: { id: BANK_ID }, error: null });
     queue("organization_bank_accounts", { data: pendingRow, error: null });
-    queue("organization_bank_accounts", { data: null, error: null });
     mockRegister.mockResolvedValue({ id: 84, status: "pending", rejection_reason: null });
 
     await registerActiveOrganizationBankAccount(ORG_ID);
