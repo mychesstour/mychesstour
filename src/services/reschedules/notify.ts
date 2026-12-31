@@ -8,15 +8,12 @@ import {
   sendTournamentRescheduledEmail,
   type RescheduleDates,
 } from "@/services/email/email";
+import { groupByRecipient } from "@/services/email/grouped-recipients";
 import {
-  addRecipient,
   recipientLocale,
+  sendToAll,
   type EmailRecipient,
 } from "@/services/email/recipients";
-import {
-  loadParticipantRecipientsFor,
-  nameForRecipient,
-} from "@/services/email/participant-recipients";
 
 const ORG_MANAGER_ROLES = ["owner", "admin"];
 
@@ -130,7 +127,7 @@ export async function notifyRescheduledPlayers(
   let query = supabaseAdmin
     .from("tournament_reschedule_responses")
     .select(
-      "registration:registrations!inner(id, tournament_id, player_id, payment:payments!current_payment_id(gross_amount_cents, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
+      "registration:registrations!inner(id, tournament_id, player_id, payment:payments!current_payment_id(id, gross_amount_cents, checkout_attempt_id, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
     )
     .eq("request_id", requestId);
   if (registrationIds) query = query.in("registration_id", registrationIds);
@@ -144,11 +141,9 @@ export async function notifyRescheduledPlayers(
     return;
   }
 
-  const registrations = data.map((row) => row.registration);
-  const contactsById = await loadParticipantRecipientsFor(
-    registrations.flatMap((r) => (r.player_id ? [r.player_id] : [])),
-  );
-  if (!contactsById) return;
+  const registrations = data
+    .map((row) => row.registration)
+    .toSorted((a, b) => (a.payment?.id ?? 0) - (b.payment?.id ?? 0));
 
   const chargedBack = await loadChargedBackIds([
     ...new Set(registrations.map((r) => r.tournament_id)),
@@ -160,34 +155,33 @@ export async function notifyRescheduledPlayers(
     );
   }
 
-  const sends: Promise<unknown>[] = [];
-  for (const registration of registrations) {
-    const contacts = registration.player_id
-      ? contactsById.get(registration.player_id)
-      : undefined;
-    if (!contacts) continue;
-    const recipients = new Map(contacts.recipients);
-    const payer = registration.payment?.payer;
-    addRecipient(recipients, payer?.email, payer?.first_name, payer?.locale);
-    for (const recipient of recipients.values()) {
-      sends.push(
-        sendTournamentRescheduledEmail(
-          recipient.email,
-          {
-            ...params,
-            recipientName: recipient.name,
-            aboutPlayer: nameForRecipient(contacts, recipient),
-            refund: refundOption(registration, chargedBack.ids),
-            isPayer:
-              recipient.email.toLowerCase() === payer?.email?.toLowerCase(),
-          },
-          recipient.locale,
-        ),
-      );
-    }
-  }
+  const grouped = await groupByRecipient(
+    registrations.map((registration) => ({
+      id: registration.id,
+      player_id: registration.player_id,
+      payer: registration.payment?.payer,
+      entry: {
+        refund: refundOption(registration, chargedBack.ids),
+        checkoutId: registration.payment?.checkout_attempt_id ?? null,
+      },
+    })),
+  );
+  if (!grouped) return;
 
-  await settleAll(`tournament rescheduled (request ${requestId})`, sends);
+  await sendToAll(
+    grouped.recipients,
+    (recipient) =>
+      sendTournamentRescheduledEmail(
+        recipient.email,
+        {
+          ...params,
+          recipientName: recipient.name,
+          entries: grouped.entriesFor(recipient),
+        },
+        recipient.locale,
+      ),
+    `tournament rescheduled email(s) for request ${requestId}`,
+  );
 }
 
 export async function notifyLateRescheduleChoices(

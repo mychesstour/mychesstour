@@ -2535,17 +2535,19 @@
     "nomineeFallback": "The nominated organization",
     "yourPlayerFallback": "your player",
     "tournamentRescheduled": {
-      "lead": "{subject, select, self {We're writing to let you know that} other {We're writing to let you know that {player}''s tournament}}",
-      "choice": "{subject, select, self {You paid, so you choose: keep your place on the new dates, or take a full refund of your entry fee.} other {You paid, so you choose: keep {player}''s place on the new dates, or take a full refund of the entry fee.}}",
+      "lead": "{subject, select, self {We're writing to let you know that} several {We''re writing to let you know that} other {We're writing to let you know that {player}''s tournament}}",
+      "choice": "{subject, select, self {You paid, so you choose: keep your place on the new dates, or take a full refund of your entry fee.} several {For the players you paid for, you choose: keep the place on the new dates, or take a full refund of the entry fee.} other {You paid, so you choose: keep {player}''s place on the new dates, or take a full refund of the entry fee.}}",
       "choiceLabel": "Your choice:",
       "chooseBy": "Choose on My Tournaments by {deadline}, once for all the players you paid for. Your choices are final. If you don't choose by then, every place is kept and nothing is refunded.",
       "freeEntry": "{subject, select, self {Your place is kept on the new dates. Your entry was free, so there is nothing to refund and nothing you need to do.} other {{player}''s place is kept on the new dates. The entry was free, so there is nothing to refund and nothing you need to do.}}",
       "chargedBack": "{subject, select, self {The payment for your entry was disputed and returned by the bank, so there is no refund to choose.} other {The payment for {player}''s entry was disputed and returned by the bank, so there is no refund to choose.}}",
       "choose": "Choose Now",
       "view": "View My Tournaments",
-      "footerReason": "{subject, select, self {You received this email because you are registered for} other {You received this email because {player} is registered for}}",
-      "subject": "{subject, select, self {{tournament} has new dates} other {{tournament}, which {player} entered, has new dates}}",
-      "payerDecides": "{subject, select, self {The person who paid for your entry chooses whether to keep your place on the new dates or take a refund. They have until {deadline}. If they don''t choose, your place is kept.} other {The person who paid for {player}''s entry chooses whether to keep the place on the new dates or take a refund. They have until {deadline}. If they don''t choose, the place is kept.}}"
+      "footerReason": "{subject, select, self {You received this email because you are registered for} several {You received this email because you registered these players, or look after their entries, for} other {You received this email because {player} is registered for}}",
+      "subject": "{subject, select, self {{tournament} has new dates} several {{tournament} has new dates} other {{tournament}, which {player} entered, has new dates}}",
+      "payerDecides": "{subject, select, self {The person who paid for your entry chooses whether to keep your place on the new dates or take a refund. They have until {deadline}. If they don''t choose, your place is kept.} several {Whoever paid for an entry chooses whether to keep the place on the new dates or take a refund. They have until {deadline}. If they don''t choose, the place is kept.} other {The person who paid for {player}''s entry chooses whether to keep the place on the new dates or take a refund. They have until {deadline}. If they don''t choose, the place is kept.}}",
+      "chooseByCheckout": "You paid in {count} separate payments, and each one has its own choice. Choose on My Tournaments by {deadline}, once for all the players in a payment. Your choices are final. If you don't choose by then, every place is kept and nothing is refunded.",
+      "option": "{option, select, yours {keep the place, or take a refund} payers {the person who paid chooses} free {the place is kept. The entry was free, so there is nothing to refund} other {the place is kept. The bank or e-wallet has already returned the payment, so there is nothing to refund}}"
     },
     "rescheduleReview": {
       "subject": "{approved, select, yes {Your request to reschedule {tournament} was approved} other {Your request to reschedule {tournament} was declined}}"

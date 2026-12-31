@@ -1985,6 +1985,98 @@ const RESCHEDULE_DATES = {
 };
 
 describe("sendTournamentRescheduledEmail", () => {
+  const PAID = {
+    playerName: "Aina Tan",
+    isRecipient: true,
+    isPayer: true,
+    refund: "available" as const,
+    checkoutId: "c1",
+  };
+  const other = (playerName: string, over: object = {}) => ({
+    ...PAID,
+    playerName,
+    isRecipient: false,
+    ...over,
+  });
+  const sendAll = async (
+    entries: Parameters<typeof sendTournamentRescheduledEmail>[1]["entries"],
+    locale: "en" | "ms" = "en",
+  ) => {
+    mockLoadTemplate.mockReturnValue(
+      fs.readFileSync(
+        `src/services/email/templates/${locale}/tournament-rescheduled.html`,
+        "utf-8",
+      ),
+    );
+    await sendTournamentRescheduledEmail(
+      "p@example.com",
+      {
+        recipientName: "Aina",
+        tournamentName: "KL Open",
+        entries,
+        dates: RESCHEDULE_DATES,
+        choiceDeadline: "2027-01-17T04:00:00Z",
+        reason: "Hall flooded",
+      },
+      locale,
+    );
+    const mail = mockSend.mock.calls.at(-1)?.[0];
+    expect(mail.html).not.toMatch(/\{\{|undefined/);
+    return mail;
+  };
+
+  it("shows the payer each player's option, with the deadline and the button", async () => {
+    const { subject, html } = await sendAll([
+      PAID,
+      other("Free Tan", { refund: "free" }),
+      other("Dee Tan", { refund: "charged_back" }),
+    ]);
+    expect(subject).toBe("KL Open has new dates");
+    expect(html).toContain("Aina Tan:</strong> keep the place, or take a refund");
+    expect(html).toMatch(/Free Tan:<\/strong> the place is kept.*was free/);
+    expect(html).toMatch(/Dee Tan:<\/strong> the place is kept.*returned/);
+    expect(html).toMatch(/by <strong>17 Jan 2027[^<]*<\/strong>, once for all/);
+    expect(html).toContain("Choose Now");
+    expect(html).not.toContain("separate payments");
+    expect(html).not.toContain("Whoever paid");
+  });
+
+  it("says that each of the payer's checkouts has its own choice", async () => {
+    const entries = [PAID, other("Ben Tan", { checkoutId: "c2" })];
+    expect((await sendAll(entries)).html).toMatch(
+      /2 separate payments, and each one has its own choice/,
+    );
+    expect((await sendAll(entries, "ms")).html).toMatch(
+      /2 bayaran berasingan/,
+    );
+  });
+
+  it("tells someone who paid for none of them that the payer decides, with no button", async () => {
+    const { html } = await sendAll([
+      other("Ben Tan", { isPayer: false }),
+      other("Cal Tan", { isPayer: false }),
+    ]);
+    expect(html).toContain("Ben Tan:</strong> the person who paid chooses");
+    expect(html).toMatch(/Whoever paid for an entry.*<strong>17 Jan 2027/);
+    expect(html).not.toMatch(/class="cta-btn"|you choose/);
+  });
+
+  it("covers both when someone paid for only one of their players", async () => {
+    const { html } = await sendAll([PAID, other("Ben Tan", { isPayer: false })]);
+    expect(html).toContain("For the players you paid for, you choose");
+    expect(html).toContain("Whoever paid for an entry");
+    expect(html).toContain("Choose Now");
+  });
+
+  it("shows no deadline when nobody has a refund to choose", async () => {
+    const { html } = await sendAll([
+      other("Ben Tan", { refund: "free" }),
+      other("Cal Tan", { refund: "free" }),
+    ]);
+    expect(html).toContain("View My Tournaments");
+    expect(html).not.toMatch(/17 Jan|Choose Now/);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockLoadTemplate.mockReturnValue(
@@ -2002,8 +2094,7 @@ describe("sendTournamentRescheduledEmail", () => {
       {
         recipientName: "Aina",
         tournamentName: "KL Open",
-        refund: "available",
-        isPayer: true,
+        entries: [PAID],
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall <flooded>",
@@ -2033,9 +2124,7 @@ describe("sendTournamentRescheduledEmail", () => {
       {
         recipientName: "Hafiz",
         tournamentName: "KL Open",
-        refund: "available",
-        isPayer: true,
-        aboutPlayer: "Adam",
+        entries: [{ ...PAID, playerName: "Adam", isRecipient: false }],
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall flooded",
@@ -2059,9 +2148,14 @@ describe("sendTournamentRescheduledEmail", () => {
         {
           recipientName: "Aina",
           tournamentName: "KL Open",
-          refund: "available",
-          isPayer: false,
-          aboutPlayer,
+          entries: [
+            {
+              ...PAID,
+              isPayer: false,
+              playerName: aboutPlayer ?? "Aina Tan",
+              isRecipient: aboutPlayer === null,
+            },
+          ],
           dates: RESCHEDULE_DATES,
           choiceDeadline: "2027-01-17T04:00:00Z",
           reason: "Hall flooded",
@@ -2084,8 +2178,7 @@ describe("sendTournamentRescheduledEmail", () => {
       {
         recipientName: "Aina",
         tournamentName: "KL Open",
-        refund,
-        isPayer: true,
+        entries: [{ ...PAID, refund }],
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall flooded",
@@ -2106,8 +2199,7 @@ describe("sendTournamentRescheduledEmail", () => {
         {
           recipientName: "Aina",
           tournamentName: "KL Open",
-        refund: "available",
-        isPayer: true,
+        entries: [PAID],
           dates: RESCHEDULE_DATES,
           choiceDeadline: "2027-01-17T04:00:00Z",
           reason: "x",
