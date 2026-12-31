@@ -1,7 +1,7 @@
 # Launch Plan — Open Issues by Phase
 
-> Snapshot: 2026-12-31, morning (MYT), the 61 open issues on `mychesstour/mychesstour`.
-> Previous snapshot: 2026-12-30, evening (65 open). Since then 9 issues from the plan have closed and
+> Snapshot: 2026-12-31, morning (MYT), the 60 open issues on `mychesstour/mychesstour`.
+> Previous snapshot: 2026-12-30, evening (65 open). Since then 10 issues from the plan have closed and
 > 5 new ones are open.
 > - **`v1.3.0-beta` is on staging.** It brings #1038, #1044, #1057, #1062, #1181, #1257 and #1260, with
 >   migrations `518`, `521` and `524`. `v1.2.1-beta` (#1050 with #1041, #1248, #1261 and #1264) shipped
@@ -18,7 +18,7 @@
 >   every day since 2026-12-10. It blocks the payout gates of the smoke test. See #1054.
 > - **[business-rules.md](docs/wiki/business-rules.md)** lists every rule in plain words. Rules marked
 >   **Planned** there are decided but not built, and are among the open issues below.
-> - Closed from the plan: #1038, #1044, #1057, #1062, #1181, #1257, #1260, #1261 and #1264.
+> - Closed from the plan: #1038, #1039 (not planned), #1044, #1057, #1062, #1181, #1257, #1260, #1261 and #1264.
 > - New: #1277, #1280, #1281 and #1283 in phase 2, and #1282 in phase 3.
 > - Other open PRs: #987 (#632) and #770 (#753), both in conflict with `staging`, and three Dependabot
 >   PRs (#534, #578, #811).
@@ -35,9 +35,9 @@
 |---|---|
 | [0. Server migration](#0-server-migration) | 0 (done) |
 | [1. Staging pre-launch](#1-staging-pre-launch) | 3 |
-| [2. Production pre-launch](#2-production-pre-launch) | 35 |
+| [2. Production pre-launch](#2-production-pre-launch) | 34 |
 | [3. Production post-launch](#3-production-post-launch) | 23 |
-| **Total** | **61** |
+| **Total** | **60** |
 
 ---
 
@@ -273,13 +273,14 @@ status private) in `v1.2.0-beta`. Age stays public on purpose. #1050 shipped in 
 after the request. One that has paid is closed instead, and its payment records are kept.
 #1038 (claiming an old profile) and #1181 shipped in `v1.3.0-beta`. #1181 closes only the export on the
 3rd day; the organizer keeps the list.
+#1039 (purging removed dependents after 30 days) is closed as not planned: their profiles are kept so they
+can be claimed. The Privacy Policy has to say so (#917).
 
 | # | Issue | Notes |
 |---|---|---|
 | #1051 | Cancel a pending account deletion by signing in within 30 days | Built in PR #1272, passing CI. It signs the user out everywhere when the deletion starts. Telling them that signing in cancelled it is left to #1052. |
 | #1052 | Email the user when account deletion starts, is cancelled, and completes | After #1051 (PR #1272). |
 | #1263 | Alert admins to new profile claims, and show players that their request was sent | Do this next: #1038 is on staging. The claim page tells players to contact support after 7 days without an answer, but nobody is told a claim is waiting. Also closes a leak: a signed-in user can read their own claim rows through the API, which shows whether a profile matched. |
-| #1039 | Purge orphaned dependent profiles 30 days after they are orphaned | No longer blocked: #1038 has shipped. It has to skip a player with a pending claim. |
 | #1172 | Purge ended invitations after 30 days | Settle what happens to the address in the audit log first. |
 | #1231 | Link players in the starting rank to their public profile, at `/players/[playerId]` | No longer blocked: #1180 has shipped. |
 
@@ -339,7 +340,7 @@ The emails that go with them, #1250 and #1251, are in [phase 3](#ux-polish-1).
 
 | # | Issue | Notes |
 |---|---|---|
-| #917 | Align the Terms, Privacy Policy and Organizer Agreement with the app before launch | #1187 took out platform prizes and players' bank accounts, and set 90 days' notice for a commission increase. The Terms, the Privacy Policy and the Agreement are now dated 2026-12-30. They cover identity documents, account deletion and players' personal data. Main gaps left: (1) the refund policy; (2) service providers missing from Privacy §7 (Supabase, Cloudflare, Upstash, Fly.io, Zoho, Lichess, GitHub); (3) what is shown publicly, dependents under 18 included; (4) payout timing, chargebacks and venue changes in the Agreement; (5) no clause on ending the partnership; (6) the promise of 14 days' notice of changes, which the app can't send. |
+| #917 | Align the Terms, Privacy Policy and Organizer Agreement with the app before launch | #1187 took out platform prizes and players' bank accounts, and set 90 days' notice for a commission increase. The Terms, the Privacy Policy and the Agreement are now dated 2026-12-30. They cover identity documents, account deletion and players' personal data. Main gaps left: (1) the refund policy; (2) service providers missing from Privacy §7 (Supabase, Cloudflare, Upstash, Fly.io, Zoho, Lichess, GitHub); (3) what is shown publicly, dependents under 18 included, and that a removed dependent's profile is kept (#1039); (4) payout timing, chargebacks and venue changes in the Agreement; (5) no clause on ending the partnership; (6) the promise of 14 days' notice of changes, which the app can't send. |
 | #1068 | Legal: Organizer Agreement for pricing plans, the RM2 minimum and the RM5 minimum entry fee | **Before real money.** Left: what each plan is, the launch promotion, no charge for payouts or refunds, and the RM5 minimum fee. Do it with #917, so organizers accept a new version once. |
 | #1026 | Review the Bahasa Melayu text with a native speaker before launch | About 2,000 UI strings, 110 email strings, the legal pages and the release notes. Also rename "Bahasa Malaysia" to "Bahasa Melayu" everywhere (decided 2026-12-15). The English and Malay legal texts now have equal effect (PR #1197), so the Malay has to mean exactly the same. Do it after the text above has settled. |
 | #383 | Compliance: CHIP Send Review — 7. Supporting Documents / Materials | The last open section of the review, which gates #123. The payment, payout and refund flows are ready. Left: one page on organizer onboarding and checks, a player onboarding page, and screenshots from staging, which can be taken now that it is reset. Send the legal pages after #917. Tell CHIP that Send only pays organizers their net entry fees. |
