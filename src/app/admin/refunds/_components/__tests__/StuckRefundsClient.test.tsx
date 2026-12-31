@@ -20,12 +20,12 @@ afterEach(() => {
 
 function refund(overrides: Partial<StuckRefund> = {}): StuckRefund {
   return {
-    refund_id: 1,
-    registration_id: "reg-1",
+    checkout_refund_id: 1,
     tournament_id: "t-1",
     tournament_name: "KL Open",
     payer_name: "Aina Tan",
     payer_email: "aina@example.com",
+    player_names: ["Aina Tan"],
     amount_cents: 5500,
     created_at: "2026-11-01T02:00:00Z",
     last_fired_at: null,
@@ -50,7 +50,7 @@ describe("StuckRefundsClient", () => {
       <StuckRefundsClient
         refunds={[
           refund(),
-          refund({ refund_id: 2, amount_cents: 4500 }),
+          refund({ checkout_refund_id: 2, amount_cents: 4500 }),
         ]}
       />,
     );
@@ -65,6 +65,16 @@ describe("StuckRefundsClient", () => {
   ])("labels a refund %s", (label, overrides) => {
     render(<StuckRefundsClient refunds={[refund(overrides)]} />);
     expect(screen.getByText(label)).toBeTruthy();
+  });
+
+  it("lists every player of one refund, with one retry button", () => {
+    render(
+      <StuckRefundsClient
+        refunds={[refund({ player_names: ["Aina Tan", "Badrul Tan"] })]}
+      />,
+    );
+    expect(screen.getByText("Aina Tan, Badrul Tan")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Retry refund" })).toHaveLength(1);
   });
 
   it("offers no retry when there is no CHIP purchase", () => {

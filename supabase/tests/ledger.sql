@@ -168,13 +168,13 @@ BEGIN
   INSERT INTO refunds (registration_id, payment_id, reason) VALUES (v_reg, v_line, 'tournament_rescheduled')
   RETURNING id INTO v_refund;
   PERFORM set_config('app.reschedule_tournament_id', '', true);
-  v_res := settle_refund(v_refund, 'lg-r-1', true);
+  v_res := settle_refund(test.checkout_refund(v_refund), 'lg-r-1', true);
   SELECT * INTO v_entry FROM ledger WHERE type = 'refund' AND refund_id = v_refund;
   IF (v_entry.amount_cents, v_entry.payment_id, v_entry.created_at)
-     IS DISTINCT FROM (-5000, v_line, (SELECT processed_at FROM refunds WHERE id = v_refund)) THEN
+     IS DISTINCT FROM (-5000, v_line, (SELECT processed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund))) THEN
     RAISE EXCEPTION 'L2 FAIL: one refund entry for the line, at processed_at, got %', row_to_json(v_entry);
   END IF;
-  PERFORM settle_refund(v_refund, 'lg-r-1', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'lg-r-1', true);
   IF (SELECT count(*) FROM ledger WHERE refund_id = v_refund) <> 1 THEN
     RAISE EXCEPTION 'L2 FAIL: a second settle should book nothing';
   END IF;
@@ -238,7 +238,7 @@ BEGIN
   RETURNING id INTO v_refund;
   PERFORM set_config('app.reschedule_tournament_id', '', true);
   PERFORM pg_temp.expect_error('L6 refund not booked',
-    pg_temp.error_of(format('SET CONSTRAINTS trg_refunds_booked IMMEDIATE; UPDATE refunds SET processed_at = now() WHERE id = %s', v_refund)),
+    pg_temp.error_of(format('SET CONSTRAINTS trg_refunds_booked IMMEDIATE; UPDATE checkout_refunds SET processed_at = now() WHERE id = %s', test.checkout_refund(v_refund))),
     '23514%REFUND_NOT_BOOKED%');
   SET CONSTRAINTS ALL DEFERRED;
   INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, chip_send_instruction_id)

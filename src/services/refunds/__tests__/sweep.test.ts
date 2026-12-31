@@ -16,7 +16,9 @@ vi.mock("@/services/refunds/fire", () => ({
 import { REFUND_SWEEP_GRACE_INTERVAL, sweepUnfiredRefunds } from "../sweep";
 
 function refunds(n: number) {
-  return Array.from({ length: n }, (_, i) => ({ refund_id: `rf-${i + 1}` }));
+  return Array.from({ length: n }, (_, i) => ({
+    checkout_refund_id: `rf-${i + 1}`,
+  }));
 }
 
 function listReturns(data: unknown, error: unknown = null) {

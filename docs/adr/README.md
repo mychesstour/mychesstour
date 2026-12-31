@@ -66,3 +66,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0041 | [An MCF ID can be used before MCF lists it](0041-an-mcf-id-can-be-used-before-it-is-listed.md) | Accepted           |
 | 0042 | [Identity numbers are stored as a keyed hash](0042-identity-number-hashing.md) | Accepted           |
 | 0043 | [A FIDE ID can be used before FIDE lists it](0043-a-fide-id-can-be-used-before-it-is-listed.md) | Accepted           |
+| 0044 | [One CHIP refund per checkout](0044-one-chip-refund-per-checkout.md) | Accepted           |

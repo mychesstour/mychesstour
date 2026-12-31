@@ -120,7 +120,8 @@ Removing a dependent in the app doesn't delete them. Their profile is kept with 
      (SELECT count(*) FROM registrations
        WHERE player_id = '<player id>' AND status = 'pending_payment')  AS pending_payments,
      (SELECT count(*) FROM refunds f JOIN registrations r ON r.id = f.registration_id
-       WHERE r.player_id = '<player id>' AND f.processed_at IS NULL)    AS pending_refunds,
+       JOIN checkout_refunds c ON c.id = f.checkout_refund_id
+       WHERE r.player_id = '<player id>' AND c.processed_at IS NULL)    AS pending_refunds,
      (SELECT count(*) FROM registrations r JOIN tournaments t ON t.id = r.tournament_id
        WHERE r.player_id = '<player id>' AND r.status = 'confirmed'
          AND t.end_date >= current_date)                                AS upcoming_entries;

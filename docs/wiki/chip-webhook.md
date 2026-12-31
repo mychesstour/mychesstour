@@ -27,7 +27,7 @@ Delivery is at least once, so every settlement path is idempotent. Delivery is a
 
 ## Event types
 
-The registration settlement path consumes `purchase.paid` / `purchase.captured` / `purchase.payment_failure` (see [payment-flow.md](./payment-flow.md)); the refund path consumes `payment.refunded` / `purchase.refund_failure` / `purchase.pending_refund` (see [refund-flow.md](./refund-flow.md)).
+The registration settlement path consumes `purchase.paid` / `purchase.captured` / `purchase.payment_failure` (see [payment-flow.md](./payment-flow.md)); the refund path consumes `payment.refunded` / `purchase.refund_failure` / `purchase.pending_refund` (see [refund-flow.md](./refund-flow.md)). A refund event is matched to a `checkout_refunds` row, the one refund we asked CHIP for on behalf of every player in the checkout (#1258): by the CHIP refund id, then by the amount. `purchase.refund_failure` carries neither, so it goes to the purchase's most recently sent refund.
 
 Available event types and when they are emitted:
 

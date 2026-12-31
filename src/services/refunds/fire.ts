@@ -55,20 +55,20 @@ function refundedAtChip(purchase: PurchasesResponse): number | null {
 }
 
 async function settlePaid(
-  refundId: number,
+  checkoutRefundId: number,
   chipRefundId: string | null,
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin.rpc("settle_refund", {
-    p_refund_id: refundId,
+    p_checkout_refund_id: checkoutRefundId,
     p_chip_refund_id: chipRefundId,
     p_paid: true,
   });
   if (error) {
-    console.error(`Refund ${refundId}: settle_refund failed`, error);
+    console.error(`Checkout refund ${checkoutRefundId}: settle_refund failed`, error);
     return false;
   }
   afterResponse(() =>
-    notifyRefundSettlement(refundId, data as SettleRefundResult | null),
+    notifyRefundSettlement(checkoutRefundId, data as SettleRefundResult | null),
   );
   return true;
 }
@@ -81,7 +81,7 @@ function refundPaymentIdOf(purchase: PurchasesResponse): string | null {
 }
 
 async function reconcileWithChip(
-  refundId: number,
+  checkoutRefundId: number,
   claim: Claim,
 ): Promise<RefundFireOutcome | null> {
   const purchaseId = claim.original_chip_purchase_id;
@@ -90,7 +90,7 @@ async function reconcileWithChip(
     purchase = await getChipPurchase(purchaseId);
   } catch (err) {
     console.error(
-      `Refund ${refundId}: couldn't read purchase ${purchaseId} from CHIP; not re-fired`,
+      `Checkout refund ${checkoutRefundId}: couldn't read purchase ${purchaseId} from CHIP; not re-fired`,
       err,
     );
     return "error";
@@ -98,7 +98,7 @@ async function reconcileWithChip(
 
   if (purchase.status === "pending_refund") {
     console.info(
-      `Refund ${refundId}: CHIP is still processing the refund (pending_refund); not re-fired`,
+      `Checkout refund ${checkoutRefundId}: CHIP is still processing the refund (pending_refund); not re-fired`,
     );
     return "processing";
   }
@@ -109,15 +109,15 @@ async function reconcileWithChip(
     if (refunded === before) return null;
     if (refunded !== before + (claim.refund_amount_cents ?? 0)) {
       console.error(
-        `Refund ${refundId}: purchase ${purchaseId} has ${refunded ?? "an unknown amount"} refunded at CHIP, ` +
+        `Checkout refund ${checkoutRefundId}: purchase ${purchaseId} has ${refunded ?? "an unknown amount"} refunded at CHIP, ` +
           `expected ${before} before this refund; left for a person to resolve`,
       );
       return "needs_attention";
     }
-    const settled = await settlePaid(refundId, refundPaymentIdOf(purchase));
+    const settled = await settlePaid(checkoutRefundId, refundPaymentIdOf(purchase));
     if (!settled) return "error";
     console.info(
-      `Refund ${refundId}: CHIP had already refunded this line of purchase ${purchaseId}; settled from its record`,
+      `Checkout refund ${checkoutRefundId}: CHIP had already refunded this part of purchase ${purchaseId}; settled from its record`,
     );
     return "reconciled";
   }
@@ -125,15 +125,15 @@ async function reconcileWithChip(
   if (purchase.status === "refunded") {
     if ((purchase.refundable_amount ?? 0) > 0) {
       console.error(
-        `Refund ${refundId}: purchase ${purchaseId} is partly refunded at CHIP ` +
+        `Checkout refund ${checkoutRefundId}: purchase ${purchaseId} is partly refunded at CHIP ` +
           `(${purchase.refundable_amount} still refundable); left for a person to resolve`,
       );
       return "needs_attention";
     }
-    const settled = await settlePaid(refundId, refundPaymentIdOf(purchase));
+    const settled = await settlePaid(checkoutRefundId, refundPaymentIdOf(purchase));
     if (!settled) return "error";
     console.info(
-      `Refund ${refundId}: CHIP had already refunded purchase ${purchaseId}; settled from its record`,
+      `Checkout refund ${checkoutRefundId}: CHIP had already refunded purchase ${purchaseId}; settled from its record`,
     );
     return "reconciled";
   }
@@ -142,28 +142,28 @@ async function reconcileWithChip(
 }
 
 export async function fireRefund(
-  refundId: number,
+  checkoutRefundId: number,
   { reconcile = false }: { reconcile?: boolean } = {},
 ): Promise<RefundFireOutcome> {
   const { data: claimData, error: claimError } = await supabaseAdmin.rpc(
     "claim_refund_fire",
-    { p_refund_id: refundId, p_min_age: REFUND_STUCK_AFTER_INTERVAL },
+    { p_checkout_refund_id: checkoutRefundId, p_min_age: REFUND_STUCK_AFTER_INTERVAL },
   );
   if (claimError) {
-    console.error(`Refund ${refundId}: claim_refund_fire failed; not fired`, claimError);
+    console.error(`Checkout refund ${checkoutRefundId}: claim_refund_fire failed; not fired`, claimError);
     return "error";
   }
   const claim = claimData as ClaimResult | null;
   if (!claim?.claimed) {
     const reason = claim?.reason ?? "not_found";
     const log = reason === "no_purchase" ? console.error : console.info;
-    log(`Refund ${refundId}: not fired (${reason})`);
+    log(`Checkout refund ${checkoutRefundId}: not fired (${reason})`);
     return reason;
   }
   const purchaseId = claim.original_chip_purchase_id;
 
   if (reconcile) {
-    const known = await reconcileWithChip(refundId, claim);
+    const known = await reconcileWithChip(checkoutRefundId, claim);
     if (known) return known;
   }
 
@@ -175,23 +175,23 @@ export async function fireRefund(
         })
       : await refundChipPurchase(purchaseId);
   } catch (err) {
-    console.error(`Refund ${refundId}: CHIP refund call failed; left pending`, err);
+    console.error(`Checkout refund ${checkoutRefundId}: CHIP refund call failed; left pending`, err);
     return "error";
   }
 
   if (!isPendingRefund(result)) {
-    return (await settlePaid(refundId, result.id)) ? "refunded" : "error";
+    return (await settlePaid(checkoutRefundId, result.id)) ? "refunded" : "error";
   }
 
   if (chipRefundOutcome(result.status) === "failed") {
     console.error(
-      `Refund ${refundId}: CHIP reported failure synchronously; left pending`,
+      `Checkout refund ${checkoutRefundId}: CHIP reported failure synchronously; left pending`,
     );
     return "failed";
   }
 
   console.info(
-    `Refund ${refundId}: CHIP returned pending_refund; awaiting payment.refunded webhook`,
+    `Checkout refund ${checkoutRefundId}: CHIP returned pending_refund; awaiting payment.refunded webhook`,
   );
   return "processing";
 }

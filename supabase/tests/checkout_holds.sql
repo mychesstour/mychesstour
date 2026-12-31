@@ -204,9 +204,9 @@ BEGIN
     RAISE EXCEPTION 'H5 FAIL: status %, result %', v_status, v_res;
   END IF;
   IF NOT EXISTS (
-    SELECT 1 FROM refunds rf JOIN payments p ON p.id = (SELECT current_payment_id FROM registrations WHERE id = v_reg)
+    SELECT 1 FROM refunds rf JOIN checkout_refunds cr ON cr.id = rf.checkout_refund_id JOIN payments p ON p.id = (SELECT current_payment_id FROM registrations WHERE id = v_reg)
     WHERE rf.registration_id = v_reg AND rf.reason = 'tournament_cancelled'
-      AND rf.payment_id = p.id AND p.gross_amount_cents > 0 AND rf.processed_at IS NULL
+      AND rf.payment_id = p.id AND p.gross_amount_cents > 0 AND cr.processed_at IS NULL
   ) THEN
     RAISE EXCEPTION 'H5 FAIL: no tournament_cancelled refund for the full amount';
   END IF;
@@ -267,7 +267,7 @@ BEGIN
     RAISE EXCEPTION 'H7 FAIL: the duplicate moved the registration';
   END IF;
   SELECT id INTO v_line2 FROM payments WHERE checkout_attempt_id = v_attempt;
-  SELECT id INTO v_refund FROM refunds
+  SELECT f.id INTO v_refund FROM refunds f JOIN checkout_refunds cr ON cr.id = f.checkout_refund_id
   WHERE registration_id = v_reg AND payment_id = v_line2 AND reason = 'duplicate_payment'
     AND processed_at IS NULL;
   IF v_refund IS NULL OR (SELECT count(*) FROM refunds WHERE registration_id = v_reg) <> 1 THEN
@@ -278,15 +278,15 @@ BEGIN
   END IF;
   UPDATE checkout_attempts SET chip_purchase_id = 'dup-extra' WHERE id = v_attempt;
   UPDATE checkout_attempts SET chip_purchase_id = 'dup-entry' WHERE id = v_attempt2;
-  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '0', 100) WHERE refund_id = v_refund) THEN
+  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '0', 100) WHERE checkout_refund_id = test.checkout_refund(v_refund)) THEN
     RAISE EXCEPTION 'H7 FAIL: the sweep does not send the refund';
   END IF;
-  v_res := claim_refund_fire(v_refund, interval '10 minutes');
+  v_res := claim_refund_fire(test.checkout_refund(v_refund), interval '10 minutes');
   IF v_res->>'original_chip_purchase_id' IS DISTINCT FROM 'dup-extra'
      OR (v_res->>'refund_amount_cents')::integer <> 4000 THEN
     RAISE EXCEPTION 'H7 FAIL: the refund is not of the second purchase: %', v_res;
   END IF;
-  PERFORM settle_refund(v_refund, 'dup-refund', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'dup-refund', true);
   v_res := settle_checkout_attempt(v_attempt, true, 4000);
   IF (SELECT count(*) FROM refunds WHERE registration_id = v_reg) <> 1
      OR tournament_payout_block_reason(v_t) IS NOT NULL
@@ -301,15 +301,15 @@ BEGIN
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
   VALUES (v_t, v_owner, 'Venue lost') RETURNING id INTO v_req;
   PERFORM review_tournament_cancellation(v_req, test.admin('ch-h8-admin@test.local'), 'approve', NULL);
-  IF NOT EXISTS (SELECT 1 FROM refunds
-                 WHERE payment_id = v_pay AND reason = 'tournament_cancelled' AND processed_at IS NULL) THEN
+  IF NOT EXISTS (SELECT 1 FROM refunds f JOIN checkout_refunds cr ON cr.id = f.checkout_refund_id
+                 WHERE f.payment_id = v_pay AND f.reason = 'tournament_cancelled' AND cr.processed_at IS NULL) THEN
     RAISE EXCEPTION 'H8 FAIL: the entry''s own payment was not queued for refund';
   END IF;
   v_res := record_out_of_band_refund('dup-extra', 'dup-other', 4000);
   IF (v_res->>'recorded')::boolean THEN
     RAISE EXCEPTION 'H8 FAIL: the second payment was refunded twice: %', v_res;
   END IF;
-  PERFORM settle_refund((SELECT id FROM refunds WHERE payment_id = v_pay), 'entry-refund', true);
+  PERFORM settle_refund((SELECT checkout_refund_id FROM refunds WHERE payment_id = v_pay), 'entry-refund', true);
   IF (SELECT net_payout_cents FROM tournament_payout_summary WHERE tournament_id = v_t) <> 0 THEN
     RAISE EXCEPTION 'H8 FAIL: nothing should be owed once both payments are back';
   END IF;

@@ -42,7 +42,7 @@ export async function sweepUnfiredRefunds({
       return stats;
     }
     const batch = refunds.slice(i, i + REFUND_CONCURRENCY);
-    const outcomes = await Promise.all(batch.map((r) => fireRefund(r.refund_id)));
+    const outcomes = await Promise.all(batch.map((r) => fireRefund(r.checkout_refund_id)));
     for (const outcome of outcomes) {
       stats.fired += 1;
       stats.outcomes[outcome] = (stats.outcomes[outcome] ?? 0) + 1;

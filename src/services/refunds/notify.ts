@@ -11,7 +11,7 @@ export interface SettleRefundResult {
 }
 
 export async function notifyRefundSettlement(
-  refundId: number,
+  checkoutRefundId: number,
   result: SettleRefundResult | null | undefined,
 ): Promise<void> {
   const completed = result?.newly_settled === true;
@@ -19,70 +19,75 @@ export async function notifyRefundSettlement(
 
   try {
     const { data, error } = await supabaseAdmin
-      .from("refunds")
+      .from("checkout_refunds")
       .select(
-        `reason,
-         payment:payments!refunds_payment_id_registration_id_fkey(
-           gross_amount_cents,
-           ...checkout_attempts!checkout_attempt_id(
-             payment_method,
-             payer_user_id,
-             payer:users!payer_user_id(email, locale, ...players!user_id(first_name))
-           )
+        `checkout_attempt:checkout_attempts!checkout_attempt_id(
+           payment_method,
+           payer_user_id,
+           payer:users!payer_user_id(email, locale, ...players!user_id(first_name)),
+           tournament:tournaments!tournament_id(name)
          ),
-         registration:registrations!refunds_registration_id_fkey(
-           participant:players!player_id(first_name, last_name, user_id),
-           tournament:tournaments(name)
+         refunds!checkout_refund_id(
+           id,
+           reason,
+           payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents),
+           registration:registrations!refunds_registration_id_fkey(
+             participant:players!player_id(first_name, last_name, user_id)
+           )
          )`,
       )
-      .eq("id", refundId)
+      .eq("id", checkoutRefundId)
+      .order("id", { referencedTable: "refunds" })
       .single();
     if (error || !data) {
       console.error(
-        `Refund ${refundId}: failed to load refund outcome email data`,
+        `Checkout refund ${checkoutRefundId}: failed to load refund outcome email data`,
         error?.message,
       );
       return;
     }
 
-    const row = data;
-    const payer = row.payment.payer;
+    const { checkout_attempt: checkout, refunds } = data;
+    const payer = checkout.payer;
     const email = payer?.email;
     if (!email) {
-      console.error(`Refund ${refundId}: no payer address for the refund outcome email`);
+      console.error(
+        `Checkout refund ${checkoutRefundId}: no payer address for the refund outcome email`,
+      );
       return;
     }
 
-    const registration = row.registration;
-    const paidForSomeoneElse =
-      row.payment.payer_user_id != null &&
-      registration?.participant != null &&
-      row.payment.payer_user_id !== registration.participant.user_id;
-
     const locale = recipientLocale(payer?.locale);
+    const participants = refunds.map((r) => r.registration?.participant ?? null);
+    const onlyThePayer =
+      participants.length === 1 &&
+      (checkout.payer_user_id == null ||
+        participants[0] == null ||
+        participants[0].user_id === checkout.payer_user_id);
+
     await sendRefundOutcomeEmail(
       email,
       {
         recipientName: payer?.first_name ?? "",
-        aboutPlayer: paidForSomeoneElse
-          ? fullName(registration.participant, locale)
-          : null,
+        aboutPlayers: onlyThePayer
+          ? []
+          : participants.map((p) => fullName(p, locale)),
         tournamentName:
-          row.registration?.tournament?.name ??
+          checkout.tournament?.name ??
           translatorFor(locale)("Emails.tournamentFallback"),
-        amountCents: row.payment.gross_amount_cents,
-        paymentMethod: describePaymentMethod(
-          row.payment.payment_method,
-          locale,
+        amountCents: refunds.reduce(
+          (sum, r) => sum + r.payment.gross_amount_cents,
+          0,
         ),
+        paymentMethod: describePaymentMethod(checkout.payment_method, locale),
         completed,
-        duplicate: row.reason === "duplicate_payment",
+        duplicate: refunds.every((r) => r.reason === "duplicate_payment"),
       },
       locale,
     );
   } catch (err) {
     console.error(
-      `Refund ${refundId}: refund outcome email failed`,
+      `Checkout refund ${checkoutRefundId}: refund outcome email failed`,
       err instanceof Error ? err.message : err,
     );
   }

@@ -184,9 +184,10 @@ BEGIN
       (SELECT array_agg(f.payment_id) FROM refunds f JOIN registrations r ON r.id = f.registration_id WHERE r.tournament_id = v_t);
   END IF;
   IF EXISTS (SELECT 1 FROM refunds f JOIN registrations r ON r.id = f.registration_id
+             JOIN checkout_refunds cr ON cr.id = f.checkout_refund_id
              WHERE r.tournament_id = v_t
                AND (f.reason <> 'tournament_cancelled' OR f.payment_id <> r.current_payment_id
-                    OR f.processed_at IS NOT NULL)) THEN
+                    OR cr.processed_at IS NOT NULL)) THEN
     RAISE EXCEPTION 'V1 FAIL: each refund is a queued tournament_cancelled refund of its current line';
   END IF;
   RAISE NOTICE 'V1 PASS — approving cancels the tournament and queues a refund per paid line, none for free or unpaid ones';

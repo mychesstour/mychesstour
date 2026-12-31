@@ -201,7 +201,7 @@ async function handleRefundEvent(
       match.error,
     );
   }
-  if (!match.refundId) {
+  if (!match.checkoutRefundId) {
     if (paid && payload.id) {
       return handleOutOfBandRefund(payload, originalPurchaseId, payload.id);
     }
@@ -211,27 +211,27 @@ async function handleRefundEvent(
     });
     return ack();
   }
-  const refund = { id: match.refundId };
+  const checkoutRefundId = match.checkoutRefundId;
 
   // On success the refund Payment id (payload.id) is the CHIP refund id; a failure
   // event has none.
   const chipRefundId = paid ? (payload.id ?? null) : null;
 
   const { data: settled, error: rpcErr } = await supabaseAdmin.rpc("settle_refund", {
-    p_refund_id: refund.id,
+    p_checkout_refund_id: checkoutRefundId,
     p_chip_refund_id: chipRefundId,
     p_paid: paid,
   });
   if (rpcErr) {
     return internalErrorResponse(
-      `CHIP webhook: settle_refund failed for refund ${refund.id} (${paid ? "refunded" : "failed"}); asking CHIP to redeliver`,
+      `CHIP webhook: settle_refund failed for checkout refund ${checkoutRefundId} (${paid ? "refunded" : "failed"}); asking CHIP to redeliver`,
       rpcErr,
     );
   }
 
   if (!paid) {
     console.error("CHIP webhook: refund failed", {
-      refundId: refund.id,
+      checkoutRefundId,
       originalPurchaseId,
       event: payload.event_type,
     });
@@ -242,7 +242,7 @@ async function handleRefundEvent(
   // sends nothing. Sent after the 200, so an email outage can't make CHIP
   // redeliver. Never throws.
   afterResponse(() =>
-    notifyRefundSettlement(refund.id, settled as SettleRefundResult | null),
+    notifyRefundSettlement(checkoutRefundId, settled as SettleRefundResult | null),
   );
 
   return ack();

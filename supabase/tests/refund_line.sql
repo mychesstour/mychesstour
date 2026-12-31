@@ -166,7 +166,7 @@ BEGIN
     RAISE EXCEPTION 'L4 FAIL: the player should read their refund';
   END IF;
   BEGIN
-    UPDATE refunds SET processed_at = now() WHERE id = v_refund;
+    UPDATE checkout_refunds SET processed_at = now() WHERE id = test.checkout_refund(v_refund);
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
@@ -185,7 +185,7 @@ BEGIN
     RAISE EXCEPTION 'L4 FAIL: another organization should read nothing';
   END IF;
   RESET ROLE;
-  IF (SELECT processed_at FROM refunds WHERE id = v_refund) IS NOT NULL THEN
+  IF (SELECT processed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund)) IS NOT NULL THEN
     RAISE EXCEPTION 'L4 FAIL: a client update went through';
   END IF;
   RAISE NOTICE 'L4 PASS — the player and the organizer read a refund; nobody else, and no client writes';

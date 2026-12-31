@@ -2,12 +2,12 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { REFUND_STUCK_AFTER_INTERVAL } from "@/lib/refunds/stuck-after";
 
 export interface StuckRefund {
-  refund_id: number;
-  registration_id: string;
+  checkout_refund_id: number;
   tournament_id: string;
   tournament_name: string;
   payer_name: string | null;
   payer_email: string | null;
+  player_names: string[];
   amount_cents: number;
   created_at: string;
   last_fired_at: string | null;

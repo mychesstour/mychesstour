@@ -5,7 +5,7 @@ const { mockFrom, tables, mockSendOutcome } = vi.hoisted(() => {
 
   function makeBuilder(table: string) {
     const b: Record<string, unknown> = {};
-    for (const m of ["select", "eq", "single"]) {
+    for (const m of ["select", "eq", "order", "single"]) {
       b[m] = vi.fn(() => b);
     }
     b.then = (
@@ -38,22 +38,36 @@ import { notifyRefundSettlement } from "../notify";
 
 const REFUND = 55;
 
-function givenRefund(overrides: Record<string, unknown> = {}) {
-  tables.refunds = [
+const FARID = { first_name: "Farid", last_name: "Hamzah", user_id: "farid-id" };
+const AINA = { first_name: "Aina", last_name: "Rahman", user_id: null };
+
+function line(
+  participant: unknown = FARID,
+  reason = "tournament_cancelled",
+  grossCents = 11000,
+) {
+  return {
+    reason,
+    payment: { gross_amount_cents: grossCents },
+    registration: { participant },
+  };
+}
+
+function givenRefund(
+  checkout: Record<string, unknown> = {},
+  refunds: unknown[] = [line()],
+) {
+  tables.checkout_refunds = [
     {
       data: {
-        reason: "tournament_cancelled",
-        payment: {
-          gross_amount_cents: 11000,
+        checkout_attempt: {
           payment_method: "razer_grabpay",
           payer_user_id: "farid-id",
           payer: { email: "farid@example.com", first_name: "Farid" },
-        },
-        registration: {
-          participant: { first_name: "Farid", last_name: "Hamzah", user_id: "farid-id" },
           tournament: { name: "KL Open" },
+          ...checkout,
         },
-        ...overrides,
+        refunds,
       },
       error: null,
     },
@@ -70,16 +84,9 @@ beforeEach(() => {
 describe("notifyRefundSettlement", () => {
   it("writes to the payer in their saved language", async () => {
     givenRefund({
-      payment: {
-        gross_amount_cents: 11000,
-        payment_method: "visa",
-        payer_user_id: "farid-id",
-        payer: { email: "farid@example.com", first_name: "Farid", locale: "ms" },
-      },
-      registration: {
-        participant: { first_name: "Farid", last_name: "Hamzah", user_id: "farid-id" },
-        tournament: null,
-      },
+      payment_method: "visa",
+      payer: { email: "farid@example.com", first_name: "Farid", locale: "ms" },
+      tournament: null,
     });
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
@@ -99,7 +106,7 @@ describe("notifyRefundSettlement", () => {
 
     expect(mockSendOutcome).toHaveBeenCalledWith("farid@example.com", {
       recipientName: "Farid",
-      aboutPlayer: null,
+      aboutPlayers: [],
       tournamentName: "KL Open",
       amountCents: 11000,
       paymentMethod: "GrabPay",
@@ -109,41 +116,43 @@ describe("notifyRefundSettlement", () => {
   });
 
   it("emails a guardian who paid, naming the dependent (#716)", async () => {
-    givenRefund({
-      payment: {
-        gross_amount_cents: 11000,
-        payment_method: "fpx_b2c",
+    givenRefund(
+      {
         payer_user_id: "siti-id",
         payer: { email: "mum@example.com", first_name: "Siti" },
       },
-      registration: {
-        participant: { first_name: "Aina", last_name: "Rahman", user_id: "aina-id" },
-        tournament: { name: "KL Open" },
-      },
-    });
+      [line(AINA)],
+    );
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
     expect(mockSendOutcome).toHaveBeenCalledTimes(1);
     expect(mockSendOutcome).toHaveBeenCalledWith(
       "mum@example.com",
-      expect.objectContaining({ recipientName: "Siti", aboutPlayer: "Aina Rahman" }), "en",
+      expect.objectContaining({ recipientName: "Siti", aboutPlayers: ["Aina Rahman"] }), "en",
     );
   });
 
-  it("reads the address from the refunded payment's payer, not the registration", async () => {
-    givenRefund();
+  it("sends one email for everybody in the refund, with the total", async () => {
+    givenRefund({}, [
+      line(FARID, "tournament_cancelled", 5500),
+      line(AINA, "duplicate_payment", 2100),
+    ]);
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
-    const builder = mockFrom.mock.results[0].value as { select: ReturnType<typeof vi.fn> };
-    const columns = (builder.select.mock.calls[0][0] as string).replace(/\s+/g, " ");
-    expect(columns).toContain(
-      "payment:payments!refunds_payment_id_registration_id_fkey( gross_amount_cents, ...checkout_attempts!checkout_attempt_id( payment_method, payer_user_id, payer:users!payer_user_id(email, locale, ...players!user_id(first_name)) ) )",
+    expect(mockSendOutcome).toHaveBeenCalledTimes(1);
+    expect(mockSendOutcome).toHaveBeenCalledWith(
+      "farid@example.com",
+      expect.objectContaining({
+        aboutPlayers: ["Farid Hamzah", "Aina Rahman"],
+        amountCents: 7600,
+        duplicate: false,
+      }),
+      "en",
     );
-    expect(columns).not.toMatch(/registrations!registration_id\( user:/);
   });
 
   it("says so when it returns a second payment for the same entry (#1006)", async () => {
-    givenRefund({ reason: "duplicate_payment" });
+    givenRefund({}, [line(FARID, "duplicate_payment")]);
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
     expect(mockSendOutcome).toHaveBeenCalledWith(
@@ -175,23 +184,19 @@ describe("notifyRefundSettlement", () => {
   });
 
   it("falls back when the name, tournament and payment method are missing", async () => {
-    givenRefund({
-      payment: {
-        gross_amount_cents: 11000,
+    givenRefund(
+      {
         payment_method: null,
-        payer_user_id: "farid-id",
         payer: { email: "farid@example.com", first_name: null },
-      },
-      registration: {
-        participant: null,
         tournament: null,
       },
-    });
+      [line(null)],
+    );
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
     expect(mockSendOutcome).toHaveBeenCalledWith("farid@example.com", {
       recipientName: "",
-      aboutPlayer: null,
+      aboutPlayers: [],
       tournamentName: "your tournament",
       amountCents: 11000,
       paymentMethod: "your original payment method",
@@ -201,22 +206,14 @@ describe("notifyRefundSettlement", () => {
   });
 
   it("sends nothing when the payer has no address", async () => {
-    givenRefund({
-      payment: {
-        gross_amount_cents: 11000,
-        payment_method: "fpx_b2c", payer: null,
-      },
-      registration: {
-        tournament: { name: "KL Open" },
-      },
-    });
+    givenRefund({ payer: null });
     await notifyRefundSettlement(REFUND, { newly_settled: true });
 
     expect(mockSendOutcome).not.toHaveBeenCalled();
   });
 
   it("swallows a load error", async () => {
-    tables.refunds = [{ data: null, error: { message: "db down" } }];
+    tables.checkout_refunds = [{ data: null, error: { message: "db down" } }];
     await expect(
       notifyRefundSettlement(REFUND, { newly_settled: true }),
     ).resolves.toBeUndefined();

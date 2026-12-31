@@ -99,8 +99,9 @@ BEGIN
     RAISE EXCEPTION 'O2 FAIL: the line is refunded, got %', v_res;
   END IF;
   SELECT * INTO v_refund FROM refunds WHERE registration_id = v_regs[1];
-  IF v_refund.reason <> 'chip_dashboard' OR v_refund.processed_at IS NULL
-     OR v_refund.chip_refund_id <> 'oob-refund-1'
+  IF v_refund.reason <> 'chip_dashboard' OR NOT EXISTS (
+       SELECT 1 FROM checkout_refunds WHERE id = v_refund.checkout_refund_id
+         AND processed_at IS NOT NULL AND chip_refund_id = 'oob-refund-1')
      OR v_refund.payment_id IS DISTINCT FROM (SELECT current_payment_id FROM registrations WHERE id = v_regs[1]) THEN
     RAISE EXCEPTION 'O2 FAIL: refunds row shape %', row_to_json(v_refund);
   END IF;
@@ -132,7 +133,8 @@ BEGIN
   IF NOT (v_res->>'recorded')::boolean OR jsonb_array_length(v_res->'registration_ids') <> 1 THEN
     RAISE EXCEPTION 'O3 FAIL: then the line left, got %', v_res;
   END IF;
-  SELECT count(*) INTO v_count FROM refunds WHERE registration_id = ANY (v_regs) AND processed_at IS NOT NULL;
+  SELECT count(*) INTO v_count FROM refunds rf JOIN checkout_refunds cr ON cr.id = rf.checkout_refund_id
+    WHERE rf.registration_id = ANY (v_regs) AND cr.processed_at IS NOT NULL;
   IF v_count <> 2 THEN
     RAISE EXCEPTION 'O3 FAIL: both lines are refunded once each, got %', v_count;
   END IF;
@@ -147,10 +149,10 @@ BEGIN
   IF NOT (v_res->>'recorded')::boolean OR jsonb_array_length(v_res->'registration_ids') <> 3 THEN
     RAISE EXCEPTION 'O4 FAIL: the whole purchase refunds every line, got %', v_res;
   END IF;
-  SELECT count(*) INTO v_count FROM refunds
-    WHERE registration_id = ANY (v_regs) AND chip_refund_id = 'oob-refund-4' AND processed_at IS NOT NULL;
-  IF v_count <> 3 THEN
-    RAISE EXCEPTION 'O4 FAIL: every refunds row carries the CHIP refund id, got %', v_count;
+  SELECT count(*) INTO v_count FROM refunds rf JOIN checkout_refunds cr ON cr.id = rf.checkout_refund_id
+    WHERE rf.registration_id = ANY (v_regs) AND cr.chip_refund_id = 'oob-refund-4' AND cr.processed_at IS NOT NULL;
+  IF v_count <> 3 OR (SELECT count(*) FROM checkout_refunds WHERE chip_refund_id = 'oob-refund-4') <> 1 THEN
+    RAISE EXCEPTION 'O4 FAIL: the lines share one checkout refund with the CHIP refund id, got %', v_count;
   END IF;
   SELECT count(*) INTO v_count FROM ledger l JOIN refunds rf ON rf.id = l.refund_id
     WHERE rf.registration_id = ANY (v_regs) AND l.type = 'refund' AND l.amount_cents = -v_gross;

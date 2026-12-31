@@ -309,7 +309,7 @@ BEGIN
   IF v_refund IS NULL
      OR (SELECT p.gross_amount_cents FROM refunds f JOIN payments p ON p.id = f.payment_id WHERE f.id = v_refund) <> v_gross
      OR (SELECT reason FROM refunds WHERE id = v_refund) <> 'tournament_rescheduled'
-     OR (SELECT processed_at FROM refunds WHERE id = v_refund) IS NOT NULL THEN
+     OR (SELECT processed_at FROM checkout_refunds WHERE id = test.checkout_refund(v_refund)) IS NOT NULL THEN
     RAISE EXCEPTION 'R7 FAIL: the refund was not queued in full';
   END IF;
   IF (SELECT status FROM registrations WHERE id = v_reg_a) <> 'withdrawn'
@@ -340,11 +340,11 @@ BEGIN
   RAISE NOTICE 'R7 PASS — keep can become refund, and a refund withdraws the player for good';
 
   -- ===== R8: the sweep fires it on a live tournament ========================
-  IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE refund_id = v_refund) THEN
+  IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE checkout_refund_id = test.checkout_refund(v_refund)) THEN
     RAISE EXCEPTION 'R8 FAIL: a refund inside the grace period was listed';
   END IF;
-  UPDATE refunds SET created_at = now() - interval '5 minutes' WHERE id = v_refund;
-  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE refund_id = v_refund) THEN
+  UPDATE checkout_refunds SET created_at = now() - interval '5 minutes' WHERE id = test.checkout_refund(v_refund);
+  IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '1 minute', 100) WHERE checkout_refund_id = test.checkout_refund(v_refund)) THEN
     RAISE EXCEPTION 'R8 FAIL: the reschedule refund is not on the sweep''s list';
   END IF;
   RAISE NOTICE 'R8 PASS — the refund sweep fires a reschedule refund';

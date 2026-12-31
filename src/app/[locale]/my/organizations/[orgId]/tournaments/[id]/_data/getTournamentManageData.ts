@@ -315,7 +315,7 @@ async function loadTournamentManageData(
     const { data: refundRows, error: refundErr } = await supabase
       .from("refunds")
       .select(
-        "id, registration_id, reason, created_at, processed_at, failed_at, registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
+        "id, registration_id, reason, created_at, checkout_refund:checkout_refunds!checkout_refund_id(processed_at, failed_at), registration:registrations!refunds_registration_id_fkey!inner(tournament_id), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents)",
       )
       .eq("registration.tournament_id", id)
       .order("created_at", { ascending: true });
@@ -330,10 +330,10 @@ async function loadTournamentManageData(
       registration_id: r.registration_id,
       player_name: names.get(r.registration_id) ?? "Player",
       amount_cents: r.payment.gross_amount_cents,
-      state: refundState(r),
+      state: refundState(r.checkout_refund),
       paid_twice: r.reason === "duplicate_payment",
       created_at: r.created_at,
-      processed_at: r.processed_at,
+      processed_at: r.checkout_refund.processed_at,
     }));
   }
 

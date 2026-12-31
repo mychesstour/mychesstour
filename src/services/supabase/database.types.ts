@@ -147,6 +147,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"checkout_refunds": {
+                  Row: {
+                    "checkout_attempt_id": string,"chip_refund_id": string | null,"created_at": string,"failed_at": string | null,"id": number,"last_fired_at": string | null,"processed_at": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkout_attempt_id": string,"chip_refund_id"?: string | null,"created_at"?: string,"failed_at"?: string | null,"id"?: never,"last_fired_at"?: string | null,"processed_at"?: string | null
+                  }
+                  Update: {
+                    "checkout_attempt_id"?: string,"chip_refund_id"?: string | null,"created_at"?: string,"failed_at"?: string | null,"id"?: never,"last_fired_at"?: string | null,"processed_at"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "checkout_refunds_checkout_attempt_id_fkey"
+      columns: ["checkout_attempt_id"]
+isOneToOne: false
+      referencedRelation: "checkout_attempts"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"commission_rates": {
                   Row: {
                     "cancelled_at": string | null,"cancelled_by": string | null,"created_at": string,"created_by": string | null,"effective_at": string,"id": number,"min_cents": number,"plan": Database["public"]['Enums']["pricing_plan"],"rate": number
@@ -904,17 +924,23 @@ isOneToOne: false
                   ]
                 },"refunds": {
                   Row: {
-                    "chip_refund_id": string | null,"created_at": string,"failed_at": string | null,"id": number,"last_fired_at": string | null,"payment_id": number,"processed_at": string | null,"reason": Database["public"]['Enums']["refund_reason"],"registration_id": string
+                    "checkout_refund_id": number,"created_at": string,"id": number,"payment_id": number,"reason": Database["public"]['Enums']["refund_reason"],"registration_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "chip_refund_id"?: string | null,"created_at"?: string,"failed_at"?: string | null,"id"?: never,"last_fired_at"?: string | null,"payment_id": number,"processed_at"?: string | null,"reason": Database["public"]['Enums']["refund_reason"],"registration_id": string
+                    "checkout_refund_id": number,"created_at"?: string,"id"?: never,"payment_id": number,"reason": Database["public"]['Enums']["refund_reason"],"registration_id": string
                   }
                   Update: {
-                    "chip_refund_id"?: string | null,"created_at"?: string,"failed_at"?: string | null,"id"?: never,"last_fired_at"?: string | null,"payment_id"?: number,"processed_at"?: string | null,"reason"?: Database["public"]['Enums']["refund_reason"],"registration_id"?: string
+                    "checkout_refund_id"?: number,"created_at"?: string,"id"?: never,"payment_id"?: number,"reason"?: Database["public"]['Enums']["refund_reason"],"registration_id"?: string
                   }
                   Relationships: [
                     {
+      foreignKeyName: "refunds_checkout_refund_id_fkey"
+      columns: ["checkout_refund_id"]
+isOneToOne: false
+      referencedRelation: "checkout_refunds"
+      referencedColumns: ["id"]
+    },{
       foreignKeyName: "refunds_payment_id_registration_id_fkey"
       columns: ["payment_id","registration_id"]
 isOneToOne: false
@@ -1682,7 +1708,7 @@ isOneToOne: false
 { Args: { "p_payout_id": string }; Returns: string
                            },
 "claim_refund_fire":
-{ Args: { "p_min_age": string,"p_refund_id": number }; Returns: Json
+{ Args: { "p_checkout_refund_id": number,"p_min_age": string }; Returns: Json
                            },
 "claim_tournament_request_reminders":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -1865,12 +1891,12 @@ isOneToOne: false
                            },
 "list_stuck_refunds":
 { Args: { "p_min_age": string }; Returns: {
-              "amount_cents": number,"created_at": string,"failed_at": string,"last_fired_at": string,"original_chip_purchase_id": string,"payer_email": string,"payer_name": string,"refund_id": number,"registration_id": string,"tournament_id": string,"tournament_name": string
+              "amount_cents": number,"checkout_refund_id": number,"created_at": string,"failed_at": string,"last_fired_at": string,"original_chip_purchase_id": string,"payer_email": string,"payer_name": string,"player_names": (string)[],"tournament_id": string,"tournament_name": string
             }[]
                            },
 "list_unfired_cancellation_refunds":
 { Args: { "p_limit": number,"p_min_age": string }; Returns: {
-              "created_at": string,"refund_id": number,"tournament_id": string
+              "checkout_refund_id": number,"created_at": string,"tournament_id": string
             }[]
                            },
 "meets_age_rule":
@@ -2115,7 +2141,7 @@ isOneToOne: false
 { Args: { "p_amount_cents"?: number,"p_chip_send_instruction_id": number,"p_failure_reason"?: string,"p_paid": boolean,"p_payout_id": string,"p_receipt_url"?: string }; Returns: Json
                            },
 "settle_refund":
-{ Args: { "p_chip_refund_id": string,"p_paid": boolean,"p_refund_id": number }; Returns: Json
+{ Args: { "p_checkout_refund_id": number,"p_chip_refund_id": string,"p_paid": boolean }; Returns: Json
                            },
 "start_account_handover":
 { Args: { "p_dependent_player_id": string,"p_email": string,"p_guardian_user_id": string,"p_token_hash": string }; Returns: Json

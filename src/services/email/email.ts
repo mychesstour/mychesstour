@@ -1,3 +1,4 @@
+import { joinNames } from "@/lib/text/join-names";
 import { createTranslator } from "next-intl";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { loadTemplate } from "./template-source";
@@ -1366,17 +1367,23 @@ export async function sendRefundOutcomeEmail(
     paymentMethod: string;
     completed: boolean;
     duplicate?: boolean;
-    aboutPlayer?: string | null;
+    aboutPlayers?: string[];
   },
   locale: Locale,
 ) {
   const t = emailCopy(locale);
   const siteUrl = pageUrl("/", locale);
-  const about = params.aboutPlayer ?? null;
+  const players = params.aboutPlayers ?? [];
   const amount = formatRinggit(params.amountCents, locale);
 
   const refundValues = {
-    ...whom(about),
+    ...(players.length > 1
+      ? {
+          subject: "several",
+          player: joinNames(players, locale),
+          count: players.length,
+        }
+      : { ...whom(players[0] ?? null), count: players.length }),
     completed: yesNo(params.completed),
     amount,
     tournament: params.tournamentName,

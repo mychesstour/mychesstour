@@ -17,13 +17,13 @@ const REASONS: Record<
   no_purchase: {
     label: "No CHIP purchase",
     detail:
-      "The registration payment has no CHIP purchase to refund against, so it can't be retried. Refund the player by hand.",
+      "The registration payment has no CHIP purchase to refund against, so it can't be retried. Refund the payer by hand.",
     className: "bg-danger/15 text-danger border border-danger/20",
   },
   failed: {
     label: "Failed",
     detail:
-      "CHIP reported the refund failed. The player has been told and is still owed.",
+      "CHIP reported the refund failed. The payer has been told and is still owed.",
     className: "bg-danger/15 text-danger border border-danger/20",
   },
   never_sent: {
@@ -122,6 +122,8 @@ function StuckRefundCard({
       <p className="font-lato text-text-secondary text-xs">{reason.detail}</p>
 
       <dl className="font-lato text-text-muted grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+        <dt>{refund.player_names.length === 1 ? "Player" : "Players"}</dt>
+        <dd>{refund.player_names.join(", ")}</dd>
         <dt>Requested</dt>
         <dd>{formatInstant(refund.created_at)}</dd>
         {refund.last_fired_at && (
@@ -145,7 +147,7 @@ function StuckRefundCard({
       </dl>
 
       {refund.original_chip_purchase_id && (
-        <RefireRefundButton refundId={refund.refund_id} onResult={onResult} />
+        <RefireRefundButton checkoutRefundId={refund.checkout_refund_id} onResult={onResult} />
       )}
       {result && <ResultLine result={result} />}
     </div>
@@ -166,13 +168,13 @@ export default function StuckRefundsClient({
   const [results, setResults] = useState<Record<string, RetriedRefund>>({});
 
   const owed = refunds.reduce((sum, r) => sum + r.amount_cents, 0);
-  const listed = new Set(refunds.map((r) => String(r.refund_id)));
+  const listed = new Set(refunds.map((r) => String(r.checkout_refund_id)));
   const cleared = Object.entries(results).filter(([id]) => !listed.has(id));
 
   function recordResult(refund: StuckRefund, result: RefireResult) {
     setResults((prev) => ({
       ...prev,
-      [refund.refund_id]: {
+      [refund.checkout_refund_id]: {
         ...result,
         label: `${refund.payer_name ?? "Unknown payer"} · ${refund.tournament_name}`,
       },
@@ -190,7 +192,8 @@ export default function StuckRefundsClient({
           Refunds still owed to players that nothing is moving: never sent to
           CHIP, or sent more than {REFUND_STUCK_AFTER_MINUTES} minutes ago and
           either failed or got no answer. Nothing retries these on its own. Retrying checks
-          the purchase at CHIP first, so a player is never refunded twice.
+          the purchase at CHIP first, so nobody is refunded twice. Players paid for
+          together are refunded together.
         </p>
       </div>
 
@@ -228,9 +231,9 @@ export default function StuckRefundsClient({
           <div className="flex flex-col gap-3">
             {refunds.map((r) => (
               <StuckRefundCard
-                key={r.refund_id}
+                key={r.checkout_refund_id}
                 refund={r}
-                result={results[r.refund_id]}
+                result={results[r.checkout_refund_id]}
                 onResult={(result) => recordResult(r, result)}
               />
             ))}

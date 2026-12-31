@@ -13,10 +13,10 @@ beforeEach(() => vi.clearAllMocks());
 
 describe("loadStuckRefunds", () => {
   it("asks for refunds stuck past the shared threshold", async () => {
-    mockRpc.mockResolvedValue({ data: [{ refund_id: "rf-1" }], error: null });
+    mockRpc.mockResolvedValue({ data: [{ checkout_refund_id: 1 }], error: null });
 
     await expect(loadStuckRefunds()).resolves.toEqual({
-      data: [{ refund_id: "rf-1" }],
+      data: [{ checkout_refund_id: 1 }],
       error: null,
     });
     expect(mockRpc).toHaveBeenCalledWith("list_stuck_refunds", {

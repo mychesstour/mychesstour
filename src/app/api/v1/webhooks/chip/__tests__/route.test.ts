@@ -132,7 +132,7 @@ beforeEach(() => {
   vi.stubEnv("CHIP_WEBHOOK_PUBLIC_KEY", publicKey);
   mockFindAttempt.mockResolvedValue({ attempt: ATTEMPT });
   mockSettleAttempt.mockResolvedValue(settled());
-  mockFindRefund.mockResolvedValue({ refundId: 1 });
+  mockFindRefund.mockResolvedValue({ checkoutRefundId: 1 });
   vi.spyOn(console, "warn").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -249,7 +249,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(res.status).toBe(200);
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 2100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_chip_refund_id: "refund-pay-1",
       p_paid: true,
     });
@@ -262,7 +262,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(res.status).toBe(200);
     expect(mockFindRefund).toHaveBeenCalledWith(SANDBOX_REFUNDED_PURCHASE_ID, SANDBOX_REFUND_PAYMENT_ID, 100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
     });
@@ -306,7 +306,7 @@ describe("POST /api/v1/webhooks/chip", () => {
 
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", null, null);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
-      p_refund_id: 1,
+      p_checkout_refund_id: 1,
       p_chip_refund_id: null,
       p_paid: false,
     });
@@ -337,7 +337,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     };
 
     beforeEach(() => {
-      mockFindRefund.mockResolvedValue({ refundId: null });
+      mockFindRefund.mockResolvedValue({ checkoutRefundId: null });
       mockRecordOutOfBand.mockResolvedValue({
         recorded: true,
         tournament_id: "t-1",
@@ -446,7 +446,7 @@ describe("refund outcome email", () => {
   };
 
   it("hands settle_refund's result to the notifier, which decides whether to send", async () => {
-    const result = { refund_id: 1, newly_settled: true, newly_failed: false };
+    const result = { checkout_refund_id: 1, newly_settled: true, newly_failed: false };
     mockRpc.mockResolvedValueOnce({ data: result, error: null });
 
     const res = await POST(makeRequest(refundedEvent));
@@ -457,7 +457,7 @@ describe("refund outcome email", () => {
   });
 
   it("hands over a refund failure too", async () => {
-    const result = { refund_id: 1, newly_settled: false, newly_failed: true };
+    const result = { checkout_refund_id: 1, newly_settled: false, newly_failed: true };
     mockRpc.mockResolvedValueOnce({ data: result, error: null });
 
     await POST(makeRequest({ id: "chip-orig-1", status: "error", event_type: "purchase.refund_failure" }));

@@ -653,7 +653,7 @@ describe("GET /api/v1/admin/dashboard", () => {
   describe("stuck refunds", () => {
     it("counts the refunds stuck in pending", async () => {
       mockLoadStuckRefunds.mockResolvedValue({
-        data: [{ refund_id: "rf-1" }, { refund_id: "rf-2" }],
+        data: [{ checkout_refund_id: 1 }, { checkout_refund_id: 2 }],
         error: null,
       });
       const { data } = await (await GET(makeRequest())).json();

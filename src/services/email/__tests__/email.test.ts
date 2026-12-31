@@ -1234,7 +1234,7 @@ describe("sendRefundOutcomeEmail", () => {
     await sendRefundOutcomeEmail("g@example.com", {
       ...base,
       recipientName: "Siti",
-      aboutPlayer: "Aina Rahman",
+      aboutPlayers: ["Aina Rahman"],
       completed: true,
     }, "en");
     expect(sent().subject).toBe(
@@ -1253,7 +1253,7 @@ describe("sendRefundOutcomeEmail", () => {
     mockSend.mockClear();
     await sendRefundOutcomeEmail("g@example.com", {
       ...base,
-      aboutPlayer: "Aina Rahman",
+      aboutPlayers: ["Aina Rahman"],
       duplicate: true,
       completed: false,
     }, "ms");
@@ -1262,11 +1262,32 @@ describe("sendRefundOutcomeEmail", () => {
     );
   });
 
+  it.each([
+    [
+      "en" as const,
+      "The refund for 2 players' entries to KL Open is on its way",
+      "|The refund for the entries of Farid Hamzah and Aina Rahman to|",
+    ],
+    [
+      "ms" as const,
+      "Bayaran balik bagi penyertaan 2 pemain ke KL Open sedang diproses",
+      "|Bayaran balik bagi penyertaan Farid Hamzah dan Aina Rahman ke|",
+    ],
+  ])("lists everybody a refund covers in %s (#1258)", async (locale, subject, lead) => {
+    await sendRefundOutcomeEmail("g@example.com", {
+      ...base,
+      aboutPlayers: ["Farid Hamzah", "Aina Rahman"],
+      completed: true,
+    }, locale);
+    expect(sent().subject).toBe(subject);
+    expect(sent().html).toContain(lead);
+  });
+
   it("names the dependent when a refund fails (#716)", async () => {
     await sendRefundOutcomeEmail("g@example.com", {
       ...base,
       recipientName: "Siti",
-      aboutPlayer: "Aina Rahman",
+      aboutPlayers: ["Aina Rahman"],
       completed: false,
     }, "en");
     expect(sent().subject).toBe(

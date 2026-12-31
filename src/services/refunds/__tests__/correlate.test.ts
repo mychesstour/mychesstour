@@ -31,7 +31,7 @@ function refund(
     processed_at: null,
     last_fired_at: null,
     created_at: "2026-12-01T00:00:00Z",
-    payment: { gross_amount_cents: grossCents },
+    refunds: [{ payment: { gross_amount_cents: grossCents } }],
     ...overrides,
   };
 }
@@ -39,24 +39,19 @@ function refund(
 beforeEach(() => {
   mockFrom.mockClear();
   for (const key of Object.keys(tables)) delete tables[key];
-  tables.checkout_attempts = { data: { id: "attempt-1" }, error: null };
-  tables.payments = {
-    data: [{ id: 11 }, { id: 12 }],
-    error: null,
-  };
 });
 
 describe("findRefundForPurchase", () => {
   it("finds nothing for a purchase that isn't a checkout", async () => {
-    tables.checkout_attempts = { data: null, error: null };
+    tables.checkout_refunds = { data: [], error: null };
 
     await expect(findRefundForPurchase("p", "r", 100)).resolves.toEqual({
-      refundId: null,
+      checkoutRefundId: null,
     });
   });
 
   it("matches the refund CHIP already told us about, so a redelivery is a no-op", async () => {
-    tables.refunds = {
+    tables.checkout_refunds = {
       data: [
         refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
@@ -68,33 +63,65 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-1", 2100)).resolves.toEqual(
-      { refundId: 1 },
+      { checkoutRefundId: 1 },
     );
   });
 
-  it("looks only at refunds of the purchase's own lines, so a second payment's refund isn't taken for the first's (#1006)", async () => {
-    tables.refunds = { data: [refund(1)], error: null };
+  it("looks only at the refunds of the purchase's own checkout", async () => {
+    tables.checkout_refunds = { data: [refund(1)], error: null };
 
     await findRefundForPurchase("p", null, 2100);
 
-    const call = mockFrom.mock.calls.findIndex(([table]) => table === "refunds");
-    const builder = mockFrom.mock.results[call].value as { in: ReturnType<typeof vi.fn> };
-    expect(builder.in).toHaveBeenCalledWith("payment_id", [11, 12]);
+    expect(mockFrom).toHaveBeenCalledWith("checkout_refunds");
+    const builder = mockFrom.mock.results[0].value as {
+      eq: ReturnType<typeof vi.fn>;
+    };
+    expect(builder.eq).toHaveBeenCalledWith(
+      "checkout_attempt.chip_purchase_id",
+      "p",
+    );
+  });
+
+  it("matches a refund for several players on their total", async () => {
+    tables.checkout_refunds = {
+      data: [
+        refund(1, {}, 2100),
+        refund(2, {
+          refunds: [
+            { payment: { gross_amount_cents: 2100 } },
+            { payment: { gross_amount_cents: 1100 } },
+          ],
+        }),
+      ],
+      error: null,
+    };
+
+    await expect(findRefundForPurchase("p", "chip-r-2", 3200)).resolves.toEqual(
+      { checkoutRefundId: 2 },
+    );
+  });
+
+  it("doesn't guess when CHIP refunded an amount no refund is waiting for", async () => {
+    tables.checkout_refunds = { data: [refund(1, {}, 8400)], error: null };
+
+    await expect(findRefundForPurchase("p", "chip-r-2", 2100)).resolves.toEqual(
+      { checkoutRefundId: null },
+    );
   });
 
   it("picks the open refund for the amount CHIP refunded", async () => {
-    tables.refunds = {
+    tables.checkout_refunds = {
       data: [refund(1, {}, 5300), refund(2, {}, 2100)],
       error: null,
     };
 
     await expect(findRefundForPurchase("p", "chip-r-2", 2100)).resolves.toEqual(
-      { refundId: 2 },
+      { checkoutRefundId: 2 },
     );
   });
 
   it("prefers the most recently fired open refund", async () => {
-    tables.refunds = {
+    tables.checkout_refunds = {
       data: [
         refund(1, { last_fired_at: "2026-12-02T00:00:00Z" }),
         refund(2, { last_fired_at: "2026-12-03T00:00:00Z" }),
@@ -103,13 +130,12 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", null, null)).resolves.toEqual({
-      refundId: 2,
+      checkoutRefundId: 2,
     });
   });
 
   it("falls back to the only refund on a single-player purchase", async () => {
-    tables.payments = { data: [{ id: 11 }], error: null };
-    tables.refunds = {
+    tables.checkout_refunds = {
       data: [
         refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
@@ -119,13 +145,12 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-9", null)).resolves.toEqual(
-      { refundId: 1 },
+      { checkoutRefundId: 1 },
     );
   });
 
   it("doesn't take a second CHIP refund for the only refund, settled by another one", async () => {
-    tables.payments = { data: [{ id: 11 }], error: null };
-    tables.refunds = {
+    tables.checkout_refunds = {
       data: [
         refund(1, {
           chip_refund_id: "chip-r-1",
@@ -136,12 +161,12 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-9", null)).resolves.toEqual(
-      { refundId: null },
+      { checkoutRefundId: null },
     );
   });
 
   it("won't guess between settled refunds on a shared purchase", async () => {
-    tables.refunds = {
+    tables.checkout_refunds = {
       data: [
         refund(1, {
           processed_at: "2026-12-02T00:00:00Z",
@@ -154,12 +179,12 @@ describe("findRefundForPurchase", () => {
     };
 
     await expect(findRefundForPurchase("p", "chip-r-9", null)).resolves.toEqual(
-      { refundId: null },
+      { checkoutRefundId: null },
     );
   });
 
   it("hands back a lookup error so the webhook can ask CHIP to redeliver", async () => {
-    tables.refunds = { data: null, error: { message: "db down" } };
+    tables.checkout_refunds = { data: null, error: { message: "db down" } };
 
     await expect(findRefundForPurchase("p", null, null)).resolves.toEqual({
       error: { message: "db down" },

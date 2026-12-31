@@ -133,11 +133,11 @@ BEGIN
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES (v_reg, (SELECT current_payment_id FROM registrations WHERE id = v_reg), 'tournament_cancelled')
     RETURNING id INTO v_refund;
-  PERFORM settle_refund(v_refund, 'chip-refund-payer', true);
+  PERFORM settle_refund(test.checkout_refund(v_refund), 'chip-refund-payer', true);
 
   SELECT p.user_id INTO v_pay_user
   FROM refunds rf JOIN test.payment_lines p ON p.id = rf.payment_id
-  WHERE rf.id = v_refund AND rf.processed_at IS NOT NULL;
+  JOIN checkout_refunds cr ON cr.id = rf.checkout_refund_id WHERE rf.id = v_refund AND cr.processed_at IS NOT NULL;
   IF v_pay_user IS DISTINCT FROM v_player THEN
     RAISE EXCEPTION 'P4 FAIL: the refunded line was paid by % (expected the payer %)', v_pay_user, v_player;
   END IF;
@@ -160,7 +160,7 @@ BEGIN
     VALUES (v_kid_reg, (SELECT current_payment_id FROM registrations WHERE id = v_kid_reg), 'tournament_cancelled', now() - interval '1 hour')
     RETURNING id INTO v_refund;
 
-  SELECT * INTO v_row FROM list_stuck_refunds(interval '10 minutes') WHERE refund_id = v_refund;
+  SELECT * INTO v_row FROM list_stuck_refunds(interval '10 minutes') WHERE checkout_refund_id = test.checkout_refund(v_refund);
   IF NOT FOUND THEN
     RAISE EXCEPTION 'P6 FAIL: the stuck refund is not listed';
   END IF;
