@@ -192,6 +192,7 @@ export interface RescheduleDates {
 function rescheduleChoice(
   t: ReturnType<typeof emailCopy>,
   refund: RefundOption,
+  isPayer: boolean,
   about: string | null,
 ): string {
   if (refund !== "available") {
@@ -204,9 +205,20 @@ function rescheduleChoice(
       ),
     );
   }
-  const chooseBy = escapeHtml(
-    t("tournamentRescheduled.chooseBy", { deadline: "{{choiceDeadline}}" }),
-  ).replace("{{choiceDeadline}}", "<strong>{{choiceDeadline}}</strong>");
+  const strongDeadline = (text: string) =>
+    escapeHtml(text).replace(
+      "{{choiceDeadline}}",
+      "<strong>{{choiceDeadline}}</strong>",
+    );
+  const deadline = "{{choiceDeadline}}";
+  if (!isPayer) {
+    return strongDeadline(
+      t("tournamentRescheduled.payerDecides", { ...whom(about), deadline }),
+    );
+  }
+  const chooseBy = strongDeadline(
+    t("tournamentRescheduled.chooseBy", { deadline }),
+  );
   return `<strong>${escapeHtml(t("tournamentRescheduled.choiceLabel"))}</strong> ${escapeHtml(t("tournamentRescheduled.choice", whom(about)))} ${chooseBy}`;
 }
 
@@ -214,6 +226,7 @@ export async function sendTournamentRescheduledEmail(
   email: string,
   params: {
     refund: RefundOption;
+    isPayer: boolean;
     recipientName: string;
     tournamentName: string;
     aboutPlayer?: string | null;
@@ -226,19 +239,20 @@ export async function sendTournamentRescheduledEmail(
   const t = emailCopy(locale);
   const about = params.aboutPlayer ?? null;
   const { dates } = params;
+  const cta =
+    params.refund === "available" && !params.isPayer
+      ? ""
+      : `<a href="${pageUrl("/my", locale)}" class="cta-btn">${escapeHtml(
+          t(
+            params.refund === "available"
+              ? "tournamentRescheduled.choose"
+              : "tournamentRescheduled.view",
+          ),
+        )}</a>`;
   const html = loadTemplate("tournament-rescheduled.html", locale)
     .replace(/\{\{lead\}\}/g, escapeHtml(t("tournamentRescheduled.lead", whom(about))))
-    .replace(/\{\{choice\}\}/g, rescheduleChoice(t, params.refund, about))
-    .replace(
-      /\{\{ctaLabel\}\}/g,
-      escapeHtml(
-        t(
-          params.refund === "available"
-            ? "tournamentRescheduled.choose"
-            : "tournamentRescheduled.view",
-        ),
-      ),
-    )
+    .replace(/\{\{choice\}\}/g, rescheduleChoice(t, params.refund, params.isPayer, about))
+    .replace(/\{\{cta\}\}/g, cta)
     .replace(
       /\{\{footerReason\}\}/g,
       escapeHtml(t("tournamentRescheduled.footerReason", whom(about))),
@@ -258,7 +272,6 @@ export async function sendTournamentRescheduledEmail(
       escapeHtml(formatInstantDateTime(params.choiceDeadline, dates.timeZone, locale)),
     )
     .replace(/\{\{reason\}\}/g, escapeHtml(params.reason))
-    .replace(/\{\{myTournamentsUrl\}\}/g, pageUrl("/my", locale))
     .replace(/\{\{browseUrl\}\}/g, pageUrl("/", locale));
 
   const { error } = await deliverEmail({

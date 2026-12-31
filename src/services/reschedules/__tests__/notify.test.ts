@@ -268,6 +268,11 @@ describe("notifyRescheduledPlayers", () => {
       "payer@x.com",
       "b@x.com",
     ]);
+    expect(
+      mockSendRescheduled.mock.calls
+        .filter(([, sent]) => sent.isPayer)
+        .map(([email]) => email),
+    ).toEqual(["payer@x.com", "b@x.com"]);
     expect(mockSendRescheduled).toHaveBeenCalledWith(
       "a@x.com",
       expect.objectContaining({

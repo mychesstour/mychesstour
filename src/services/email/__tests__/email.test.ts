@@ -1920,8 +1920,8 @@ describe("sendTournamentRescheduledEmail", () => {
     vi.clearAllMocks();
     mockLoadTemplate.mockReturnValue(
       "<html>{{recipientName}} {{lead}} {{choice}} {{footerReason}} {{tournamentName}} " +
-        "{{oldDates}} → {{newDates}} {{ctaLabel}}: {{reason}} " +
-        '<a href="{{myTournamentsUrl}}">mine</a> <a href="{{browseUrl}}">browse</a></html>',
+        "{{oldDates}} → {{newDates}} {{cta}} {{reason}} " +
+        '<a href="{{browseUrl}}">browse</a></html>',
     );
     mockSend.mockResolvedValue({ error: null });
     process.env.NEXT_PUBLIC_SITE_URL = "https://mychesstour.com";
@@ -1934,6 +1934,7 @@ describe("sendTournamentRescheduledEmail", () => {
         recipientName: "Aina",
         tournamentName: "KL Open",
         refund: "available",
+        isPayer: true,
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall <flooded>",
@@ -1949,6 +1950,8 @@ describe("sendTournamentRescheduledEmail", () => {
     expect(html).toMatch(/10 Apr – 11 Apr 2027/);
     expect(html).toContain("take a full refund of your entry fee");
     expect(html).toMatch(/by <strong>17 Jan 2027[^<]*<\/strong>/);
+    expect(html).toContain("once for all the players you paid for");
+    expect(html).toContain("Your choices are final");
     expect(html).toContain("Choose Now");
     expect(html).toContain("Hall &lt;flooded&gt;");
     expect(html).toContain("https://mychesstour.com/en/my");
@@ -1962,6 +1965,7 @@ describe("sendTournamentRescheduledEmail", () => {
         recipientName: "Hafiz",
         tournamentName: "KL Open",
         refund: "available",
+        isPayer: true,
         aboutPlayer: "Adam",
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
@@ -1974,6 +1978,35 @@ describe("sendTournamentRescheduledEmail", () => {
   });
 
   it.each([
+    [null, "en", /paid for your entry chooses.*your place/],
+    ["Adam", "en", /paid for Adam&#39;s entry chooses.*the place/],
+    [null, "ms", /membayar penyertaan anda akan memilih/],
+    ["Adam", "ms", /membayar penyertaan Adam akan memilih/],
+  ] as const)(
+    "says that the payer decides, with no button (%s, %s)",
+    async (aboutPlayer, locale, says) => {
+      await sendTournamentRescheduledEmail(
+        "p@example.com",
+        {
+          recipientName: "Aina",
+          tournamentName: "KL Open",
+          refund: "available",
+          isPayer: false,
+          aboutPlayer,
+          dates: RESCHEDULE_DATES,
+          choiceDeadline: "2027-01-17T04:00:00Z",
+          reason: "Hall flooded",
+        },
+        locale,
+      );
+      const { html } = mockSend.mock.calls[0][0];
+      expect(html).toMatch(says);
+      expect(html).toMatch(/<strong>17 Jan 2027[^<]*<\/strong>/);
+      expect(html).not.toMatch(/cta-btn|\{\{/);
+    },
+  );
+
+  it.each([
     ["free", /Your place is kept.*entry was free/],
     ["charged_back", /returned by the bank/],
   ] as const)("offers no refund on a %s entry", async (refund, says) => {
@@ -1983,6 +2016,7 @@ describe("sendTournamentRescheduledEmail", () => {
         recipientName: "Aina",
         tournamentName: "KL Open",
         refund,
+        isPayer: true,
         dates: RESCHEDULE_DATES,
         choiceDeadline: "2027-01-17T04:00:00Z",
         reason: "Hall flooded",
@@ -2004,6 +2038,7 @@ describe("sendTournamentRescheduledEmail", () => {
           recipientName: "Aina",
           tournamentName: "KL Open",
         refund: "available",
+        isPayer: true,
           dates: RESCHEDULE_DATES,
           choiceDeadline: "2027-01-17T04:00:00Z",
           reason: "x",
