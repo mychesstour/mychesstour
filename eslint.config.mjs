@@ -17,6 +17,18 @@ const LOCALE_AWARE_NAVIGATION = [
   },
 ];
 
+const GATEWAY_ONLY = {
+  regex: "^(@/services|(\\.\\./)+(services/)?)/?chip(/|$)",
+  message:
+    "Only src/services/gateway and the CHIP webhook routes may import the CHIP client. Call @/services/gateway instead.",
+};
+
+const MAY_IMPORT_CHIP = [
+  "src/services/chip/**",
+  "src/services/gateway/**",
+  "src/app/api/v1/webhooks/chip/**",
+];
+
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
@@ -40,7 +52,15 @@ const eslintConfig = defineConfig([
   },
   {
     files: ["src/**/*.{ts,tsx}"],
+    ignores: MAY_IMPORT_CHIP,
+    rules: {
+      "no-restricted-imports": ["error", { patterns: [GATEWAY_ONLY] }],
+    },
+  },
+  {
+    files: ["src/**/*.{ts,tsx}"],
     ignores: [
+      ...MAY_IMPORT_CHIP,
       "src/app/admin/**",
       "src/app/api/**",
       "src/app/global-not-found.tsx",
@@ -49,7 +69,10 @@ const eslintConfig = defineConfig([
       "**/__tests__/**",
     ],
     rules: {
-      "no-restricted-imports": ["error", { paths: LOCALE_AWARE_NAVIGATION }],
+      "no-restricted-imports": [
+        "error",
+        { paths: LOCALE_AWARE_NAVIGATION, patterns: [GATEWAY_ONLY] },
+      ],
     },
   },
   {
@@ -60,6 +83,7 @@ const eslintConfig = defineConfig([
         {
           paths: LOCALE_AWARE_NAVIGATION,
           patterns: [
+            GATEWAY_ONLY,
             {
               regex: "^(@/|(\.\./)+)(components|stores|app)(/|$)",
               message:
