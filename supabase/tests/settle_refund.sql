@@ -4,7 +4,7 @@
 --     pending refund per confirmed+paid registration on approve
 --   * settle_refund booking the refund's 'refund' entry on the ledger (#1119)
 --     and stamping the refund (idempotent, "already processed" no-op)
---   * the uniq_refund_per_registration guard
+--   * a fully refunded line can't be refunded again
 --   * tournament_payout_summary reversing a fully-refunded tournament to zero
 --   * settle_refund's newly_settled / newly_failed flags, which gate the refund
 --     outcome emails to exactly one send per outcome (#512)
@@ -231,14 +231,13 @@ BEGIN
   END IF;
   RAISE NOTICE 'R5 PASS — retried refund settled; payout summary reversed to zero';
 
-  -- ===== R6: uniq_refund_per_registration blocks a second refund =============
-  BEGIN
-    INSERT INTO refunds (registration_id, payment_id, reason)
-      VALUES (v_reg_b, (SELECT current_payment_id FROM registrations WHERE id = v_reg_b), 'tournament_cancelled');
+  -- ===== R6: nothing is left to refund twice =================================
+  INSERT INTO refunds (registration_id, payment_id, reason)
+    VALUES (v_reg_b, (SELECT current_payment_id FROM registrations WHERE id = v_reg_b), 'tournament_cancelled');
+  IF (SELECT count(*) FROM refunds WHERE registration_id = v_reg_b) <> 1 THEN
     RAISE EXCEPTION 'R6 FAIL: a second refund for one registration was allowed';
-  EXCEPTION WHEN unique_violation THEN
-    RAISE NOTICE 'R6 PASS — duplicate refund rejected (23505)';
-  END;
+  END IF;
+  RAISE NOTICE 'R6 PASS — a second refund of the same line is skipped';
 
   RAISE NOTICE 'ALL SCENARIOS PASSED';
 END $$;

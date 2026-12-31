@@ -310,8 +310,7 @@ BEGIN
   PERFORM claim_refund_fire(v_id2, c_age);
   INSERT INTO refunds (registration_id, payment_id, reason)
   SELECT p.registration_id, p.id, 'tournament_cancelled' FROM payments p JOIN refunds rf ON rf.payment_id = p.id
-  WHERE p.checkout_attempt_id = v_c
-  ON CONFLICT (payment_id) DO NOTHING;
+  WHERE p.checkout_attempt_id = v_c;
   IF (SELECT count(*) FROM checkout_refunds WHERE checkout_attempt_id = v_c) <> 2 THEN
     RAISE EXCEPTION 'K8 FAIL: a skipped insert left an empty checkout refund';
   END IF;
