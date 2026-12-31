@@ -178,6 +178,8 @@ export async function notifyRescheduledPlayers(
             recipientName: recipient.name,
             aboutPlayer: nameForRecipient(contacts, recipient),
             refund: refundOption(registration, chargedBack.ids),
+            isPayer:
+              recipient.email.toLowerCase() === payer?.email?.toLowerCase(),
           },
           recipient.locale,
         ),

@@ -354,13 +354,14 @@ describe("GET /api/v1/me/registrations", () => {
     });
 
     it.each([
-      [4000, true],
-      [0, false],
+      [4000, true, "someone else", null],
+      [0, false, "another payer", { payer_user_id: "other" }],
+      [4000, true, "the caller", { payer_user_id: appIdFor(AUTHENTICATED_USER.id) }],
     ])(
-      "marks a reschedule refundable when the line charged %i",
-      async (gross, refundable) => {
+      "says whether a reschedule is refundable (%i: %s) and paid by the caller (%s)",
+      async (gross, refundable, who, checkout_attempt) => {
         const reg = makeRegistration({
-          current_payment: { gross_amount_cents: gross },
+          current_payment: { gross_amount_cents: gross, checkout_attempt },
         });
         setQueryResult([reg]);
         mockReschedulesFor.mockResolvedValueOnce(
@@ -373,6 +374,7 @@ describe("GET /api/v1/me/registrations", () => {
           open: true,
           choice: null,
           refundable,
+          paid_by_me: who === "the caller",
         });
       },
     );

@@ -65,16 +65,19 @@ type RegistrationRow = {
   created_at: string;
   confirmed_at: string | null;
   current_payment_id: number | null;
-  current_payment: { gross_amount_cents: number } | null;
+  current_payment: {
+    gross_amount_cents: number;
+    checkout_attempt: { payer_user_id: string | null } | null;
+  } | null;
   tournaments: TournamentRow;
   refunds: RefundRow[] | null;
 };
 
-function withRefundable(
+function withPayment(
   reschedule: RegistrationReschedule | null,
-  refundable: boolean,
-): (RegistrationReschedule & { refundable: boolean }) | null {
-  return reschedule ? { ...reschedule, refundable } : null;
+  payment: { refundable: boolean; paid_by_me: boolean },
+) {
+  return reschedule ? { ...reschedule, ...payment } : null;
 }
 
 async function paidTogether(
@@ -226,7 +229,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
     .select(
       `id, player_id, status, cancellation_reason, created_at, confirmed_at, current_payment_id,
       fee:tournament_entry_fees!registrations_tournament_id_entry_fee_id_fkey(tier, amount_cents),
-      current_payment:payments!current_payment_id(gross_amount_cents),
+      current_payment:payments!current_payment_id(gross_amount_cents, checkout_attempt:checkout_attempts!checkout_attempt_id(payer_user_id)),
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
@@ -309,11 +312,13 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       created_at: row.created_at,
       confirmed_at: row.confirmed_at,
       paid_with: paidWith.get(row.id) ?? [],
-      reschedule: withRefundable(
-        reschedules.get(row.id) ?? null,
-        (row.current_payment?.gross_amount_cents ?? 0) > 0 &&
+      reschedule: withPayment(reschedules.get(row.id) ?? null, {
+        refundable:
+          (row.current_payment?.gross_amount_cents ?? 0) > 0 &&
           !chargedBack.ids.has(row.id),
-      ),
+        paid_by_me:
+          row.current_payment?.checkout_attempt?.payer_user_id === claims.id,
+      }),
       refund: refund && (refund.checkout_refund.processed_at || !chargedBack.ids.has(row.id))
         ? {
             state: refundState(refund.checkout_refund),

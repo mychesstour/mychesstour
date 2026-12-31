@@ -1716,8 +1716,8 @@ isOneToOne: false
 "checkout_hold_interval":
 { Args: Record<PropertyKey, never>; Returns: string
                            },
-"choose_reschedule_option":
-{ Args: { "p_actor_id": string,"p_choice": Database["public"]['Enums']["reschedule_choice"],"p_registration_id": string }; Returns: Json
+"choose_reschedule_options":
+{ Args: { "p_checkout_attempt_id": string,"p_choices": Json,"p_payer_user_id": string }; Returns: Json
                            },
 "claim_guardianship_age_out_notices":
 { Args: { "p_grace_days": number,"p_notice_days": number }; Returns: {
@@ -1892,6 +1892,11 @@ isOneToOne: false
 "list_global_permission_holders":
 { Args: { "p_permission": string }; Returns: {
               "email": string,"first_name": string,"user_id": string
+            }[]
+                           },
+"list_my_reschedule_choices":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "checkout_attempt_id": string,"choice_deadline": string,"first_name": string,"gross_amount_cents": number,"is_charged_back": boolean,"last_name": string,"new_end_date": string,"new_start_date": string,"old_end_date": string,"old_start_date": string,"registration_id": string,"timezone": string,"tournament_name": string
             }[]
                            },
 "list_organization_payout_overview":

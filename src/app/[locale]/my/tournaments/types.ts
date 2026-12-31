@@ -44,6 +44,7 @@ export interface PlayerRegistration {
     choice: "keep" | "refund" | null;
     open: boolean;
     refundable: boolean;
+    paid_by_me: boolean;
   } | null;
   /** The refund on this registration, if one has been issued. */
   refund: {

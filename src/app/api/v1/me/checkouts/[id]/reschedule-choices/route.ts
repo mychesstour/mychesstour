@@ -7,6 +7,7 @@ import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { errorText, withRequestLocale, type ErrorKey } from "@/i18n/api-locale";
 import { parseSentinel } from "@/services/payouts/format";
+import type { PlayerChoice } from "@/services/reschedules/choices";
 import { isRescheduleChoice } from "@/lib/tournaments/reschedule";
 import {
   PURGE_PROFILE,
@@ -14,19 +15,35 @@ import {
   tournamentTag,
 } from "@/lib/tournaments/cache-tags";
 
-const CONTEXT = "POST /api/v1/me/registrations/[id]/reschedule-choice";
+const CONTEXT = "POST /api/v1/me/checkouts/[id]/reschedule-choices";
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const CLOSED_KEYS: Record<string, ErrorKey> = {
   deadline_passed: "rescheduleChoiceClosed",
-  already_refunded: "rescheduleChoiceRefunded",
+  already_answered: "rescheduleChoiceAnswered",
   tournament_cancelled: "rescheduleChoiceCancelled",
-  registration_not_confirmed: "rescheduleChoiceNotConfirmed",
-  nothing_to_refund: "rescheduleChoiceFree",
-  charged_back: "rescheduleChoiceChargedBack",
+  nothing_to_refund: "rescheduleChoiceNothingToRefund",
 };
+
+interface ChoicesResult {
+  tournament_id: string;
+  refunded: number;
+}
+
+function readChoices(body: unknown): PlayerChoice[] | null {
+  const choices = (body as { choices?: unknown } | null)?.choices;
+  if (!Array.isArray(choices) || choices.length === 0) return null;
+  const read: PlayerChoice[] = [];
+  for (const entry of choices as Partial<PlayerChoice>[]) {
+    const id = entry?.registration_id;
+    if (typeof id !== "string" || !UUID_RE.test(id)) return null;
+    if (!isRescheduleChoice(entry.choice)) return null;
+    read.push({ registration_id: id, choice: entry.choice });
+  }
+  return read;
+}
 
 function failure(code: string, key: ErrorKey, status: number) {
   return NextResponse.json(
@@ -48,42 +65,21 @@ async function handlePost(
     return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
   }
 
-  let body: { choice?: unknown };
+  let body: unknown;
   try {
     body = await request.json();
   } catch {
     return failure("VALIDATION_ERROR", "invalidJson", 400);
   }
-  if (!isRescheduleChoice(body.choice)) {
+  const choices = readChoices(body);
+  if (!choices) {
     return failure("VALIDATION_ERROR", "rescheduleChoiceInvalid", 400);
   }
-  const choice = body.choice;
 
-  const supabase = await createClient();
-  const { data: registration, error: regError } = await supabase
-    .from("registrations")
-    .select("player_id, tournament:tournaments!inner(slug)")
-    .eq("id", id)
-    .maybeSingle();
-  if (regError)
-    return internalErrorResponse(`${CONTEXT}: registration`, regError);
-  if (!registration?.player_id) {
-    return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
-  }
-
-  const { data: allowed, error: actError } = await supabase.rpc("can_act_for", {
-    p_player_id: registration.player_id,
-  });
-  if (actError)
-    return internalErrorResponse(`${CONTEXT}: can_act_for`, actError);
-  if (allowed !== true) {
-    return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
-  }
-
-  const { data, error } = await supabaseAdmin.rpc("choose_reschedule_option", {
-    p_registration_id: id,
-    p_actor_id: claims.id,
-    p_choice: choice,
+  const { data, error } = await supabaseAdmin.rpc("choose_reschedule_options", {
+    p_checkout_attempt_id: id,
+    p_payer_user_id: claims.id,
+    p_choices: choices.map((c) => ({ ...c })),
   });
 
   if (error) {
@@ -95,6 +91,12 @@ async function handlePost(
       error.message === "RESCHEDULE_CHOICE_FORBIDDEN"
     ) {
       return failure("NOT_FOUND", "rescheduleChoiceNotFound", 404);
+    }
+    if (
+      error.code === "P0001" &&
+      error.message === "RESCHEDULE_CHOICE_PLAYERS_MISMATCH"
+    ) {
+      return failure("CONFLICT", "rescheduleChoicePlayersChanged", 409);
     }
     const sentinel = parseSentinel(error.message);
     if (
@@ -110,15 +112,23 @@ async function handlePost(
     return internalErrorResponse(`${CONTEXT}: choose`, error);
   }
 
-  if (choice === "refund") {
+  const result = data as unknown as ChoicesResult;
+  if (result.refunded > 0) {
     revalidateTag(TOURNAMENTS_LIST_TAG, PURGE_PROFILE);
-    const slug = registration.tournament?.slug;
-    if (slug) revalidateTag(tournamentTag(slug), PURGE_PROFILE);
+    const supabase = await createClient();
+    const { data: tournament } = await supabase
+      .from("tournaments")
+      .select("slug")
+      .eq("id", result.tournament_id)
+      .maybeSingle();
+    if (tournament?.slug) {
+      revalidateTag(tournamentTag(tournament.slug), PURGE_PROFILE);
+    }
   }
 
   return NextResponse.json({ data }, { status: 200 });
 }
 
 export const POST = withRequestLocale(
-  withAuditContext("registration.reschedule-choice", handlePost),
+  withAuditContext("checkout.reschedule-choices", handlePost),
 );

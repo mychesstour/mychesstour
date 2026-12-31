@@ -1,6 +1,6 @@
 # Reschedule flow (moving a paid tournament to new dates)
 
-Issue #592. Once a player has paid, the tournament's dates are locked ([tournament-editing.md](./tournament-editing.md)). An organizer who has to move the event asks for new dates. A platform admin reviews the request. If it is approved, the tournament moves and every paid player chooses whether to keep their place or take a full refund. Apart from a cancellation, this is the only way a player gets a refund ([refund-flow.md](./refund-flow.md)).
+Issue #592. Once a player has paid, the tournament's dates are locked ([tournament-editing.md](./tournament-editing.md)). An organizer who has to move the event asks for new dates. A platform admin reviews the request. If it is approved, the tournament moves and whoever paid chooses, for every player in their checkout, whether to keep the place or take a full refund. Apart from a cancellation, this is the only way a player gets a refund ([refund-flow.md](./refund-flow.md)).
 
 Only the dates move. The venue country and state stay locked, because the country decides which payout rails the money moves on. A move to another hall in the same venue is an ordinary edit.
 
@@ -8,11 +8,11 @@ Only the dates move. The venue country and state stay locked, because the countr
 
 | Question                        | Answer                                                                                                                                                                                         |
 | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A player who doesn't answer     | Keeps their place.                                                                                                                                                                             |
+| No answer                       | Every place in the checkout is kept. |
 | How long players have to choose | 3 days from approval, cut short at the new start (midnight at the venue) if that comes first.                                                                                                  |
 | How far the tournament can move | The new start must be after today at the venue and no more than 6 calendar months after the original start (clamped to month end, e.g. 31 Aug + 6 months = 28 Feb). Earlier dates are allowed. |
-| Changing one's mind             | A player who chose to keep can switch to a refund until the deadline. A refund is final.                                                                                                       |
-| Who chooses                     | The participant or their active guardian (the same `can_act_for` rule as everywhere else). The payer is emailed but can't choose unless they are one of those.                                 |
+| Changing one's mind             | Not possible. The choices for a checkout are sent once and are final, for the players who stay too (#1259), so a payment is refunded at most once for a date change. |
+| Who chooses                     | The payer, for every player in the checkout, even one they no longer look after (#1259). They paid, and the refund goes back to them. A player, guardian or helper who didn't pay can't choose; they see that the payer decides, then what was chosen. |
 
 ## Flow
 
@@ -26,14 +26,14 @@ Only the dates move. The venue country and state stay locked, because the countr
    - sets `choice_deadline`;
    - inserts one `tournament_reschedule_responses` row (choice NULL) per **confirmed** registration with a paid registration payment.
      The paid-fields guard lets those columns change only while `app.reschedule_tournament_id` names this tournament, which the function sets for that one UPDATE.
-4. **Notify.** After the response, every paid player (participant, guardian, payer) gets the "tournament rescheduled" email with both date ranges, the reason and the deadline. A free or charged-back entry has no refund to choose, so its email only says the dates moved, and the organizer's and admin's counts leave it out while it has no answer (`src/services/reschedules/refund-option.ts`). A player who was mid-checkout at the approval gets the choice, and this email, when the payment settles before the deadline (`notifyLateRescheduleChoices`). The listing and the tournament page are revalidated.
-5. **Choose.** `/my` shows the choice on the registration card. `POST /api/v1/me/registrations/[id]/reschedule-choice` → `choose_reschedule_option(registration_id, actor_id, choice)` (`433_tournament_reschedule_responses_functions.sql`, #1115). The actor is the player, or a guardian or helper with an active guardianship; the response records `responded_by` and `responded_at` (was `chosen_by` / `chosen_at` on `tournament_reschedule_choices`), and the result carries `responded_at` and `refund_id`.
-   - `keep` records the answer.
-   - `refund` inserts a `refunds` row pinned to the registration's paid line (`reason = 'tournament_rescheduled'`, the line's full gross, like a cancellation refund), points the response's `refund_id` at it, and sets the registration to **`withdrawn`**, which frees the seat. A refund choice is final.
-     Refused after the deadline, after a refund, once the tournament is cancelled, or when the registration is no longer confirmed.
-   - **A free entry has no refund option.** There is nothing to refund, so `refund` is refused (`RESCHEDULE_CHOICE_CLOSED: nothing_to_refund`, 409 "This entry was free…"), and `/my` doesn't show the choice for it: `GET /api/v1/me/registrations` marks the reschedule `refundable: false` when the current line charged nothing, and the card just notes the move. The place is kept, as with no answer.
-   - **Neither does a charged-back entry.** The payer's bank already returned the money, so `refund` is refused (`RESCHEDULE_CHOICE_CLOSED: charged_back`) and `/my` doesn't offer it, unless the dispute is won before the deadline.
-6. **Fire.** The refund sweep fires the refund. Players of one checkout who choose a refund before it is sent share one CHIP refund (#1258). `list_unfired_cancellation_refunds` lists refunds on cancelled tournaments **or** with `reason = 'tournament_rescheduled'`. Settlement, outcome emails and the stuck-refund tools are the cancellation flow's ([refund-flow.md](./refund-flow.md)).
+4. **Notify.** After the response, every paid player (participant, guardian, payer) gets the "tournament rescheduled" email with both date ranges, the reason and the deadline. The payer's says that they choose once for all their players and that it's final, with a "Choose Now" button. Everyone else's says that the payer decides, without the button. A free or charged-back entry has no refund to choose, so its email only says the dates moved, and the organizer's and admin's counts leave it out while it has no answer (`src/services/reschedules/refund-option.ts`). A player who was mid-checkout at the approval gets the choice, and this email, when the payment settles before the deadline (`notifyLateRescheduleChoices`). The listing and the tournament page are revalidated.
+5. **Choose.** `/my` shows the payer one form per checkout, above their registrations. `list_my_reschedule_choices()` lists the checkouts still waiting for them, with every player paid for. Nothing is selected in advance, every player needs an answer, and a last step names who stays, who is refunded and the total. `POST /api/v1/me/checkouts/[id]/reschedule-choices` → `choose_reschedule_options(checkout_attempt_id, payer_user_id, choices)` (`528_reschedule_choices_per_checkout.sql`) saves all the answers together, or none: it refuses anyone but the payer, a player missing or from another checkout, and a checkout that has already answered. `responded_by` and `responded_at` record the payer and the time on each response.
+   - `keep` leaves the registration confirmed.
+   - `refund` inserts a `refunds` row pinned to the registration's paid line (`reason = 'tournament_rescheduled'`, the line's full gross, like a cancellation refund), points the response's `refund_id` at it, and sets the registration to **`withdrawn`**, which frees the seat.
+   - The whole form is refused after the deadline, once answered, and once the tournament is cancelled.
+   - **A free entry has no choice.** There is nothing to refund. The form lists it with the reason, its place is kept, and its response stays unanswered. A checkout with only free entries has no form.
+   - **Neither does a charged-back entry.** The payer's bank already returned the money. If the dispute is won before the deadline and the checkout hasn't answered, the form offers the choice again.
+6. **Fire.** The refund sweep fires the refund. The players of a checkout who are refunded share one CHIP refund (#1258). `list_unfired_cancellation_refunds` lists refunds on cancelled tournaments **or** with `reason = 'tournament_rescheduled'`. Settlement, outcome emails and the stuck-refund tools are the cancellation flow's ([refund-flow.md](./refund-flow.md)).
 
 ## Guards
 
@@ -47,10 +47,10 @@ Only the dates move. The venue country and state stay locked, because the countr
 
 ## Files
 
-- `supabase/migrations/001_tables.sql` (`tournament_reschedule_requests`, `tournament_reschedule_responses`, the `withdrawn` status), `473_ledger_functions.sql` (`review_tournament_reschedule`, which refuses once a payout entry is on the ledger or a payout is processing), `433_tournament_reschedule_responses_functions.sql` (`choose_reschedule_option`)
-- `supabase/tests/tournament_reschedule.sql`, `supabase/tests/reschedule_responses.sql` (responses, choices, refusals, RLS)
+- `supabase/migrations/001_tables.sql` (`tournament_reschedule_requests`, `tournament_reschedule_responses`, the `withdrawn` status), `473_ledger_functions.sql` (`review_tournament_reschedule`, which refuses once a payout entry is on the ledger or a payout is processing), `528_reschedule_choices_per_checkout.sql` (`choose_reschedule_options`, `list_my_reschedule_choices`)
+- `supabase/tests/tournament_reschedule.sql`, `supabase/tests/reschedule_responses.sql` (responses, choices, refusals, RLS), `supabase/tests/reschedule_choices_race.sql` (the form sent twice at once)
 - `src/lib/tournaments/reschedule.ts` (date rules shared by the route and the form)
-- `src/app/api/v1/organizations/[orgId]/tournaments/[id]/reschedule/route.ts`, `src/app/api/v1/admin/tournament-reschedules/[id]/route.ts`, `src/app/api/v1/me/registrations/[id]/reschedule-choice/route.ts`
-- `src/services/reschedules/` (notifications, the manage-page summary, the `/my` lookup)
-- `src/app/admin/reschedules/`, `RescheduleTournament.tsx` (manage page), `RescheduleChoice.tsx` (`/my`)
+- `src/app/api/v1/organizations/[orgId]/tournaments/[id]/reschedule/route.ts`, `src/app/api/v1/admin/tournament-reschedules/[id]/route.ts`, `src/app/api/v1/me/checkouts/[id]/reschedule-choices/route.ts`
+- `src/services/reschedules/` (notifications, the manage-page summary, the `/my` lookups)
+- `src/app/admin/reschedules/`, `RescheduleTournament.tsx` (manage page), `RescheduleForm.tsx` and `RescheduleLines.tsx` (`/my`)
 - Email templates `tournament-rescheduled`, `tournament-reschedule-approved`, `tournament-reschedule-rejected`

@@ -81,6 +81,7 @@ The verify step is gated by the `SIGNUP_STEP_COOKIE`. Details in [authentication
 | POST | `/profile/consents` | Signed in | Record a grant of health data consent (#451). Called before the OKU upload. |
 | POST, DELETE | `/profile/oku` | Signed in | Submit the uploaded OKU card for review (upserts the `oku_verifications` row as `pending` and deletes a replaced card), or withdraw it, which deletes the row and the files. |
 | GET | `/me/registrations` | Signed in | The player's registrations with tournament, payment and live refund state. Runs the lazy payment-expiry sweep first. |
+| POST | `/me/checkouts/:id/reschedule-choices` | The checkout's payer | Keep or refund every player of the checkout after a date change (#1259): `choices`, a list of `{ registration_id, choice }`. All are saved or none, once. 409 when the players don't match, the deadline has passed or it was already answered. |
 | POST | `/me/profile-claims` | Signed in | Ask for an old profile from before the caller had an account (#1038): `first_name`, `last_name`, `id_type`, `id_number`, and `nationality` with a passport. Always 202 `{ received: true }`, whether or not a profile matches. A MyKad is checked against the caller's own date of birth. |
 | POST | `/me/invitations/:id/accept` | Signed in (invitee) | Accept one of your own organization invitations, by id. |
 | POST | `/me/invitations/:id/decline` | Signed in (invitee) | Decline one, by id. |
