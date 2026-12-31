@@ -64,6 +64,15 @@ export function chipRefundOutcome(
   return "pending";
 }
 
+export function chipFeeCents(
+  payment: { fee_amount?: unknown } | null | undefined,
+): number | null {
+  const fee = payment?.fee_amount;
+  return Number.isSafeInteger(fee) && (fee as number) >= 0
+    ? (fee as number)
+    : null;
+}
+
 const MAX_ATTEMPTS = 3;
 const BASE_RETRY_DELAY_MS = 250;
 const MAX_RETRY_AFTER_MS = 2_000;

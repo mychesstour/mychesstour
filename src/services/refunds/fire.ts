@@ -1,5 +1,6 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
+  chipFeeCents,
   chipRefundOutcome,
   getChipPurchase,
   refundChipPurchase,
@@ -57,11 +58,13 @@ function refundedAtChip(purchase: PurchasesResponse): number | null {
 async function settlePaid(
   checkoutRefundId: number,
   chipRefundId: string | null,
+  gatewayFeeCents: number | null = null,
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin.rpc("settle_refund", {
     p_checkout_refund_id: checkoutRefundId,
     p_chip_refund_id: chipRefundId,
     p_paid: true,
+    p_gateway_fee_cents: gatewayFeeCents,
   });
   if (error) {
     console.error(`Checkout refund ${checkoutRefundId}: settle_refund failed`, error);
@@ -180,7 +183,12 @@ export async function fireRefund(
   }
 
   if (!isPendingRefund(result)) {
-    return (await settlePaid(checkoutRefundId, result.id)) ? "refunded" : "error";
+    const settled = await settlePaid(
+      checkoutRefundId,
+      result.id,
+      chipFeeCents(result.payment),
+    );
+    return settled ? "refunded" : "error";
   }
 
   if (chipRefundOutcome(result.status) === "failed") {

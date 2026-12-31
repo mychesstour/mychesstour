@@ -20,6 +20,7 @@ export interface SettleCheckoutArgs {
   paid: boolean;
   amountCents?: number | null;
   paymentMethod?: string | null;
+  gatewayFeeCents?: number | null;
 }
 
 function settlementResult(settlement: CheckoutSettlement, paid: boolean) {
@@ -34,6 +35,7 @@ export async function settleCheckoutAttempt({
   paid,
   amountCents = null,
   paymentMethod = null,
+  gatewayFeeCents = null,
 }: SettleCheckoutArgs): Promise<
   { result: CheckoutSettlement } | { error: unknown }
 > {
@@ -42,6 +44,7 @@ export async function settleCheckoutAttempt({
     p_paid: paid,
     p_amount_cents: amountCents,
     p_payment_method: paymentMethod,
+    p_gateway_fee_cents: gatewayFeeCents,
   });
   if (error) {
     countMetric("checkout.settlement", { paid, result: "error" });
