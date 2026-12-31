@@ -286,46 +286,54 @@ describe("RegistrationsClient", () => {
 });
 
 describe("RegistrationsClient reschedules", () => {
-  const reschedule = {
-    old_start_date: "2099-02-01",
-    old_end_date: "2099-02-01",
-    new_start_date: "2099-03-15",
-    new_end_date: "2099-03-15",
-    choice_deadline: "2099-01-17T04:00:00Z",
-    choice: null,
-    refundable: true,
-  };
-
-  it("asks for a choice while the window is open", () => {
-    render(
-      <RegistrationsClient
-        registrations={[registration({ reschedule: { ...reschedule, open: true } })]}
-      />,
-    );
-    expect(screen.getByRole("button", { name: "Keep My Place" })).toBeTruthy();
-  });
-
-  it("just notes the move once the window has closed", () => {
-    render(
-      <RegistrationsClient
-        registrations={[registration({ reschedule: { ...reschedule, open: false } })]}
-      />,
-    );
-    expect(screen.queryByRole("button", { name: "Keep My Place" })).toBeNull();
-    expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
-  });
-
-  it("offers no choice on a free entry, just notes the move", () => {
+  const card = (
+    over: Partial<NonNullable<PlayerRegistration["reschedule"]>>,
+  ) =>
     render(
       <RegistrationsClient
         registrations={[
           registration({
-            reschedule: { ...reschedule, open: true, refundable: false },
+            reschedule: {
+              old_start_date: "2099-02-01",
+              old_end_date: "2099-02-01",
+              new_start_date: "2099-03-15",
+              new_end_date: "2099-03-15",
+              choice_deadline: "2099-01-17T04:00:00Z",
+              choice: null,
+              open: true,
+              refundable: true,
+              paid_by_me: false,
+              ...over,
+            },
           }),
         ]}
       />,
     );
-    expect(screen.queryByRole("button", { name: "Take a Refund" })).toBeNull();
+
+  it("says the payer decides, and by when, to a player who didn't pay", () => {
+    card({});
     expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
+    expect(
+      screen.getByText(/^The person who paid chooses, by 17 Jan 2099/),
+    ).toBeTruthy();
+    expect(screen.queryByRole("radio")).toBeNull();
+  });
+
+  it.each([
+    ["the payer, whose form is above the list", { paid_by_me: true }],
+    ["a closed window", { open: false }],
+    ["an entry with nothing to refund", { refundable: false }],
+  ])("only notes the move for %s", (_who, over) => {
+    card(over);
+    expect(screen.getByText(/^Moved from 1 Feb 2099/)).toBeTruthy();
+    expect(screen.queryByText(/The person who paid/)).toBeNull();
+  });
+
+  it.each([
+    ["keep", "The person who paid chose to keep this place."],
+    ["refund", "The person who paid chose a refund."],
+  ] as const)("shows that the payer chose %s", (choice, text) => {
+    card({ choice, open: false });
+    expect(screen.getByText(text)).toBeTruthy();
   });
 });

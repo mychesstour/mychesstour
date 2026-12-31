@@ -7,11 +7,21 @@ const {
   mockListInvitations,
   mockRegistrationsClient,
   mockCallRoute,
+  mockListForms,
 } = vi.hoisted(() => ({
   mockGetAuthClaims: vi.fn(),
   mockListInvitations: vi.fn(),
   mockRegistrationsClient: vi.fn(),
   mockCallRoute: vi.fn(),
+  mockListForms: vi.fn(),
+}));
+vi.mock("@/services/reschedules/choices", () => ({
+  listRescheduleForms: mockListForms,
+}));
+vi.mock("../tournaments/_components/RescheduleForm", () => ({
+  default: ({ form }: { form: { checkout_attempt_id: string } }) => (
+    <p>{form.checkout_attempt_id}</p>
+  ),
 }));
 
 vi.mock("@/lib/http/call-route", () => ({ callRoute: mockCallRoute }));
@@ -51,6 +61,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   mockGetAuthClaims.mockResolvedValue({ id: "user-1" });
   mockListInvitations.mockResolvedValue([]);
+  mockListForms.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -70,6 +81,20 @@ describe("MyDashboardPage", () => {
       "/api/v1/me/registrations",
       {},
     );
+  });
+
+  it("shows one reschedule form per checkout, and none when they can't be loaded", async () => {
+    mockCallRoute.mockResolvedValue({ ok: true, json: async () => ({}) });
+    mockListForms.mockResolvedValueOnce([
+      { checkout_attempt_id: "att-1" },
+      { checkout_attempt_id: "att-2" },
+    ]);
+    expect(renderToStaticMarkup(await MyDashboardPage())).toMatch(
+      /att-1.*att-2/,
+    );
+    mockListForms.mockRejectedValueOnce(new Error("down"));
+    expect(renderToStaticMarkup(await MyDashboardPage())).not.toMatch(/att-/);
+    expect(mockRegistrationsClient).toHaveBeenCalledTimes(2);
   });
 
   it("reports a failed load instead of an empty list", async () => {

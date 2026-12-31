@@ -12,7 +12,7 @@ import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { joinNames } from "@/lib/text/join-names";
 import { classifyRegistration, type RegistrationTab as Tab } from "../classify";
 import { useFormatLabel } from "@/app/[locale]/tournaments/_components/useFormatLabel";
-import RescheduleChoice, { RescheduleMovedLine } from "./RescheduleChoice";
+import RescheduleLines from "./RescheduleLines";
 
 interface Props {
   registrations: PlayerRegistration[] | null;
@@ -121,7 +121,7 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
   const tc = tournament.time_control as TimeControl;
   const reschedule = registration.reschedule ?? null;
 
-  const card = (
+  return (
     <Link
       href={`/tournaments/${tournament.slug}`}
       className={`flex items-center gap-4 card px-5 py-4 no-underline transition-shadow duration-150 hover:shadow-[0_4px_20px_var(--color-grandiose-hover)] ${dimmed ? "opacity-60" : ""}`}
@@ -168,8 +168,8 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
             </>
           )}
         </p>
-        {reschedule && !(reschedule.open && reschedule.refundable) && (
-          <RescheduleMovedLine
+        {reschedule && (
+          <RescheduleLines
             reschedule={reschedule}
             timeZone={tournament.timezone}
           />
@@ -184,19 +184,6 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
         tournamentCancelled={tournament.status === "cancelled"}
       />
     </Link>
-  );
-
-  if (!reschedule?.open || !reschedule.refundable) return card;
-
-  return (
-    <div className="flex flex-col gap-2">
-      {card}
-      <RescheduleChoice
-        registrationId={registration.id}
-        reschedule={reschedule}
-        timeZone={tournament.timezone}
-      />
-    </div>
   );
 }
 

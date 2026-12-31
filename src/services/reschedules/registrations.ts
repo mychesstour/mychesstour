@@ -75,7 +75,7 @@ export async function reschedulesFor(
       choice: row.choice,
       open:
         new Date(deadline) > now &&
-        row.choice !== "refund" &&
+        row.choice === null &&
         status?.status === "confirmed" &&
         status?.tournamentStatus !== "cancelled",
     });

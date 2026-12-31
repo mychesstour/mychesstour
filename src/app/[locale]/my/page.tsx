@@ -10,8 +10,13 @@ import {
   listMyInvitations,
   type InvitationView,
 } from "@/services/organizations/invitations";
+import {
+  listRescheduleForms,
+  type RescheduleForm as Form,
+} from "@/services/reschedules/choices";
 import PlayerDashboardShell from "./_components/PlayerDashboardShell";
 import InvitationsPanel from "./_components/InvitationsPanel";
+import RescheduleForm from "./tournaments/_components/RescheduleForm";
 import RegistrationsClient from "./tournaments/_components/RegistrationsClient";
 import type { PlayerRegistration } from "./tournaments/types";
 
@@ -51,6 +56,15 @@ async function fetchInvitations(): Promise<InvitationView[]> {
   }
 }
 
+async function fetchRescheduleForms(): Promise<Form[]> {
+  try {
+    return await listRescheduleForms();
+  } catch (err) {
+    console.error("My dashboard: failed to load reschedule choices", err);
+    return [];
+  }
+}
+
 // Personal-account dashboard home. Defaults to the My Tournaments view; Profile
 // is reachable from the shared sidebar (PlayerDashboardShell).
 export default async function MyDashboardPage() {
@@ -60,9 +74,10 @@ export default async function MyDashboardPage() {
     redirect(await localePath("/auth/login"));
   }
 
-  const [registrations, invitations] = await Promise.all([
+  const [registrations, invitations, forms] = await Promise.all([
     fetchRegistrations(),
     fetchInvitations(),
+    fetchRescheduleForms(),
   ]);
 
   return (
@@ -70,6 +85,13 @@ export default async function MyDashboardPage() {
       <NavBar />
       <PlayerDashboardShell>
         <InvitationsPanel invitations={invitations} />
+        {forms.length > 0 && (
+          <div className="mx-auto flex max-w-3xl flex-col gap-3 px-6 pt-8">
+            {forms.map((form) => (
+              <RescheduleForm key={form.checkout_attempt_id} form={form} />
+            ))}
+          </div>
+        )}
         <RegistrationsClient registrations={registrations} />
       </PlayerDashboardShell>
     </div>

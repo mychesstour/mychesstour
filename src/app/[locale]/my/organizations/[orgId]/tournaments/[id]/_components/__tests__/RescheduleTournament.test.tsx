@@ -172,7 +172,7 @@ describe("RescheduleTournament", () => {
     vi.setSystemTime(new Date("2099-07-05T00:00:00Z"));
     renderPanel({ reschedule: { pending: null, approved: APPROVED } });
     expect(
-      screen.getByText(/3 keeping their place, 1 refunded, 2 not answered yet/),
+      screen.getByText(/3 players keeping their place, 1 refunded, 2 not answered yet/),
     ).toBeTruthy();
     expect(
       screen.queryByRole("button", { name: "Request New Dates" }),
