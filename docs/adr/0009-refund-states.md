@@ -45,3 +45,8 @@ can show it without importing the server-side fire path.
 - The fifteen minutes is one constant shared by the UI and the database calls.
 
 See also [refund-flow](../wiki/refund-flow.md).
+
+Update (2026-12-31): a registration can have several refunds now, each for part
+of the entry fee (#1281, [ADR 0046](0046-refund-part-of-a-fee.md)), so
+`uniq_refund_per_registration` is gone. `registrationRefunds` returns them all,
+and each has one of the states above.
