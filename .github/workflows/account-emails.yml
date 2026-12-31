@@ -1,0 +1,27 @@
+name: Account deletion emails
+
+# Tells users that their account deletion started, or that signing in cancelled
+# it (src/app/api/v1/cron/account-emails/route.ts, #1052). Support starts a
+# deletion in SQL, so no request of the app's can send that email. A sign-in
+# sends the other one itself; this covers a sign-in that didn't get to it. Each
+# email is taken once, so a repeated run is harmless. Hourly at minute 20. Also
+# runnable on demand from the Actions tab.
+on:
+  schedule:
+    - cron: "20 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: account-emails
+  cancel-in-progress: false
+
+jobs:
+  send:
+    name: Send account deletion emails
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: account-emails
+      max-calls: 5

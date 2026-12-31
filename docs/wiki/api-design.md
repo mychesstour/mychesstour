@@ -194,6 +194,7 @@ Admin **pages** with no route of their own read through the server (e.g. `/admin
 | POST | `/cron/guardianships` | `CRON_SECRET` | End the minor guardianships whose dependent has aged out and send the age-out notices (`guardianship_age_out_notices`). A player counts as 18 from 00:00 UTC on their 18th birthday (`current_date`). Daily at 03:00 UTC (`guardianship-age-outs.yml`). |
 | POST | `/cron/audit-logs` | `CRON_SECRET` | Prune audit rows past retention; a dry run unless `AUDIT_LOG_PRUNE=delete`. Daily at 02:30 UTC (`audit-log-retention.yml`). |
 | POST | `/cron/accounts` | `CRON_SECRET` | Delete the accounts whose deletion started 30 days ago or more, or close them if they have paid ([account-deletion.md](./account-deletion.md)). On the 1st and 15th of the month at 04:00 UTC (`account-purge.yml`). |
+| POST | `/cron/account-emails` | `CRON_SECRET` | Email the users whose account deletion started, or was cancelled by a sign-in that didn't send it itself ([account-deletion.md](./account-deletion.md#the-emails)). Hourly (`account-emails.yml`). |
 | POST | `/cron/organization-documents` | `CRON_SECRET` | Remove business verification documents (files, then rows) 6 months after the organization was deleted (30 days if it never published a tournament), or 30 days after its application was rejected. Daily at 03:30 UTC (`organization-document-retention.yml`, [organization-offboarding.md](./organization-offboarding.md)). |
 
 ---

@@ -5,6 +5,8 @@ import { getTranslations } from "next-intl/server";
 import { LOCALE_COOKIE, LOCALE_COOKIE_MAX_AGE, isLocale } from "@/i18n/locales";
 import { localizePath, splitLocale } from "@/i18n/paths";
 import { currentLocale } from "@/i18n/server";
+import { afterResponse } from "@/lib/http/after-response";
+import { sendAccountDeletionEmails } from "@/services/accounts/notify";
 import { cookies } from "next/headers";
 import { validateLoginForm } from "@/services/auth/auth-validation";
 import { createClient } from "@/services/supabase/server";
@@ -69,10 +71,11 @@ export async function login(
   // When the user does not keep signed in, write the auth cookies as
   // session-only so they clear when the browser closes.
   const supabase = await createClient({ sessionOnly: !keepSignedIn });
-  const { error: authError } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
+  const { data: signedIn, error: authError } =
+    await supabase.auth.signInWithPassword({
+      email,
+      password,
+    });
 
   if (authError) {
     const remaining = await recordLoginFailure(email);
@@ -92,6 +95,8 @@ export async function login(
       lockedSeconds: null,
     };
   }
+
+  afterResponse(() => sendAccountDeletionEmails(signedIn.user.id));
 
   // Check that the account has been verified
   const { data: userRecord } = await supabaseAdmin

@@ -4,6 +4,12 @@ import { createClient } from "@/services/supabase/server";
 import { localizePath } from "@/i18n/paths";
 import { requestLocale } from "@/i18n/request-locale";
 import { withRequestLocale } from "@/i18n/api-locale";
+import { afterResponse } from "@/lib/http/after-response";
+import { sendAccountDeletionEmails } from "@/services/accounts/notify";
+
+function signedIn(user: { id: string } | null) {
+  if (user) afterResponse(() => sendAccountDeletionEmails(user.id));
+}
 
 async function handleGet(request: Request) {
   const { searchParams, origin } = new URL(request.url);
@@ -18,16 +24,18 @@ async function handleGet(request: Request) {
   // verified with `verifyOtp`. The `code` branch remains as a fallback for any
   // PKCE-style links still in flight.
   if (tokenHash && type) {
-    const { error } = await supabase.auth.verifyOtp({
+    const { data, error } = await supabase.auth.verifyOtp({
       type,
       token_hash: tokenHash,
     });
     if (!error) {
+      signedIn(data.user);
       return NextResponse.redirect(`${origin}${next}`);
     }
   } else if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code);
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      signedIn(data.user);
       return NextResponse.redirect(`${origin}${next}`);
     }
   }
