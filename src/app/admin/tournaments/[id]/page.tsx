@@ -2,6 +2,9 @@ import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
 import NavBar from "@/components/NavBar";
 import TournamentManageClient from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient";
+import { hasGlobalPermission } from "@/services/supabase/permission";
+import { loadRefundablePlayers } from "@/services/refunds/part-of-fee";
+import RefundPartForm from "./_components/RefundPartForm";
 import { getAdminTournamentManageData } from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData";
 
 export async function generateMetadata({
@@ -18,8 +21,20 @@ export async function generateMetadata({
   };
 }
 
-// The platform admin's view of any tournament — draft, published or
-// cancelled — with the same details and roster the organizer sees, read-only.
+async function refundablePlayers(id: string, status: string) {
+  if (status !== "published") return [];
+  if (!(await hasGlobalPermission("platform.refund.create"))) return [];
+  const players = await loadRefundablePlayers(id);
+  if ("error" in players) {
+    console.error(
+      `/admin/tournaments/${id}: failed to load refundable players (continuing)`,
+      players.error,
+    );
+    return [];
+  }
+  return players.data;
+}
+
 export default async function AdminTournamentPage({
   params,
 }: {
@@ -43,6 +58,7 @@ export default async function AdminTournamentPage({
     refunds,
     chargebacks,
   } = result.data;
+  const refundable = await refundablePlayers(id, tournament.status);
 
   return (
     <div className="bg-bg-base min-h-screen">
@@ -57,6 +73,9 @@ export default async function AdminTournamentPage({
         chargebacks={chargebacks}
         viewer="admin"
       />
+      {refundable.length > 0 && (
+        <RefundPartForm tournamentId={id} players={refundable} />
+      )}
     </div>
   );
 }

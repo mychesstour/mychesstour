@@ -664,11 +664,6 @@
       "count": 1
     }
   },
-  "src/app/admin/tournaments/[id]/page.tsx": {
-    "local/no-comments": {
-      "count": 2
-    }
-  },
   "src/app/api/v1/admin/_lib/authorize.ts": {
     "local/no-comments": {
       "count": 1

@@ -1,0 +1,1 @@
+export const MAX_REFUND_NOTE_LENGTH = 300;
