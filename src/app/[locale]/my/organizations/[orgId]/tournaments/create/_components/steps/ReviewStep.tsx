@@ -219,7 +219,9 @@ export default function ReviewStep() {
       : null;
 
   const hasAgeRule =
-    formatData.restrictions.some((r) => r.kind === "max_age") ||
+    formatData.restrictions.some(
+      (r) => r.kind === "min_age" || r.kind === "max_age",
+    ) ||
     feesData.tiers.some((tier) => tier.type === "age_based");
 
   const formatRows: [string, React.ReactNode][] = [

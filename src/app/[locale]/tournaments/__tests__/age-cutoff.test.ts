@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   ageCountingOf,
   earliestBirthDate,
+  latestBirthDate,
   type AgeCutoff,
 } from "@/lib/tournaments/age-cutoff";
 import { addCalendarDays } from "@/lib/tournaments/datetime";
@@ -40,6 +41,21 @@ describe("a U12 event", () => {
 });
 
 describe("a minimum age", () => {
+  it.each([
+    ["january_1", "2026-07-15", "1976-01-01"],
+    ["birthday", "2026-07-15", "1976-07-15"],
+    ["december_31", "2026-07-15", "1976-12-31"],
+    ["birthday", "2028-02-29", "1978-02-28"],
+    ["birthday", "2026-02-28", "1976-02-28"],
+  ] as const)("on %s, starting %s, admits up to %s", (cutoff, start, born) => {
+    const on = counting(cutoff, start);
+    expect(latestBirthDate(50, on)).toBe(born);
+    expect(checkAgeEligibility(born, on, 50, null)).toBeNull();
+    expect(checkAgeEligibility(addCalendarDays(born, 1), on, 50, null)).toBe(
+      "too_young",
+    );
+  });
+
   it("still counts a birthday on the cutoff itself", () => {
     const on = counting("january_1", "2026-07-15");
     expect(checkAgeEligibility("1976-01-01", on, 50, null)).toBeNull();
