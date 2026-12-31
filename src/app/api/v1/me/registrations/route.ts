@@ -191,8 +191,8 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   // Terminalize this user's lapsed pending checkouts before listing so they show
-  // as expired rather than lingering "pending" (CHIP sends no expiry event).
-  // Bulk sweep skips the per-row CHIP cancel — the purchase `due` already makes
+  // as expired rather than lingering "pending" (the gateway sends no expiry event).
+  // Bulk sweep skips the per-row gateway cancel — the purchase `due` already makes
   // the link unpayable. Best-effort: never block the listing.
   const dependents = await listDependents(claims.id);
   if (!dependents.ok) {

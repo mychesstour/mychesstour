@@ -111,12 +111,15 @@ export default function PaymentInProgress({
         <a
           href={checkoutUrl}
           className="btn-primary mt-2 rounded-md text-center"
-          aria-describedby="payment-in-progress-chip"
+          aria-describedby="payment-in-progress-gateway"
         >
           {t("continue")}
         </a>
-        <p id="payment-in-progress-chip" className="confirm-body mt-2 text-xs">
-          {t("chipNote")}
+        <p
+          id="payment-in-progress-gateway"
+          className="confirm-body mt-2 text-xs"
+        >
+          {t("gatewayNote")}
         </p>
         <Link
           href={`/tournaments/${tournamentSlug}`}

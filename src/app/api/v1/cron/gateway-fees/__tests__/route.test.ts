@@ -54,7 +54,7 @@ describe("POST /api/v1/cron/gateway-fees", () => {
     expect(mockSweep).not.toHaveBeenCalled();
   });
 
-  it("asks CHIP and returns the counts, `more` for the workflow included", async () => {
+  it("asks the gateway and returns the counts, `more` for the workflow included", async () => {
     const stats = { checked: 3, booked: 2, more: true };
     mockSweep.mockResolvedValue(stats);
 

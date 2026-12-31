@@ -7,7 +7,7 @@ import { sendDueRefundSummaries } from "@/services/refunds/summaries";
 import { sweepUnfiredRefunds } from "@/services/refunds/sweep";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
-// Session-less background job (mirrors the CHIP webhook and the other crons):
+// Session-less background job (mirrors the gateway webhook and the other crons):
 // uses supabaseAdmin only, and needs the Node runtime for the refund emails'
 // templates read from disk.
 export const runtime = "nodejs";
@@ -16,7 +16,7 @@ export const runtime = "nodejs";
 export const maxDuration = 60;
 
 /**
- * Sends cancellation refunds to CHIP, off the admin's approval request (#496).
+ * Sends cancellation refunds to the gateway, off the admin's approval request (#496).
  * Triggered every few minutes by a GitHub Actions schedule (see
  * .github/workflows/cancellation-refunds.yml) that POSTs here with the shared
  * CRON_SECRET and calls again while the response says `more`.

@@ -17,13 +17,13 @@ const errorResponse = (code: string, message: string, status: number) =>
 /**
  * Fires a stuck refund again (#497). Nothing retries a pending refund on its
  * own, so this is the recovery path for a refund the approval fan-out never
- * reached, CHIP refused or failed, or whose webhook never arrived.
+ * reached, the gateway refused or failed, or whose webhook never arrived.
  *
  * Safe to press any number of times:
  *   * claim_refund_fire refuses a refund whose money already moved (processed_at
  *     or gateway_refund_id), one fired too recently to be stuck, and a second admin
  *     pressing at the same moment;
- *   * the purchase is read from CHIP before refunding, so one CHIP already
+ *   * the purchase is read from the gateway before refunding, so one the gateway already
  *     refunded is settled from its record rather than refunded again, and one
  *     still `pending_refund` is left alone.
  *

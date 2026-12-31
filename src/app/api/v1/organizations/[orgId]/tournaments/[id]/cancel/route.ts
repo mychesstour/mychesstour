@@ -19,7 +19,7 @@ interface CancelBody {
 // Files a request to cancel a PUBLISHED tournament. This does NOT cancel the
 // tournament immediately — it creates a pending cancellation request for a
 // platform admin to review. The tournament only becomes 'cancelled' (and player
-// refunds are queued, then fired through CHIP) once an admin approves the request
+// refunds are queued, then fired through the gateway) once an admin approves the request
 // via review_tournament_cancellation() — see the admin PATCH route.
 async function handlePost(
   request: NextRequest,

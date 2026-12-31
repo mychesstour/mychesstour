@@ -230,17 +230,17 @@ async function handlePut(
   // The RPC already returns the masked shape.
   const result = data as { id: string; status: string };
 
-  // An APPROVED organization's account must reach CHIP Send now — approval
+  // An APPROVED organization's account must reach the gateway now — approval
   // (admin/applications/[id]) is the only other trigger, and it has already
   // happened. Pending/rejected applicants are still registered only on approval.
   //
   // Keyed on "the active row is pending", not on `changed`: an unchanged
   // re-save of a pending row is then also the organizer's retry after a failed
-  // registration. That is safe because CHIP dedupes on `reference` (our row id)
+  // registration. That is safe because the gateway dedupes on `reference` (our row id)
   // and registerOrganizationBankAccount skips anything not pending.
   //
-  // After the response, so a slow CHIP doesn't hold up the save (#555). The
-  // response therefore always shows the account `pending`, even when CHIP
+  // After the response, so a slow gateway doesn't hold up the save (#555). The
+  // response therefore always shows the account `pending`, even when the gateway
   // verifies it on the spot; the settings page re-reads it on its next load.
   // It never throws: a failure is logged with the bank account id and leaves
   // the row pending, and the daily payout run registers it

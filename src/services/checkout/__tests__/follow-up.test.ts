@@ -87,7 +87,7 @@ describe("followUpCheckoutSettlement", () => {
   it("sends a confirmation for each newly confirmed registration", async () => {
     followUpCheckoutSettlement(
       TOURNAMENT_ID,
-      "chip-1",
+      "purchase-1",
       settlement({ newly_confirmed: ["reg-1", "reg-2"] }),
     );
     await runAfterCallbacks();
@@ -100,7 +100,7 @@ describe("followUpCheckoutSettlement", () => {
   it("sends no confirmation for a registration refunded because the tournament was cancelled", async () => {
     followUpCheckoutSettlement(
       TOURNAMENT_ID,
-      "chip-1",
+      "purchase-1",
       settlement({
         newly_confirmed: ["reg-1", "reg-2"],
         refund_queued: ["reg-1"],
@@ -114,7 +114,7 @@ describe("followUpCheckoutSettlement", () => {
   it("emails the reschedule choice to registrations it opened one for", async () => {
     followUpCheckoutSettlement(
       TOURNAMENT_ID,
-      "chip-1",
+      "purchase-1",
       settlement({
         newly_confirmed: ["reg-1"],
         reschedule_request_id: 4,
@@ -132,7 +132,7 @@ describe("followUpCheckoutSettlement", () => {
 
     followUpCheckoutSettlement(
       TOURNAMENT_ID,
-      "chip-1",
+      "purchase-1",
       settlement({
         duplicate_payment: true,
         duplicate_registration_ids: ["reg-1"],
@@ -148,7 +148,7 @@ describe("followUpCheckoutSettlement", () => {
         organizationName: "Org",
         amountCents: 4300,
         path: `/admin/tournaments/${TOURNAMENT_ID}`,
-        detail: expect.stringContaining("chip-1"),
+        detail: expect.stringContaining("purchase-1"),
       }),
     );
   });

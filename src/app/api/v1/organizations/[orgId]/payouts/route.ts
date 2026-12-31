@@ -149,7 +149,7 @@ async function handleGet(
     request_status: "approved",
     reason: p.request?.reason ?? null,
     review_note: null,
-    // In words: the stored value can hold CHIP's raw response.
+    // In words: the stored value can hold the gateway's raw response.
     failure_reason:
       p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
     gateway_receipt_url: p.gateway_receipt_url,

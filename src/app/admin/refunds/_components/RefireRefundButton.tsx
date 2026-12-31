@@ -54,7 +54,7 @@ const OUTCOMES: Record<string, RefireResult> = {
 /**
  * Fires a stuck refund again. Safe to press repeatedly: the server refuses a
  * refund whose money already moved or that was just sent, and checks the
- * purchase at CHIP before refunding so it never refunds twice.
+ * purchase at the gateway before refunding so it never refunds twice.
  *
  * The result goes up to the page rather than staying here: a retry that works
  * takes the refund off the stuck list on refresh, and this button with it.

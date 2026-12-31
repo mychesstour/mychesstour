@@ -32,7 +32,7 @@ export function validateBankAccountRequest(
 
   const b = body as Record<string, unknown>;
 
-  // An unknown SWIFT code is one CHIP Send will not recognise either, so it is
+  // An unknown SWIFT code is one the gateway will not recognise either, so it is
   // rejected here rather than becoming a failed payout later.
   if (typeof b.bank_code !== "string" || !BANK_SWIFT_CODES.has(b.bank_code)) {
     return fail(errorText("chooseBank"));

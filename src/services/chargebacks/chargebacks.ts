@@ -51,13 +51,13 @@ type ChargebackAlert =
   | "chargeback_reversed";
 
 export async function recordChargeback(
-  chipPaymentId: string,
+  gatewayChargebackId: string,
   purchaseId: string,
   amountCents: number,
   paymentMethod: string | null,
 ): Promise<RecordChargebackResult | { error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc("record_chargeback", {
-    p_gateway_chargeback_id: chipPaymentId,
+    p_gateway_chargeback_id: gatewayChargebackId,
     p_gateway_transaction_id: purchaseId,
     p_amount_cents: amountCents,
     p_payment_method: paymentMethod ?? undefined,
@@ -77,8 +77,8 @@ export async function recordChargeback(
         result.booked_cents > 0 ? "chargeback_opened" : "chargeback_unmatched",
         amountCents,
         result.booked_cents > 0
-          ? `CHIP payment ${chipPaymentId} on purchase ${purchaseId}, booked against ${what}.${shortfall}`
-          : `CHIP payment ${chipPaymentId} on purchase ${purchaseId}.`,
+          ? `CHIP payment ${gatewayChargebackId} on purchase ${purchaseId}, booked against ${what}.${shortfall}`
+          : `CHIP payment ${gatewayChargebackId} on purchase ${purchaseId}.`,
       ),
     );
   }
@@ -86,13 +86,13 @@ export async function recordChargeback(
 }
 
 export async function recordChargebackReversal(
-  chipPaymentId: string,
+  gatewayReversalId: string,
   purchaseId: string,
 ): Promise<ReverseChargebackResult | { error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc(
     "record_chargeback_reversal",
     {
-      p_gateway_reversal_id: chipPaymentId,
+      p_gateway_reversal_id: gatewayReversalId,
       p_gateway_transaction_id: purchaseId,
     },
   );
@@ -109,7 +109,7 @@ export async function recordChargebackReversal(
         result.tournament_id,
         "chargeback_reversed",
         result.restored_cents,
-        `CHIP payment ${chipPaymentId} on purchase ${purchaseId}.${byHand}`,
+        `CHIP payment ${gatewayReversalId} on purchase ${purchaseId}.${byHand}`,
       ),
     );
   }

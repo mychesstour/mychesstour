@@ -323,7 +323,7 @@ async function handlePatch(
 
   // Both run after the response, one after the other: the review email first,
   // then the bank account registration, so a verification email from a
-  // synchronous CHIP Send answer can't overtake the approval it follows.
+  // synchronous gateway answer can't overtake the approval it follows.
   const alreadyReviewed =
     typeof data === "object" &&
     data !== null &&
@@ -338,9 +338,9 @@ async function handlePatch(
     afterResponse(() => notifyApplicationReviewed(id));
 
     // The approval has committed. Only now is the payout account registered with
-    // CHIP Send — never at application time, so a pending applicant's details
+    // the gateway — never at application time, so a pending applicant's details
     // don't reach the PSP and a rejected one doesn't cost a verification.
-    // After the response, so a slow CHIP doesn't hold up the admin (#555). It
+    // After the response, so a slow gateway doesn't hold up the admin (#555). It
     // never throws: a failure is logged with the bank account id and leaves the
     // account 'pending', and the daily payout run registers it
     // (registerPendingBankAccounts).

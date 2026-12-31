@@ -215,7 +215,7 @@ describe("GET /api/v1/organizations/[orgId]/bank-account", () => {
     expect(data).not.toHaveProperty("checked_at");
   });
 
-  it("gives a verified_at only for a verified account, though CHIP checked a rejected one too", async () => {
+  it("gives a verified_at only for a verified account, though the gateway checked a rejected one too", async () => {
     maybeSingle().mockResolvedValue({
       data: {
         bank_name: "Maybank",
@@ -359,10 +359,10 @@ describe("PUT /api/v1/organizations/[orgId]/bank-account", () => {
 });
 
 // ---------------------------------------------------------------------------
-// CHIP Send registration (#519) — approved organizations only
+// gateway registration (#519) — approved organizations only
 // ---------------------------------------------------------------------------
 
-describe("PUT /api/v1/organizations/[orgId]/bank-account — CHIP Send registration", () => {
+describe("PUT /api/v1/organizations/[orgId]/bank-account — gateway registration", () => {
   const ROW_ID = "cccccccc-0000-0000-0000-000000000001";
 
   function asApproved(status = "approved") {
@@ -379,7 +379,7 @@ describe("PUT /api/v1/organizations/[orgId]/bank-account — CHIP Send registrat
     asApproved();
     const res = await PUT(makePut(), params());
     expect(res.status).toBe(200);
-    // The response didn't wait on CHIP Send.
+    // The response didn't wait on the gateway.
     expect(mockRegisterBank).not.toHaveBeenCalled();
     await runAfterCallbacks();
     expect(mockRegisterBank).toHaveBeenCalledOnce();

@@ -544,12 +544,12 @@
     "total": "Jumlah",
     "failed": "Pendaftaran gagal. Sila cuba lagi.",
     "networkError": "Ralat rangkaian berlaku. Sila cuba lagi.",
-    "payOnChip": "Anda akan membayar di CHIP, penyedia pembayaran kami, kemudian kembali ke sini untuk melihat pendaftaran anda.",
+    "payOnGateway": "Anda akan membayar di CHIP, penyedia pembayaran kami, kemudian kembali ke sini untuk melihat pendaftaran anda.",
     "submitting": "Menghantar…",
     "redirecting": "Mengalihkan ke pembayaran…",
     "confirmPay": "Sahkan & Bayar",
     "statusSubmitting": "Menghantar pendaftaran anda…",
-    "statusToChip": "Membawa anda ke CHIP untuk membayar…",
+    "statusToGateway": "Membawa anda ke CHIP untuk membayar…",
     "statusConfirming": "Mengesahkan pendaftaran anda…",
     "selectFee": "Pilih Yuran Penyertaan",
     "ineligibleOption": " (Tidak layak)",
@@ -619,7 +619,7 @@
       "changeSeveral": "Untuk menukar pemain atau yuran mereka, biarkan tempoh pembayaran ini tamat — halaman akan dimuat semula apabila pemasa tamat.",
       "changeSingle": "Untuk memilih kategori yuran lain, biarkan tempoh pembayaran ini tamat — halaman akan dimuat semula apabila pemasa tamat.",
       "continue": "Teruskan Pembayaran",
-      "chipNote": "Ini membuka CHIP, penyedia pembayaran kami. Anda akan kembali ke sini selepas membayar."
+      "gatewayNote": "Ini membuka CHIP, penyedia pembayaran kami. Anda akan kembali ke sini selepas membayar."
     },
     "result": {
       "metaTitle": "Pembayaran | MY Chess Tour",

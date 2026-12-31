@@ -222,7 +222,7 @@ describe("AdminPayoutsClient early payouts", () => {
               request_status: "approved",
               status: "failed",
               failure_reason: "The transfer could not be completed.",
-              failure_detail: 'chip_send_400: {"message":"invalid bank account"}',
+              failure_detail: 'gateway_400: {"message":"invalid bank account"}',
             },
           ],
         }}
@@ -230,7 +230,7 @@ describe("AdminPayoutsClient early payouts", () => {
     );
     expect(screen.getByText("The transfer could not be completed.")).toBeTruthy();
     expect(
-      screen.getByText('chip_send_400: {"message":"invalid bank account"}'),
+      screen.getByText('gateway_400: {"message":"invalid bank account"}'),
     ).toBeTruthy();
   });
 });

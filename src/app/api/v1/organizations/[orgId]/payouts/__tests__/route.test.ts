@@ -105,7 +105,7 @@ const historyRow = {
   amount_cents: 40000,
   status: "paid",
   failure_reason: null,
-  gateway_receipt_url: "https://chip.test/r/1",
+  gateway_receipt_url: "https://gateway.test/r/1",
   created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
   request: { reason: "Venue deposit" },
@@ -191,7 +191,7 @@ describe("GET /organizations/[orgId]/payouts", () => {
       request_status: "approved",
       amount_cents: 40000,
       reason: "Venue deposit",
-      gateway_receipt_url: "https://chip.test/r/1",
+      gateway_receipt_url: "https://gateway.test/r/1",
       is_beneficiary: false,
     });
   });
@@ -303,14 +303,14 @@ describe("GET /organizations/[orgId]/payouts", () => {
     expect(data.tournaments[0].recipient.problem).toMatch(/Organizer Agreement/);
   });
 
-  it("shows a failure in plain language, never CHIP's raw response", async () => {
+  it("shows a failure in plain language, never the gateway's raw response", async () => {
     tables.payouts = [
       {
         data: [
           {
             ...historyRow,
             status: "failed",
-            failure_reason: 'chip_send_400: {"message":"secret detail"}',
+            failure_reason: 'gateway_400: {"message":"secret detail"}',
           },
         ],
         error: null,
