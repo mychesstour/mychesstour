@@ -7,7 +7,11 @@ import { supabaseAdmin } from "@/services/supabase/admin";
 import { loadChargedBackIds } from "@/services/registrations/charged-back";
 import { NextRequest, NextResponse } from "next/server";
 import { internalErrorResponse } from "@/lib/http/internal-error";
-import { registrationRefund, refundState } from "@/lib/refunds/state";
+import {
+  refundableCents,
+  refundState,
+  registrationRefunds,
+} from "@/lib/refunds/state";
 import { resolveTimeZone } from "@/lib/tournaments/datetime";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { listDependents } from "@/services/guardianship/dependents";
@@ -51,8 +55,9 @@ type TournamentRow = {
 
 type RefundRow = {
   payment_id: number;
+  amount_cents: number;
+  note: string | null;
   created_at: string;
-  payment: { gross_amount_cents: number };
   checkout_refund: { processed_at: string | null; failed_at: string | null };
 };
 
@@ -233,7 +238,7 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       tournaments!inner (
         id, slug, name, start_date, end_date, timezone, venue_name, venue_state, time_control_category, rounds, format, base_minutes, increment_seconds, delay_seconds, status
       ),
-      refunds!refunds_registration_id_fkey (payment_id, created_at, checkout_refund:checkout_refunds!checkout_refund_id(processed_at, failed_at), payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))`,
+      refunds!refunds_registration_id_fkey (payment_id, amount_cents, note, created_at, checkout_refund:checkout_refunds!checkout_refund_id(processed_at, failed_at))`,
     )
     .in("player_id", playerIds)
     // Deterministic base order so equal sort keys (e.g. same start_date) resolve
@@ -277,9 +282,9 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
   }
 
   const formatted = rows.map((row) => {
-    // The refund of the entry itself: how a player follows the money the
+    // The refunds of the entry itself: how a player follows the money the
     // cancellation email promised (#511). An extra payment's refund isn't shown.
-    const refund = registrationRefund(row.refunds, row.current_payment_id);
+    const refunds = registrationRefunds(row.refunds, row.current_payment_id);
 
     const dependentName = dependentNames.get(row.player_id ?? "");
 
@@ -314,19 +319,25 @@ async function handleGet(request: NextRequest): Promise<NextResponse> {
       paid_with: paidWith.get(row.id) ?? [],
       reschedule: withPayment(reschedules.get(row.id) ?? null, {
         refundable:
-          (row.current_payment?.gross_amount_cents ?? 0) > 0 &&
+          refundableCents(
+            row.current_payment && { ...row.current_payment, refunds },
+          ) > 0 &&
           !chargedBack.ids.has(row.id),
         paid_by_me:
           row.current_payment?.checkout_attempt?.payer_user_id === claims.id,
       }),
-      refund: refund && (refund.checkout_refund.processed_at || !chargedBack.ids.has(row.id))
-        ? {
-            state: refundState(refund.checkout_refund),
-            amount_cents: refund.payment.gross_amount_cents,
-            created_at: refund.created_at,
-            processed_at: refund.checkout_refund.processed_at,
-          }
-        : null,
+      refunds: refunds
+        .filter(
+          (refund) =>
+            refund.checkout_refund.processed_at || !chargedBack.ids.has(row.id),
+        )
+        .map((refund) => ({
+          state: refundState(refund.checkout_refund),
+          amount_cents: refund.amount_cents,
+          note: refund.note,
+          created_at: refund.created_at,
+          processed_at: refund.checkout_refund.processed_at,
+        })),
     };
   });
 

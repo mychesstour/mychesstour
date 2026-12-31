@@ -837,8 +837,10 @@
       "confirmYes": "Yes, Save Choices",
       "payerDecides": "The person who paid chooses, by {deadline}, whether to keep this place or take a refund. With no choice, the place is kept.",
       "choseKeep": "The person who paid chose to keep this place.",
-      "choseRefund": "The person who paid chose a refund."
-    }
+      "choseRefund": "The person who paid chose a refund.",
+      "alreadyRefunded": "This entry's fee has already been refunded, so there is nothing more to refund. The place is kept."
+    },
+    "refundPartOfFee": "Part of the entry fee. Reason: {note}"
   },
   "Settings": {
     "metaTitle": "Settings",
@@ -1930,7 +1932,7 @@
       "failed": "{amount} failed"
     },
     "refunds": "Refunds ({count})",
-    "refundsExplain": "{summary}. Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it. Refunds that have cleared are deducted from this tournament's revenue.",
+    "refundsExplain": "{summary}. MY Chess Tour gives up its commission on the money returned. Refunds that have cleared are deducted from this tournament's revenue.",
     "refundPaidTwice": "Paid twice. The entry stays.",
     "refundsFailed": "A failed refund is still owed to the player, and MY Chess Tour support will arrange it with them.",
     "chargebacks": "Chargebacks ({count})",
@@ -1976,7 +1978,8 @@
     "schedule": "Schedule",
     "noSchedule": "No schedule yet. Edit the tournament to add one.",
     "datesNotSet": "Dates not set yet",
-    "scheduleOutsideDates": "{count, plural, one {# item falls} other {# items fall}} outside the tournament's dates. Edit the tournament to fix the schedule."
+    "scheduleOutsideDates": "{count, plural, one {# item falls} other {# items fall}} outside the tournament's dates. Edit the tournament to fix the schedule.",
+    "refundPartOfFee": "Part of the fee. The entry stays. Reason: {note}"
   },
   "OrgActions": {
     "heading": "Tournament Actions",
@@ -2547,7 +2550,8 @@
       "subject": "{subject, select, self {{tournament} has new dates} several {{tournament} has new dates} other {{tournament}, which {player} entered, has new dates}}",
       "payerDecides": "{subject, select, self {The person who paid for your entry chooses whether to keep your place on the new dates or take a refund. They have until {deadline}. If they don''t choose, your place is kept.} several {Whoever paid for an entry chooses whether to keep the place on the new dates or take a refund. They have until {deadline}. If they don''t choose, the place is kept.} other {The person who paid for {player}''s entry chooses whether to keep the place on the new dates or take a refund. They have until {deadline}. If they don''t choose, the place is kept.}}",
       "chooseByCheckout": "You paid in {count} separate payments, and each one has its own choice. Choose on My Tournaments by {deadline}, once for all the players in a payment. Your choices are final. If you don't choose by then, every place is kept and nothing is refunded.",
-      "option": "{option, select, yours {keep the place, or take a refund} payers {the person who paid chooses} free {the place is kept. The entry was free, so there is nothing to refund} other {the place is kept. The bank or e-wallet has already returned the payment, so there is nothing to refund}}"
+      "option": "{option, select, yours {keep the place, or take a refund} payers {the person who paid chooses} free {the place is kept. The entry was free, so there is nothing to refund} refunded {the place is kept. The fee has already been refunded} other {the place is kept. The bank or e-wallet has already returned the payment, so there is nothing to refund}}",
+      "alreadyRefunded": "{subject, select, self {Your place is kept on the new dates. Your entry fee has already been refunded, so there is nothing more to refund and nothing you need to do.} other {{player}''s place is kept on the new dates. The entry fee has already been refunded, so there is nothing more to refund and nothing you need to do.}}"
     },
     "rescheduleReview": {
       "subject": "{approved, select, yes {Your request to reschedule {tournament} was approved} other {Your request to reschedule {tournament} was declined}}"

@@ -99,6 +99,7 @@ interface Refund {
   amount_cents: number;
   state: RefundState;
   paid_twice: boolean;
+  note: string | null;
   created_at: string;
   processed_at: string | null;
 }
@@ -177,8 +178,8 @@ function toTitleCase(str: string): string {
   return str.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-// Refunds to this tournament's players (a cancellation, a date change or an
-// entry paid for twice). Explains why the tournament's revenue, and so its
+// Refunds to this tournament's players (a cancellation, a date change, an entry
+// paid for twice or part of a fee). Explains why the tournament's revenue, and so its
 // payout, dropped (#511).
 function RefundsSection({
   refunds,
@@ -240,6 +241,11 @@ function RefundsSection({
                     {r.paid_twice && (
                       <span className="text-text-muted block text-xs font-normal">
                         {t("refundPaidTwice")}
+                      </span>
+                    )}
+                    {r.note && (
+                      <span className="text-text-muted block text-xs font-normal">
+                        {t("refundPartOfFee", { note: r.note })}
                       </span>
                     )}
                   </td>

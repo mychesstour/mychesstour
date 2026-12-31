@@ -14,7 +14,7 @@ export interface RescheduleForm {
   players: {
     registration_id: string;
     name: string | null;
-    gross_amount_cents: number;
+    refundable_cents: number;
     refund: RefundOption;
   }[];
 }
@@ -36,6 +36,7 @@ export async function listRescheduleForms(): Promise<RescheduleForm[]> {
       first_name,
       last_name,
       gross_amount_cents,
+      refundable_cents,
       is_charged_back,
       ...checkout
     } = row;
@@ -46,9 +47,15 @@ export async function listRescheduleForms(): Promise<RescheduleForm[]> {
     form.players.push({
       registration_id,
       name: [first_name, last_name].filter(Boolean).join(" ") || null,
-      gross_amount_cents,
+      refundable_cents,
       refund: refundOption(
-        { id: registration_id, payment: { gross_amount_cents } },
+        {
+          id: registration_id,
+          payment: {
+            gross_amount_cents,
+            refunds: [{ amount_cents: gross_amount_cents - refundable_cents }],
+          },
+        },
         new Set(is_charged_back ? [registration_id] : []),
       ),
     });

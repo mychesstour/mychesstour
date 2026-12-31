@@ -23,7 +23,7 @@ import { findRefundForPurchase } from "../correlate";
 function refund(
   id: number,
   overrides: Record<string, unknown> = {},
-  grossCents = 2100,
+  amountCents = 2100,
 ) {
   return {
     id,
@@ -31,7 +31,7 @@ function refund(
     processed_at: null,
     last_fired_at: null,
     created_at: "2026-12-01T00:00:00Z",
-    refunds: [{ payment: { gross_amount_cents: grossCents } }],
+    refunds: [{ amount_cents: amountCents }],
     ...overrides,
   };
 }
@@ -87,10 +87,7 @@ describe("findRefundForPurchase", () => {
       data: [
         refund(1, {}, 2100),
         refund(2, {
-          refunds: [
-            { payment: { gross_amount_cents: 2100 } },
-            { payment: { gross_amount_cents: 1100 } },
-          ],
+          refunds: [{ amount_cents: 2100 }, { amount_cents: 1100 }],
         }),
       ],
       error: null,

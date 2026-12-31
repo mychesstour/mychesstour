@@ -342,6 +342,7 @@ describe("TournamentManageClient refunds", () => {
         amount_cents: 5500,
         state: "refunded",
         paid_twice: false,
+        note: "Fee set too high",
         created_at: "2099-08-10T00:00:00Z",
         processed_at: "2099-08-11T02:00:00Z",
       },
@@ -351,6 +352,7 @@ describe("TournamentManageClient refunds", () => {
         amount_cents: 4000,
         state: "failed",
         paid_twice: true,
+        note: null,
         created_at: "2099-08-10T00:00:00Z",
         processed_at: null,
       },
@@ -367,7 +369,12 @@ describe("TournamentManageClient refunds", () => {
     expect(screen.getByText(/still owed to the player/)).toBeTruthy();
     expect(
       screen.getByText(
-        /Each player gets their entry fee back in full, and MY Chess Tour gives up its commission on it\./,
+        /MY Chess Tour gives up its commission on the money returned\./,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Part of the fee. The entry stays. Reason: Fee set too high",
       ),
     ).toBeTruthy();
     expect(screen.queryByText(/platform fee/)).toBeNull();

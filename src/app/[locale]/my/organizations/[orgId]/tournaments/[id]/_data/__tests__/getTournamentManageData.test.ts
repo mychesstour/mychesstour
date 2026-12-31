@@ -371,7 +371,8 @@ describe("refunds", () => {
         {
           id: 1,
           registration_id: REG_ID,
-          payment: { gross_amount_cents: 5500 },
+          amount_cents: 5500,
+          note: null,
           created_at: "2026-11-10T00:00:00Z",
           checkout_refund: {
             processed_at: null,
@@ -381,7 +382,8 @@ describe("refunds", () => {
         {
           id: 2,
           registration_id: "dddddddd-0000-0000-0000-00000000dead",
-          payment: { gross_amount_cents: 4000 },
+          amount_cents: 4000,
+          note: "Fee set too high",
           created_at: "2026-11-10T00:00:00Z",
           checkout_refund: {
             processed_at: "2026-11-11T00:00:00Z",
@@ -400,7 +402,7 @@ describe("refunds", () => {
     expect(result.data.refunds).toEqual([
       expect.objectContaining({ id: 1, amount_cents: 5500, state: "failed" }),
       // Not on the roster: shown, with a placeholder name.
-      expect.objectContaining({ id: 2, player_name: "Player", state: "refunded" }),
+      expect.objectContaining({ id: 2, player_name: "Player", state: "refunded", note: "Fee set too high" }),
     ]);
     expect(eqCalls("refunds")).toEqual([["registration.tournament_id", TOUR_ID]]);
   });

@@ -837,8 +837,10 @@
       "confirmYes": "Ya, Simpan Pilihan",
       "payerDecides": "Orang yang membayar akan memilih, sebelum {deadline}, sama ada untuk mengekalkan tempat ini atau mengambil bayaran balik. Jika tiada pilihan, tempat ini dikekalkan.",
       "choseKeep": "Orang yang membayar memilih untuk mengekalkan tempat ini.",
-      "choseRefund": "Orang yang membayar memilih bayaran balik."
-    }
+      "choseRefund": "Orang yang membayar memilih bayaran balik.",
+      "alreadyRefunded": "Yuran penyertaan ini telah dibayar balik sepenuhnya, jadi tiada lagi yang perlu dipulangkan. Tempat ini dikekalkan."
+    },
+    "refundPartOfFee": "Sebahagian yuran penyertaan. Sebab: {note}"
   },
   "Settings": {
     "metaTitle": "Tetapan",
@@ -1930,7 +1932,7 @@
       "failed": "{amount} gagal"
     },
     "refunds": "Bayaran Balik ({count})",
-    "refundsExplain": "{summary}. Setiap pemain mendapat semula yuran penyertaan mereka sepenuhnya, dan MY Chess Tour melepaskan komisennya. Bayaran balik yang telah selesai ditolak daripada hasil kejohanan ini.",
+    "refundsExplain": "{summary}. MY Chess Tour melepaskan komisennya atas wang yang dipulangkan. Bayaran balik yang telah selesai ditolak daripada hasil kejohanan ini.",
     "refundPaidTwice": "Dibayar dua kali. Penyertaan kekal.",
     "refundsFailed": "Bayaran balik yang gagal masih terhutang kepada pemain, dan sokongan MY Chess Tour akan menguruskannya dengan mereka.",
     "chargebacks": "Caj balik ({count})",
@@ -1976,7 +1978,8 @@
     "schedule": "Jadual",
     "noSchedule": "Belum ada jadual. Sunting kejohanan untuk menambahnya.",
     "datesNotSet": "Tarikh belum ditetapkan",
-    "scheduleOutsideDates": "{count, plural, other {# item}} berada di luar tarikh kejohanan. Sunting kejohanan untuk membetulkan jadual."
+    "scheduleOutsideDates": "{count, plural, other {# item}} berada di luar tarikh kejohanan. Sunting kejohanan untuk membetulkan jadual.",
+    "refundPartOfFee": "Sebahagian yuran. Penyertaan kekal. Sebab: {note}"
   },
   "OrgActions": {
     "heading": "Tindakan Kejohanan",
@@ -2547,7 +2550,8 @@
       "subject": "{subject, select, self {{tournament} mempunyai tarikh baharu} several {{tournament} mempunyai tarikh baharu} other {{tournament}, yang disertai {player}, mempunyai tarikh baharu}}",
       "payerDecides": "{subject, select, self {Orang yang membayar penyertaan anda akan memilih sama ada untuk mengekalkan tempat anda pada tarikh baharu atau mengambil bayaran balik. Mereka mempunyai masa sehingga {deadline}. Jika mereka tidak memilih, tempat anda dikekalkan.} several {Orang yang membayar sesuatu penyertaan akan memilih sama ada untuk mengekalkan tempat itu pada tarikh baharu atau mengambil bayaran balik. Mereka mempunyai masa sehingga {deadline}. Jika mereka tidak memilih, tempat itu dikekalkan.} other {Orang yang membayar penyertaan {player} akan memilih sama ada untuk mengekalkan tempat itu pada tarikh baharu atau mengambil bayaran balik. Mereka mempunyai masa sehingga {deadline}. Jika mereka tidak memilih, tempat itu dikekalkan.}}",
       "chooseByCheckout": "Anda membayar dalam {count} bayaran berasingan, dan setiap satu mempunyai pilihannya sendiri. Buat pilihan di Kejohanan Saya sebelum {deadline}, sekali untuk semua pemain dalam satu bayaran. Pilihan anda adalah muktamad. Jika anda tidak memilih sebelum itu, setiap tempat dikekalkan dan tiada bayaran balik dibuat.",
-      "option": "{option, select, yours {kekalkan tempat, atau ambil bayaran balik} payers {orang yang membayar akan memilih} free {tempat dikekalkan. Penyertaan ini percuma, jadi tiada bayaran untuk dipulangkan} other {tempat dikekalkan. Bank atau e-dompet telah memulangkan bayaran, jadi tiada bayaran untuk dipulangkan}}"
+      "option": "{option, select, yours {kekalkan tempat, atau ambil bayaran balik} payers {orang yang membayar akan memilih} free {tempat dikekalkan. Penyertaan ini percuma, jadi tiada bayaran untuk dipulangkan} refunded {tempat dikekalkan. Yuran telah dibayar balik} other {tempat dikekalkan. Bank atau e-dompet telah memulangkan bayaran, jadi tiada bayaran untuk dipulangkan}}",
+      "alreadyRefunded": "{subject, select, self {Tempat anda dikekalkan pada tarikh baharu. Yuran penyertaan anda telah dibayar balik, jadi tiada lagi bayaran untuk dipulangkan dan anda tidak perlu berbuat apa-apa.} other {Tempat {player} dikekalkan pada tarikh baharu. Yuran penyertaan ini telah dibayar balik, jadi tiada lagi bayaran untuk dipulangkan dan anda tidak perlu berbuat apa-apa.}}"
     },
     "rescheduleReview": {
       "subject": "{approved, select, yes {Permintaan anda untuk menjadualkan semula {tournament} telah diluluskan} other {Permintaan anda untuk menjadualkan semula {tournament} telah ditolak}}"

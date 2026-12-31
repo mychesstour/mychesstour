@@ -316,6 +316,7 @@ describe("notifyRescheduledPlayers", () => {
         payment: {
           id: n,
           gross_amount_cents: n === 3 ? 0 : 5000,
+          refunds: [],
           checkout_attempt_id,
           payer,
         },
@@ -359,12 +360,21 @@ describe("notifyRescheduledPlayers", () => {
   });
 
   it("says which players have no refund to choose", async () => {
-    const entry = (id: string, player: string, cents: number) => ({
+    const entry = (
+      id: string,
+      player: string,
+      cents: number,
+      refundedCents = 0,
+    ) => ({
       registration: {
         id,
         tournament_id: "t1",
         player_id: player,
-        payment: { gross_amount_cents: cents, payer: null },
+        payment: {
+          gross_amount_cents: cents,
+          refunds: [{ amount_cents: refundedCents }],
+          payer: null,
+        },
       },
     });
     results.tournament_reschedule_responses = {
@@ -372,6 +382,7 @@ describe("notifyRescheduledPlayers", () => {
         entry("r1", "u1", 5000),
         entry("r2", "u2", 0),
         entry("r3", "u3", 5000),
+        entry("r4", "u4", 5000, 5000),
       ],
       error: null,
     };
@@ -381,6 +392,7 @@ describe("notifyRescheduledPlayers", () => {
         ["u1", contacts("paid@x.com", "Pia")],
         ["u2", contacts("free@x.com", "Fay")],
         ["u3", contacts("disputed@x.com", "Dee")],
+        ["u4", contacts("refunded@x.com", "Ren")],
       ]),
     );
 
@@ -393,6 +405,7 @@ describe("notifyRescheduledPlayers", () => {
       ["paid@x.com", "available"],
       ["free@x.com", "free"],
       ["disputed@x.com", "charged_back"],
+      ["refunded@x.com", "refunded"],
     ]);
   });
 

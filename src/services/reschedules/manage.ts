@@ -28,7 +28,10 @@ type RequestRow = {
         choice: "keep" | "refund" | null;
         registration: {
           id: string;
-          payment: { gross_amount_cents: number } | null;
+          payment: {
+            gross_amount_cents: number;
+            refunds: { amount_cents: number }[];
+          } | null;
         };
       }[]
     | null;
@@ -41,7 +44,7 @@ export async function loadManageReschedule(
   const { data, error } = await supabase
     .from("tournament_reschedule_requests")
     .select(
-      "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents)))",
+      "status, old_start_date, old_end_date, new_start_date, new_end_date, choice_deadline, choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents, refunds!refunds_payment_id_registration_id_fkey(amount_cents))))",
     )
     .eq("tournament_id", tournamentId)
     .in("status", ["pending", "approved"])

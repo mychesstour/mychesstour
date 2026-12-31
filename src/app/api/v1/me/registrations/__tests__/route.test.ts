@@ -390,7 +390,8 @@ describe("GET /api/v1/me/registrations", () => {
               failed_at: null,
             },
             payment_id: 71,
-            payment: { gross_amount_cents: 4000 },
+            amount_cents: 4000,
+            note: null,
           },
         ],
       });
@@ -411,7 +412,7 @@ describe("GET /api/v1/me/registrations", () => {
       const json = await (await GET(makeRequest())).json();
 
       expect(json.data[0].reschedule.refundable).toBe(false);
-      expect(json.data[0].refund).toBeNull();
+      expect(json.data[0].refunds).toEqual([]);
     });
 
     it("passes the cancellation reason through", async () => {
@@ -435,7 +436,7 @@ describe("GET /api/v1/me/registrations", () => {
 
       const json = await (await GET(makeRequest())).json();
 
-      expect(json.data[0].refund).toBeNull();
+      expect(json.data[0].refunds).toEqual([]);
     });
 
     it("leaves out the refund of an extra payment, which isn't for the entry", async () => {
@@ -444,7 +445,8 @@ describe("GET /api/v1/me/registrations", () => {
           refunds: [
             {
               payment_id: 70,
-              payment: { gross_amount_cents: 5500 },
+              amount_cents: 5500,
+              note: null,
               created_at: "2026-03-10T00:00:00Z",
               checkout_refund: {
                 processed_at: null,
@@ -457,7 +459,7 @@ describe("GET /api/v1/me/registrations", () => {
 
       const json = await (await GET(makeRequest())).json();
 
-      expect(json.data[0].refund).toBeNull();
+      expect(json.data[0].refunds).toEqual([]);
     });
 
     it("returns the refund's state, amount and dates", async () => {
@@ -467,7 +469,8 @@ describe("GET /api/v1/me/registrations", () => {
           refunds: [
             {
               payment_id: 71,
-              payment: { gross_amount_cents: 5500 },
+              amount_cents: 5500,
+              note: null,
               created_at: "2026-03-10T00:00:00Z",
               checkout_refund: {
                 processed_at: "2026-03-11T00:00:00Z",
@@ -480,13 +483,48 @@ describe("GET /api/v1/me/registrations", () => {
 
       const json = await (await GET(makeRequest())).json();
 
-      expect(json.data[0].refund).toEqual({
-        state: "refunded",
-        amount_cents: 5500,
-        created_at: "2026-03-10T00:00:00Z",
-        processed_at: "2026-03-11T00:00:00Z",
-      });
+      expect(json.data[0].refunds).toEqual([
+        {
+          state: "refunded",
+          amount_cents: 5500,
+          note: null,
+          created_at: "2026-03-10T00:00:00Z",
+          processed_at: "2026-03-11T00:00:00Z",
+        },
+      ]);
     });
+
+    it.each([
+      ["part of the fee", 3000, true],
+      ["the rest of it too", 8000, false],
+    ])(
+      "lists several refunds oldest first, after %s was refunded",
+      async (_label, total, refundable) => {
+        const refund = (amount_cents: number, day: string) => ({
+          payment_id: 71,
+          amount_cents,
+          note: day === "10" ? "Fee set too high" : null,
+          created_at: `2026-03-${day}T00:00:00Z`,
+          checkout_refund: { processed_at: null, failed_at: null },
+        });
+        const reg = makeRegistration({
+          current_payment: { gross_amount_cents: 8000 },
+          refunds: [refund(total - 1000, "12"), refund(1000, "10")],
+        });
+        setQueryResult([reg]);
+        mockReschedulesFor.mockResolvedValueOnce(
+          new Map([[reg.id, { open: true, choice: null }]]),
+        );
+
+        const json = await (await GET(makeRequest())).json();
+
+        expect(json.data[0].refunds).toMatchObject([
+          { amount_cents: 1000, note: "Fee set too high" },
+          { amount_cents: total - 1000, note: null },
+        ]);
+        expect(json.data[0].reschedule.refundable).toBe(refundable);
+      },
+    );
 
     it.each([
       ["processing", null],
@@ -497,7 +535,8 @@ describe("GET /api/v1/me/registrations", () => {
           refunds: [
             {
               payment_id: 71,
-              payment: { gross_amount_cents: 5500 },
+              amount_cents: 5500,
+              note: null,
               created_at: "2026-03-10T00:00:00Z",
               checkout_refund: {
                 processed_at: null,
@@ -510,7 +549,7 @@ describe("GET /api/v1/me/registrations", () => {
 
       const json = await (await GET(makeRequest())).json();
 
-      expect(json.data[0].refund.state).toBe(state);
+      expect(json.data[0].refunds[0].state).toBe(state);
     });
 
     it("returns empty data array when there are no registrations", async () => {

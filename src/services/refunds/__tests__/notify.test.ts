@@ -47,11 +47,11 @@ const AINA = { first_name: "Aina", last_name: "Rahman", user_id: null };
 function line(
   participant: unknown = FARID,
   reason = "tournament_cancelled",
-  grossCents = 11000,
+  amountCents = 11000,
 ) {
   return {
     reason,
-    payment: { gross_amount_cents: grossCents },
+    amount_cents: amountCents,
     registration: { participant },
   };
 }

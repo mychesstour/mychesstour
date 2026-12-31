@@ -254,7 +254,9 @@ function rescheduleChoice(
       t(
         first.refund === "free"
           ? "tournamentRescheduled.freeEntry"
-          : "tournamentRescheduled.chargedBack",
+          : first.refund === "refunded"
+            ? "tournamentRescheduled.alreadyRefunded"
+            : "tournamentRescheduled.chargedBack",
         who,
       ),
     )}</p>`;

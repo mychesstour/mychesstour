@@ -20,6 +20,12 @@ import type {
 
 const BUTTON =
   "font-lato rounded-md border px-4 py-2 text-sm font-semibold transition-colors disabled:opacity-50";
+const NOTHING_TO_REFUND = {
+  free: "free",
+  refunded: "alreadyRefunded",
+  charged_back: "chargedBack",
+} as const;
+
 const OPTIONS: RescheduleChoice[] = ["keep", "refund"];
 
 export default function RescheduleForm({ form }: { form: Form }) {
@@ -49,7 +55,7 @@ export default function RescheduleForm({ form }: { form: Form }) {
     choosable.filter((p) => choices[p.registration_id] === choice);
   const refunded = chosen("refund");
   const total = formatRinggit(
-    refunded.reduce((sum, p) => sum + p.gross_amount_cents, 0),
+    refunded.reduce((sum, p) => sum + p.refundable_cents, 0),
     locale,
   );
   const names = (players: Form["players"]) =>
@@ -137,7 +143,7 @@ export default function RescheduleForm({ form }: { form: Form }) {
                     {player.name ?? t("player")}
                   </p>
                   <p className="font-lato text-text-muted mt-1 text-sm">
-                    {t(player.refund === "free" ? "free" : "chargedBack")}
+                    {t(NOTHING_TO_REFUND[player.refund])}
                   </p>
                 </div>
               );
@@ -166,7 +172,7 @@ export default function RescheduleForm({ form }: { form: Form }) {
                         ? t("keep")
                         : t("refund", {
                             amount: formatRinggit(
-                              player.gross_amount_cents,
+                              player.refundable_cents,
                               locale,
                             ),
                           })}

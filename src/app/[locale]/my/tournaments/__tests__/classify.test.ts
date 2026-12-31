@@ -37,7 +37,7 @@ function registration(
     created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
     paid_with: [],
-    refund: null,
+    refunds: [],
   };
 }
 

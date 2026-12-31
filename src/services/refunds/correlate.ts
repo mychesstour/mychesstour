@@ -6,14 +6,11 @@ interface CheckoutRefund {
   processed_at: string | null;
   last_fired_at: string | null;
   created_at: string;
-  refunds: { payment: { gross_amount_cents: number } }[];
+  refunds: { amount_cents: number }[];
 }
 
 function totalOf(refund: CheckoutRefund): number {
-  return refund.refunds.reduce(
-    (sum, r) => sum + r.payment.gross_amount_cents,
-    0,
-  );
+  return refund.refunds.reduce((sum, r) => sum + r.amount_cents, 0);
 }
 
 function byLatestFire(a: CheckoutRefund, b: CheckoutRefund): number {
@@ -33,7 +30,7 @@ export async function findRefundForPurchase(
   const { data, error } = await supabaseAdmin
     .from("checkout_refunds")
     .select(
-      "id, chip_refund_id, processed_at, last_fired_at, created_at, checkout_attempt:checkout_attempts!checkout_attempt_id!inner(chip_purchase_id), refunds!checkout_refund_id(payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents))",
+      "id, chip_refund_id, processed_at, last_fired_at, created_at, checkout_attempt:checkout_attempts!checkout_attempt_id!inner(chip_purchase_id), refunds!checkout_refund_id(amount_cents)",
     )
     .eq("checkout_attempt.chip_purchase_id", purchaseId);
   if (error) return { error };

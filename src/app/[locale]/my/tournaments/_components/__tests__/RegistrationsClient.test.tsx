@@ -40,7 +40,7 @@ function registration(
     created_at: "2026-02-22T12:00:00Z",
     confirmed_at: "2026-02-22T12:01:30Z",
     paid_with: [],
-    refund: null,
+    refunds: [],
     ...rest,
   };
 }
@@ -114,12 +114,15 @@ describe("RegistrationsClient", () => {
         registrations={[
           registration({
             tournamentStatus: "cancelled",
-            refund: {
-              state: "processing",
-              amount_cents: 5500,
-              created_at: "2026-03-10T00:00:00Z",
-              processed_at: null,
-            },
+            refunds: [
+              {
+                state: "processing",
+                amount_cents: 5500,
+                created_at: "2026-03-10T00:00:00Z",
+                processed_at: null,
+                note: null,
+              },
+            ],
           }),
         ]}
       />,
@@ -135,12 +138,15 @@ describe("RegistrationsClient", () => {
         registrations={[
           registration({
             tournamentStatus: "cancelled",
-            refund: {
-              state: "refunded",
-              amount_cents: 5500,
-              created_at: "2026-03-10T00:00:00Z",
-              processed_at: "2026-03-11T02:00:00Z",
-            },
+            refunds: [
+              {
+                state: "refunded",
+                amount_cents: 5500,
+                created_at: "2026-03-10T00:00:00Z",
+                processed_at: "2026-03-11T02:00:00Z",
+                note: null,
+              },
+            ],
           }),
         ]}
       />,
@@ -150,18 +156,55 @@ describe("RegistrationsClient", () => {
     expect(screen.getByText("Refunded RM 55.00 on 11 Mar 2026 (MYT)")).toBeTruthy();
   });
 
+  it("lists every refund of the fee, with the reason for a partial one", () => {
+    const refund = {
+      state: "refunded" as const,
+      created_at: "2026-03-10T00:00:00Z",
+      processed_at: "2026-03-11T02:00:00Z",
+    };
+    render(
+      <RegistrationsClient
+        registrations={[
+          registration({
+            tournamentStatus: "cancelled",
+            refunds: [
+              { ...refund, amount_cents: 3000, note: "Fee set too high" },
+              {
+                ...refund,
+                amount_cents: 5000,
+                note: null,
+                created_at: "2026-03-20T00:00:00Z",
+              },
+            ],
+          }),
+        ]}
+      />,
+    );
+    openCancelledTab();
+
+    expect(screen.getByText(/Refunded RM 30\.00/)).toBeTruthy();
+    expect(screen.getByText(/Refunded RM 50\.00/)).toBeTruthy();
+    expect(screen.getAllByText(/Part of the entry fee/)).toHaveLength(1);
+    expect(
+      screen.getByText("Part of the entry fee. Reason: Fee set too high"),
+    ).toBeTruthy();
+  });
+
   it("tells the player who to contact when the refund failed", () => {
     render(
       <RegistrationsClient
         registrations={[
           registration({
             tournamentStatus: "cancelled",
-            refund: {
-              state: "failed",
-              amount_cents: 5500,
-              created_at: "2026-03-10T00:00:00Z",
-              processed_at: null,
-            },
+            refunds: [
+              {
+                state: "failed",
+                amount_cents: 5500,
+                created_at: "2026-03-10T00:00:00Z",
+                processed_at: null,
+                note: null,
+              },
+            ],
           }),
         ]}
       />,
