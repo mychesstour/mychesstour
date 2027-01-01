@@ -21,7 +21,7 @@ const CONCURRENCY = 5;
 const PAGE_SIZE = 100;
 
 const PENDING_COLUMNS =
-  "checkout_attempt_id, checkout_refund_id, payout_id, organization_bank_account_id, gateway_bank_account_id, last_answer_cents, created_at, checkout_attempts(chip_purchase_id), payouts(amount_cents, sent_at, processed_at, created_at)";
+  "checkout_attempt_id, checkout_refund_id, payout_id, organization_bank_account_id, gateway_bank_account_id, last_answer_cents, created_at, checkout_attempts(chip_purchase_id), payouts(chip_send_instruction_id, amount_cents, sent_at, processed_at, created_at)";
 
 export interface GatewayFeeSweepStats extends Record<GatewayFeeResult, number> {
   checked: number;
@@ -121,6 +121,7 @@ async function ask(
           ? null
           : transferFeeCents(
               {
+                instructionId: payout.chip_send_instruction_id,
                 amountCents: payout.amount_cents,
                 sentAt: payout.sent_at ?? payout.created_at,
                 processedAt: payout.processed_at,

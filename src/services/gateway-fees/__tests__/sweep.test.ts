@@ -152,6 +152,7 @@ describe("sweepMissingGatewayFees", () => {
 
   it("finds payout fees in one read of CHIP's transfers", async () => {
     const payouts = {
+      chip_send_instruction_id: 11,
       amount_cents: 5000,
       sent_at: ago(1),
       processed_at: ago(1),
@@ -159,12 +160,16 @@ describe("sweepMissingGatewayFees", () => {
     };
     given([
       row({ payout_id: "p1", payouts }),
-      row({ payout_id: "p2", payouts: { ...payouts, amount_cents: 7000 } }),
+      row({
+        payout_id: "p2",
+        payouts: { ...payouts, chip_send_instruction_id: 12 },
+      }),
     ]);
     mockTransfers.mockResolvedValue([
       {
         transaction_type: "out",
         status: "success",
+        send_instruction_id: 11,
         amount: 50,
         fee: 1,
         created_at: ago(1),

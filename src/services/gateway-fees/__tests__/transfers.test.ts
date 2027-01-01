@@ -31,13 +31,40 @@ function transfer(over: Partial<ChipSendLimit> = {}): ChipSendLimit {
 }
 
 const payout = {
+  instructionId: 88231,
   amountCents: 5000,
   sentAt: "2026-12-30T01:00:00Z",
   processedAt: "2026-12-30T01:05:00Z",
 };
 
 describe("transferFeeCents", () => {
-  it("is the fee CHIP lists for a transfer of that amount at that time", () => {
+  it("is the fee of the transfer CHIP lists for that send instruction", () => {
+    expect(
+      transferFeeCents(payout, [
+        transfer({ id: 1, send_instruction_id: 88230, fee: 2 }),
+        transfer({
+          id: 2,
+          send_instruction_id: 88231,
+          fee: 1.5,
+          created_at: "2026-12-25T01:00:00Z",
+        }),
+        transfer({ id: 3, fee: 3 }),
+      ]),
+    ).toBe(150);
+  });
+
+  it("never takes the fee of another instruction, even at the same amount and time", () => {
+    const other = transfer({ send_instruction_id: 88230 });
+    expect(transferFeeCents(payout, [other])).toBeNull();
+    expect(
+      transferFeeCents({ ...payout, instructionId: null }, [other]),
+    ).toBeNull();
+  });
+
+  it("goes by amount and time when CHIP names no instruction", () => {
+    expect(
+      transferFeeCents(payout, [transfer({ send_instruction_id: null })]),
+    ).toBe(100);
     expect(transferFeeCents(payout, [transfer()])).toBe(100);
     expect(transferFeeCents(payout, [transfer({ fee: 0 })])).toBe(0);
   });

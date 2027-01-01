@@ -46,7 +46,7 @@ CHIP's fee on each payment, refund, payout and bank account verification is a `g
 |---|---|---|
 | Payment | `payment.fee_amount` on the purchase (`chipFeeCents`) | With the payment, by the webhook or the register page. |
 | Refund | `payment.fee_amount` on the refund Payment | With the refund: CHIP's answer, the webhook, or a refund made in the CHIP dashboard. One fee per CHIP refund, however many players it covers. |
-| Payout | `fee` on the transfer in `GET /send/send_limits` | By the daily job. The transfer is matched by amount and time (from an hour before the send to a day after it settled), and if several fit, only when their fees are the same. |
+| Payout | `fee` on the transfer in `GET /send/send_limits` | By the daily job. The transfer is the one whose `send_instruction_id` is the payout's. If CHIP leaves that out, it is matched by amount and time (from an hour before the send to a day after it settled), and if several fit, only when their fees are the same. |
 | Bank account verification | `account_verification_fee` in `GET /send/accounts` | When CHIP accepts the registration, at the price then. No tournament. |
 
 **A fee that isn't known yet never holds anything up.** The payment, refund, payout or registration goes through, and its source is added to `pending_gateway_fees` in the same transaction. The daily job (`/api/v1/cron/gateway-fees`, `sweepMissingGatewayFees` in `src/services/gateway-fees/sweep.ts`) asks CHIP about each of them once a day and books what it finds. A redelivered webhook that names a fee the first one lacked books it too.

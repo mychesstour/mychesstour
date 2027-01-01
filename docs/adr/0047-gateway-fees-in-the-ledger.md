@@ -10,8 +10,8 @@ The ledger had an entry type for CHIP's fees, but nothing wrote one, so it never
 matched the real CHIP balance and we couldn't see what the gateway costs. CHIP
 names a fee in different places: on the Payment of a purchase or refund, in its
 list of transfers for a payout, and only as a price list for a bank account
-verification. Its docs don't say when a purchase's fee is filled in, how a
-transfer is matched to a payout, or whether there is a fee for a chargeback.
+verification. Its docs don't say when a purchase's fee is filled in, or whether
+there is a fee for a chargeback.
 
 ## Decision
 
@@ -29,9 +29,14 @@ gets one `gateway_fee` entry with the amount CHIP gives.
   that never comes can't keep it busy forever.
 - **One fee for each CHIP refund**, so the entry points at the checkout refund and
   not at one of its players' refunds.
-- **A payout's transfer is matched by amount and time.** CHIP's list has no
-  payout reference. When several transfers fit, the fee is booked only if they
-  all cost the same.
+- **A payout's transfer is matched by its send instruction id.** CHIP documents
+  `send_instruction_id` on these rows for its webhook, but not for the list. A
+  row without it is matched by amount and time instead, and when several fit,
+  the fee is booked only if they all cost the same.
+- **The list is read, not one transfer at a time.** `GET /send/send_limits/{id}`
+  takes the transfer's own id, which CHIP gives nowhere but in the list. The ids
+  we store are the payout's instruction and the budget request, and a budget
+  request never has a fee.
 - **A verification's fee has no tournament.** It is the only entry without one.
   It is keyed by CHIP's id for the account as well, so an account registered
   again under a new id can be charged again.

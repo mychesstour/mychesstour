@@ -10,6 +10,7 @@ const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
 
 export interface PaidPayout {
+  instructionId: number | null;
   amountCents: number;
   sentAt: string;
   processedAt: string;
@@ -41,19 +42,26 @@ export function transferFeeCents(
   payout: PaidPayout,
   transfers: ChipSendLimit[],
 ): number | null {
+  const sent = transfers.filter(
+    (t) => t.transaction_type === "out" && t.status === "success",
+  );
+  const own = sent.filter(
+    (t) =>
+      t.send_instruction_id != null &&
+      t.send_instruction_id === payout.instructionId,
+  );
   const from = Date.parse(payout.sentAt) - HOUR_MS;
   const until = Date.parse(payout.processedAt) + DAY_MS;
-  const fees = new Set(
-    transfers
-      .filter(
-        (t) =>
-          t.transaction_type === "out" &&
-          t.status === "success" &&
-          chipSendAmountToCents(t.amount) === payout.amountCents &&
-          createdAt(t) >= from &&
-          createdAt(t) <= until,
-      )
-      .map((t) => chipSendFeeToCents(t.fee)),
-  );
+  const matches =
+    own.length > 0
+      ? own
+      : sent.filter(
+          (t) =>
+            t.send_instruction_id == null &&
+            chipSendAmountToCents(t.amount) === payout.amountCents &&
+            createdAt(t) >= from &&
+            createdAt(t) <= until,
+        );
+  const fees = new Set(matches.map((t) => chipSendFeeToCents(t.fee)));
   return fees.size === 1 ? [...fees][0] : null;
 }
