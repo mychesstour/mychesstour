@@ -1,28 +1,30 @@
 # Launch Plan — Open Issues by Phase
 
-> Snapshot: 2026-12-31, late morning (MYT), the 56 open issues on `mychesstour/mychesstour`.
-> Previous snapshot: 2026-12-31, morning (60 open). Since then 5 issues from the plan have closed and
-> 1 new one is open.
-> - **`v1.4.0-beta` is on staging.** It brings #1051, #1247, #1258, #1277 and #1280, with migrations
->   `522`, `523` and `525`. `v1.3.0-beta` shipped earlier the same day.
+> Snapshot: 2027-01-01, noon (MYT), the 50 open issues on `mychesstour/mychesstour`.
+> Previous snapshot: 2026-12-31, late morning (56 open). Since then 6 issues from the plan have closed
+> and none are new.
+> - **`v1.5.0-beta` is on staging.** It brings #1250, #1251, #1259, #1281, #1282 and #1283, with
+>   migrations `528` to `534`.
+> - **Every payment path changed, and none of it has been tried against CHIP's sandbox.** #1282 renamed
+>   the payment columns and put CHIP behind one service. Test paying, refunding and paying out first.
 > - **The smoke test (#673) still has 8 of its 21 release gates left.** It now lists what
->   `v1.4.0-beta` changed. See [Now](#now-finish-the-smoke-test).
+>   `v1.5.0-beta` changed. See [Now](#now-finish-the-smoke-test).
 > - **Refunds start hours late.** GitHub runs the 5-minute refund sweep about every 8 hours, so an
->   approved cancellation leaves players waiting. #1252–#1255 fix this. Players paid for
->   together now get one refund (#1258), not yet tried against CHIP's sandbox. See [Refunds](#refunds).
-> - **CHIP Send still doesn't work on staging.** The payout run failed again on 2026-12-30, as it has
+>   approved cancellation leaves players waiting. #1252–#1255 fix this. See [Refunds](#refunds).
+> - **CHIP Send still doesn't work on staging.** The payout run failed again on 2026-12-31, as it has
 >   every day since 2026-12-10. It blocks the payout gates of the smoke test. See #1054.
 > - **[business-rules.md](docs/wiki/business-rules.md)** lists every rule in plain words. Rules marked
 >   **Planned** there are decided but not built, and are among the open issues below.
-> - Closed from the plan: #1051, #1247, #1258, #1277 and #1280.
-> - New: #1285 in phase 3.
+> - Closed from the plan: #1250, #1251, #1259, #1281, #1282 and #1283.
+> - Waiting to be merged, rebased on `v1.5.0-beta`: #1289 (#1285), #1290 (#1052) and #1291 (#1263).
 > - Other open PRs: #987 (#632) and #770 (#753), both in conflict with `staging`, and three Dependabot
 >   PRs (#534, #578, #811).
 >
 > **Refund policy:** a player is refunded only when the tournament is cancelled, when they turn down
-> new dates, or when an entry was paid for twice. There are no refunds for withdrawing or for a venue
-> change. For new dates, each paid player has 3 days (or until the new start, if sooner) to keep their
-> place or take a full refund. No answer keeps the place.
+> new dates, when an entry was paid for twice, or in part when they were charged too much. There are no
+> refunds for withdrawing or for a venue change. For new dates, whoever paid has 3 days (or until the new
+> start, if sooner) to choose once, for each player they paid for, to keep the place or take a refund. No
+> answer keeps every place.
 > Grouping basis: issue milestones and labels, the launch blockers, and one rule. **Staging** public
 > testing runs on CHIP sandbox, so no real money moves. **Production** takes real money. New issues
 > without a milestone are in phase 3, unless they affect money, private data or who can enter.
@@ -31,9 +33,9 @@
 |---|---|
 | [0. Server migration](#0-server-migration) | 0 (done) |
 | [1. Staging pre-launch](#1-staging-pre-launch) | 3 |
-| [2. Production pre-launch](#2-production-pre-launch) | 30 |
-| [3. Production post-launch](#3-production-post-launch) | 23 |
-| **Total** | **56** |
+| [2. Production pre-launch](#2-production-pre-launch) | 27 |
+| [3. Production post-launch](#3-production-post-launch) | 20 |
+| **Total** | **50** |
 
 ---
 
@@ -99,20 +101,24 @@ staging. What's left is getting CHIP Send to answer, and finishing the smoke tes
 
 The reset is done: migrated, seeded, and the QA role applied. Next:
 
-1. Check the account purge (#1050). It first runs on 1 January at 12 noon (MYT), and its route is on
-   staging since `v1.2.1-beta`.
-2. Get CHIP Send to answer (#1054). The payout, early payout and bank account gates wait for it.
-3. Run **Refresh FIDE ratings** by hand. It hasn't run since `v1.1.2-beta`. Its last
+1. Pay and refund against CHIP's sandbox, webhooks included (#1282). Then try one refund for several
+   players (#1258).
+2. Check the account purge (#1050). Its first run was due on 1 January at 12 noon (MYT), and hadn't
+   started a few minutes later. GitHub often starts jobs late.
+3. Get CHIP Send to answer (#1054). The payout, early payout and bank account gates wait for it.
+4. Run **Refresh FIDE ratings** by hand. It hasn't run since `v1.1.2-beta`. Its last
    monthly runs, up to December, all failed. It also confirms unlisted FIDE IDs (#1193) and fills in the
    federations for the participant export (#1234). The next scheduled run is on 2 January, along with
    the MCF import.
-4. Test what `v1.4.0-beta` changed, and again what `v1.2.1-beta` and `v1.3.0-beta` did, all listed in
-   #673. Try one refund for several players against CHIP's sandbox (#1258) first. The test organizations have
-   to accept the Organizer Agreement again (version 2026-12-30), or their payouts are refused.
-5. Work through the 8 gates left in #673. For the cancellation and new-dates gates, run **Cancellation
+5. Run **Gateway fees** by hand once a payment and a refund have gone through (#1283). It first runs on
+   its own on 2 January at 10 am (MYT).
+6. Test what `v1.5.0-beta` and `v1.4.0-beta` changed, and again what `v1.2.1-beta` and `v1.3.0-beta` did,
+   all listed in #673. The test organizations have to accept the Organizer Agreement again (version
+   2026-12-30), or their payouts are refused.
+7. Work through the 8 gates left in #673. For the cancellation and new-dates gates, run **Cancellation
    refund sweep** by hand after each approval or refund choice, or the refund can take hours (#1253).
 
-**Tournament requests**, the daily job from #1186, works: it succeeded on 29 and 30 December.
+**Tournament requests**, the daily job from #1186, works: it has succeeded every day since 29 December.
 
 ### Must
 
@@ -128,7 +134,7 @@ The reset is done: migrated, seeded, and the QA role applied. Next:
 | #753 | [User report] User has to click `Edit Profile` twice to update their info | PR #770 is from before the i18n move and the new schema, and conflicts. A fresh branch on the `[locale]` routes is probably quicker than a rebase. |
 
 Known issues to fix first or name in the release notes: #753, #847, #917, #1026, #1253 (refunds can take
-hours) and #1285 (slow country dropdown).
+hours) and #1285 (slow country dropdown, fixed by PR #1289 once merged).
 
 The waitlist was invited to the limited beta on `v0.14.0-beta` (#290). The reset deleted every
 account, so tell those testers to sign up again.
@@ -203,6 +209,10 @@ the approval email, PR #1269).
 Then, in `v1.4.0-beta`: #1051 (signed out everywhere when an account deletion starts, PR #1272), #1258
 (one CHIP refund per checkout, PR #1274, ADR 0044), #1247 (a national rating ID per country, PR #1276,
 ADR 0045), #1280 ("Keep me signed in", PR #1287) and #1277 (minimum age, PR #1286).
+Then, in `v1.5.0-beta`: #1259 (one choice per checkout after new dates, PR #1292), #1250 (one
+cancellation or new-dates email per person, PR #1293), #1251 (one refund email per tournament, PR #1294),
+#1281 (part of a fee returned, PR #1295, ADR 0046), #1283 (CHIP's fees in the ledger, PR #1296, ADR 0047)
+and #1282 (`gateway` names and one gateway service, PR #1297, ADR 0048).
 
 ---
 
@@ -280,8 +290,8 @@ can be claimed. The Privacy Policy has to say so (#917).
 
 | # | Issue | Notes |
 |---|---|---|
-| #1052 | Email the user when account deletion starts, is cancelled, and completes | No longer blocked: #1051 has shipped. The email about a cancelled deletion should also say that a helper has to be invited again. |
-| #1263 | Alert admins to new profile claims, and show players that their request was sent | Do this next: #1038 is on staging. The claim page tells players to contact support after 7 days without an answer, but nobody is told a claim is waiting. Also closes a leak: a signed-in user can read their own claim rows through the API, which shows whether a profile matched. |
+| #1052 | Email the user when account deletion starts, is cancelled, and completes | PR #1290 is open, with migration `526` and an hourly job. Deletions already under way when it ships get no "started" email. |
+| #1263 | Alert admins to new profile claims, and show players that their request was sent | PR #1291 is open, with migration `527`. Merge it soon: #1038 is on staging. The claim page tells players to contact support after 7 days without an answer, but nobody is told a claim is waiting. Also closes a leak: a signed-in user can read their own claim rows through the API, which shows whether a profile matched. |
 | #1172 | Purge ended invitations after 30 days | Settle what happens to the address in the audit log first. |
 | #1231 | Link players in the starting rank to their public profile, at `/players/[playerId]` | No longer blocked: #1180 has shipped. |
 
@@ -303,7 +313,7 @@ schema was then written again from the result, one table per PR (#1122–#1170),
 - **Permissions** are split per operation (ADR 0037).
 - **Follow-ups:** #966, #1053 and #1055 have shipped. #959, #967 and #1056 are in phase 3.
 - **New migrations** are numbered from `501`. Staging has them up to
-  `525`.
+  `534`, except `526` and `527`, which wait for PRs #1290 and #1291.
 
 The migrations don't create the `waitlist` table, which exists only in production. Decide at launch
 whether to email the list again (#290), then drop the table by hand.
@@ -323,19 +333,17 @@ are closed.
 ### Refunds
 
 Found while testing cancellations with several players. None of these loses money, but players wait for
-hours. #1258 shipped in `v1.4.0-beta`, so players paid for together get one CHIP refund and one refund
-email. It still has to be tried against CHIP's sandbox. In build order:
+hours. #1258 shipped in `v1.4.0-beta`, and #1259, #1250, #1251 and #1281 in `v1.5.0-beta`: one CHIP
+refund per checkout, one choice per checkout after new dates, one email per person, and part of a fee
+returned when a player was charged too much. None of it has been tried against CHIP's sandbox yet. What's
+left is the speed, in build order:
 
 | # | Issue | Notes |
 |---|---|---|
 | #1253 | Run the refund sweep on a reliable scheduler instead of GitHub Actions | Independent of the others, so it can go first. GitHub runs the 5-minute sweep about 8 hours apart, and once 26. Payouts and tournament requests also start 5 to 7 hours late. |
-| #1259 | After a date change, choose keep or refund once for the whole checkout, with no changes afterwards | No longer blocked: #1258 has shipped. |
 | #1255 | Send refunds through a QStash queue as soon as they are queued | No longer blocked: #1258 has shipped. Covers what #1252 and #1254 do, so **decide between them**: this one, or those two. Production's QStash plan has to be chosen before launch. |
 | #1252 | Start refunds as soon as a tournament cancellation is approved | Not needed if #1255 is built. |
 | #1254 | Send date-change, duplicate-payment and late-payment refunds as soon as they are queued | Not needed if #1255 is built. |
-| #1281 | Allow partial refunds, and more than one refund per payment | No longer blocked: #1258 has shipped. For example, when an organizer set the fee too high by mistake. Today a refund is always the whole entry fee, and a partial one made in the CHIP dashboard isn't recorded. |
-
-The emails that go with them, #1250 and #1251, are in [phase 3](#ux-polish-1).
 
 ### Compliance
 
@@ -364,9 +372,11 @@ closed. #668 (prize claim deadline) no longer applies.
 | # | Issue | Notes |
 |---|---|---|
 | #687 | Update the CHIP interfaces | The rate limits are documented. Left: the Collect, Send and webhook types. |
-| #1283 | Record the payment gateway's fees in the ledger | Nothing writes the `gateway_fee` entry, so the ledger doesn't match the CHIP balance. No longer blocked: #1258 has shipped. Not at the same time as #1282. |
 
 #1007, #1174 and #1186 shipped in `v1.0.2-beta` and `v1.1.0-beta`, and #1277 (minimum age) in `v1.4.0-beta`.
+#1283 shipped in `v1.5.0-beta`. Some of it rests on guesses about CHIP's API, listed in PR #1296. The main
+one to settle: whether `GET /send/send_limits` names the payout each transfer belongs to. One call on the
+sandbox after a completed payout answers it.
 
 Shipped in `v0.17.0-beta` and still in use, some of it changed by #1187:
 - #498 (PR #921): a refund made in the CHIP dashboard is booked automatically.
@@ -463,9 +473,7 @@ and #117 are closed as not planned.
 
 | # | Issue | Interim / notes |
 |---|---|---|
-| #1250 | Send one email per person when a tournament is cancelled or rescheduled, listing all their players | The payer gets one email per player. Goes with #1259. |
-| #1251 | Send the payer one summary email for a tournament's refunds, instead of one per player | Since #1258, the payer gets one email per checkout instead of one per player. Left: one email across separate checkouts, with each player's amount. |
-| #1285 | [User report] Country dropdown takes a long time to load | Reported on `v1.3.0-beta`, in the tournament form in Malay. Reproduce it first. |
+| #1285 | [User report] Country dropdown takes a long time to load | Reported on `v1.3.0-beta`, in the tournament form in Malay. PR #1289 is open: the list now loads only the flags in view. |
 
 ### Infrastructure & compliance
 
@@ -486,7 +494,6 @@ cache for participant counts) is closed as not planned.
 | # | Issue | Interim / notes |
 |---|---|---|
 | #279 | Refactor UI using shadcn | |
-| #1282 | Call the payment gateway `gateway` instead of `chip` outside the CHIP client | Renames columns and functions, so it's easier before real payments. No longer blocked: PRs #1274 and #1276 are merged. |
 | #1035 | Review Claude memory | No description. Not part of the launch. |
 
 #930 (docs refresh, PR #937) is closed: the README, runbooks and wiki now match the Workers
