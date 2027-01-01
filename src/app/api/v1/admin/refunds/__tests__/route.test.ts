@@ -37,7 +37,7 @@ const STUCK = {
   created_at: "2026-11-01T00:00:00Z",
   last_fired_at: null,
   failed_at: null,
-  original_chip_purchase_id: "purchase-1",
+  original_gateway_transaction_id: "purchase-1",
 };
 
 beforeEach(() => {

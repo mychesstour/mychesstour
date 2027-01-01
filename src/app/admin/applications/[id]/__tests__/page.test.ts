@@ -274,7 +274,7 @@ describe("AdminApplicationDetailPage", () => {
       data: {
         id: "bbbbbbbb-0000-0000-0000-000000000001",
         is_active: true,
-        chip_bank_account_id: null,
+        gateway_bank_account_id: null,
         verified_at: null,
         created_at: "2026-12-05T08:00:00Z",
         bank_name: "Maybank",
@@ -283,7 +283,7 @@ describe("AdminApplicationDetailPage", () => {
         account_number: "514012345678",
         status: "pending",
         rejection_reason: null,
-        chip_bank_holder_name: null,
+        gateway_bank_holder_name: null,
       },
       error: null,
     });
@@ -296,7 +296,7 @@ describe("AdminApplicationDetailPage", () => {
 
     const rendered = JSON.stringify(result);
     expect(rendered).toContain('"waiting":"4 days"');
-    expect(rendered).toContain('"registered_with_chip":false');
+    expect(rendered).toContain('"registered_with_gateway":false');
   });
 
   it("shows the newest bank account, so a rejected application's deactivated one still appears", async () => {

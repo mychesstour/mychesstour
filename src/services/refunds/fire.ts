@@ -1,12 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
-  chipFeeCents,
-  chipRefundOutcome,
-  getChipPurchase,
-  refundChipPurchase,
-} from "@/services/chip/chip";
-import { isPendingRefund } from "@/services/chip/interfaces/refund-response";
-import type { PurchasesResponse } from "@/services/chip/interfaces/purchases-response";
+  getPurchase,
+  refundPurchase,
+  type GatewayPurchase,
+  type RefundResult,
+} from "@/services/gateway/purchases";
 import {
   notifyRefundSettlement,
   type SettleRefundResult,
@@ -32,7 +30,7 @@ export type RefundFireOutcome =
 
 interface Claim {
   claimed: true;
-  original_chip_purchase_id: string;
+  original_gateway_transaction_id: string;
   refund_amount_cents?: number;
   purchase_total_cents?: number;
   already_refunded_cents?: number;
@@ -48,21 +46,20 @@ function isPartial(claim: Claim): boolean {
   );
 }
 
-function refundedAtChip(purchase: PurchasesResponse): number | null {
-  const total = purchase.purchase?.total;
-  const refundable = purchase.refundable_amount;
-  if (typeof total !== "number" || typeof refundable !== "number") return null;
-  return total - refundable;
+function refundedAtGateway(purchase: GatewayPurchase): number | null {
+  const { totalCents, refundableCents } = purchase;
+  if (totalCents === null || refundableCents === null) return null;
+  return totalCents - refundableCents;
 }
 
 async function settlePaid(
   checkoutRefundId: number,
-  chipRefundId: string | null,
+  gatewayRefundId: string | null,
   gatewayFeeCents: number | null = null,
 ): Promise<boolean> {
   const { data, error } = await supabaseAdmin.rpc("settle_refund", {
     p_checkout_refund_id: checkoutRefundId,
-    p_chip_refund_id: chipRefundId,
+    p_gateway_refund_id: gatewayRefundId,
     p_paid: true,
     p_gateway_fee_cents: gatewayFeeCents,
   });
@@ -76,67 +73,60 @@ async function settlePaid(
   return true;
 }
 
-function refundPaymentIdOf(purchase: PurchasesResponse): string | null {
-  const entry = [...(purchase.status_history ?? [])]
-    .reverse()
-    .find((h) => h.status === "refunded" && h.related_object?.id);
-  return entry?.related_object?.id ?? null;
-}
-
-async function reconcileWithChip(
+async function reconcileWithGateway(
   checkoutRefundId: number,
   claim: Claim,
 ): Promise<RefundFireOutcome | null> {
-  const purchaseId = claim.original_chip_purchase_id;
-  let purchase: PurchasesResponse;
+  const purchaseId = claim.original_gateway_transaction_id;
+  let purchase: GatewayPurchase;
   try {
-    purchase = await getChipPurchase(purchaseId);
+    purchase = await getPurchase(purchaseId);
   } catch (err) {
     console.error(
-      `Checkout refund ${checkoutRefundId}: couldn't read purchase ${purchaseId} from CHIP; not re-fired`,
+      `Checkout refund ${checkoutRefundId}: couldn't read purchase ${purchaseId} from the gateway; not re-fired`,
       err,
     );
     return "error";
   }
 
-  if (purchase.status === "pending_refund") {
+  if (purchase.refund === "processing") {
     console.info(
-      `Checkout refund ${checkoutRefundId}: CHIP is still processing the refund (pending_refund); not re-fired`,
+      `Checkout refund ${checkoutRefundId}: the gateway is still processing the refund; not re-fired`,
     );
     return "processing";
   }
 
   if (isPartial(claim)) {
-    const refunded = refundedAtChip(purchase);
+    const refunded = refundedAtGateway(purchase);
     const before = claim.already_refunded_cents ?? 0;
     if (refunded === before) return null;
     if (refunded !== before + (claim.refund_amount_cents ?? 0)) {
       console.error(
-        `Checkout refund ${checkoutRefundId}: purchase ${purchaseId} has ${refunded ?? "an unknown amount"} refunded at CHIP, ` +
+        `Checkout refund ${checkoutRefundId}: purchase ${purchaseId} has ${refunded ?? "an unknown amount"} refunded at the gateway, ` +
           `expected ${before} before this refund; left for a person to resolve`,
       );
       return "needs_attention";
     }
-    const settled = await settlePaid(checkoutRefundId, refundPaymentIdOf(purchase));
+    const settled = await settlePaid(checkoutRefundId, purchase.lastRefundId);
     if (!settled) return "error";
     console.info(
-      `Checkout refund ${checkoutRefundId}: CHIP had already refunded this part of purchase ${purchaseId}; settled from its record`,
+      `Checkout refund ${checkoutRefundId}: the gateway had already refunded this part of purchase ${purchaseId}; settled from its record`,
     );
     return "reconciled";
   }
 
-  if (purchase.status === "refunded") {
-    if ((purchase.refundable_amount ?? 0) > 0) {
+  if (purchase.refund === "refunded") {
+    if ((purchase.refundableCents ?? 0) > 0) {
       console.error(
-        `Checkout refund ${checkoutRefundId}: purchase ${purchaseId} is partly refunded at CHIP ` +
-          `(${purchase.refundable_amount} still refundable); left for a person to resolve`,
+        `Checkout refund ${checkoutRefundId}: purchase ${purchaseId} is partly refunded at the gateway ` +
+          `(${purchase.refundableCents} still refundable); left for a person to resolve`,
       );
       return "needs_attention";
     }
-    const settled = await settlePaid(checkoutRefundId, refundPaymentIdOf(purchase));
+    const settled = await settlePaid(checkoutRefundId, purchase.lastRefundId);
     if (!settled) return "error";
     console.info(
-      `Checkout refund ${checkoutRefundId}: CHIP had already refunded purchase ${purchaseId}; settled from its record`,
+      `Checkout refund ${checkoutRefundId}: the gateway had already refunded purchase ${purchaseId}; settled from its record`,
     );
     return "reconciled";
   }
@@ -163,43 +153,42 @@ export async function fireRefund(
     log(`Checkout refund ${checkoutRefundId}: not fired (${reason})`);
     return reason;
   }
-  const purchaseId = claim.original_chip_purchase_id;
+  const purchaseId = claim.original_gateway_transaction_id;
 
   if (reconcile) {
-    const known = await reconcileWithChip(checkoutRefundId, claim);
+    const known = await reconcileWithGateway(checkoutRefundId, claim);
     if (known) return known;
   }
 
-  let result;
+  let result: RefundResult;
   try {
-    result = isPartial(claim)
-      ? await refundChipPurchase(purchaseId, {
-          amount: claim.refund_amount_cents,
-        })
-      : await refundChipPurchase(purchaseId);
+    result = await refundPurchase(
+      purchaseId,
+      isPartial(claim) ? claim.refund_amount_cents : undefined,
+    );
   } catch (err) {
-    console.error(`Checkout refund ${checkoutRefundId}: CHIP refund call failed; left pending`, err);
+    console.error(`Checkout refund ${checkoutRefundId}: the refund call failed; left pending`, err);
     return "error";
   }
 
-  if (!isPendingRefund(result)) {
+  if (result.status === "refunded") {
     const settled = await settlePaid(
       checkoutRefundId,
-      result.id,
-      chipFeeCents(result.payment),
+      result.refundId,
+      result.feeCents,
     );
     return settled ? "refunded" : "error";
   }
 
-  if (chipRefundOutcome(result.status) === "failed") {
+  if (result.status === "failed") {
     console.error(
-      `Checkout refund ${checkoutRefundId}: CHIP reported failure synchronously; left pending`,
+      `Checkout refund ${checkoutRefundId}: the gateway reported failure synchronously; left pending`,
     );
     return "failed";
   }
 
   console.info(
-    `Checkout refund ${checkoutRefundId}: CHIP returned pending_refund; awaiting payment.refunded webhook`,
+    `Checkout refund ${checkoutRefundId}: the gateway is processing the refund; awaiting its webhook`,
   );
   return "processing";
 }

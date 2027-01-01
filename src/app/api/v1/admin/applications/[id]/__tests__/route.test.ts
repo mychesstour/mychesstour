@@ -480,12 +480,12 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       expect(json.data.status).toBe("approved");
     });
 
-    it("registers the payout bank account with CHIP Send after the response", async () => {
+    it("registers the payout bank account with the gateway after the response", async () => {
       const res = await PATCH(makePatchRequest(APP_ID, { action: "approve" }), {
         params: Promise.resolve({ id: APP_ID }),
       });
       expect(res.status).toBe(200);
-      // The response didn't wait on CHIP Send.
+      // The response didn't wait on the gateway.
       expect(mockRegisterBank).not.toHaveBeenCalled();
       await runAfterCallbacks();
       expect(mockRegisterBank).toHaveBeenCalledOnce();
@@ -509,7 +509,7 @@ describe("PATCH /api/v1/admin/applications/:id", () => {
       );
     });
 
-    it("sends the approval email before a bank verification email from a synchronous CHIP Send answer", async () => {
+    it("sends the approval email before a bank verification email from a synchronous gateway answer", async () => {
       const sent: string[] = [];
       mockNotifyReviewed.mockImplementationOnce(async () => {
         sent.push("application reviewed");

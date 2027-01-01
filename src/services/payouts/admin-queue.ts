@@ -18,7 +18,7 @@ export interface AdminPayout {
   amount_cents: number;
   failure_reason: string | null;
   failure_detail: string | null;
-  chip_receipt_url: string | null;
+  gateway_receipt_url: string | null;
   awaiting_budget: boolean;
   can_resend: boolean;
   can_retry: boolean;
@@ -69,7 +69,7 @@ export async function loadAdminPayoutQueue(): Promise<
       .from("payouts")
       .select(
         `id, early_payout_request_id, superseded_by, status, amount_cents, failure_reason,
-         chip_receipt_url, chip_send_instruction_id, created_at, processed_at, recipient_org_id,
+         gateway_receipt_url, gateway_payout_id, created_at, processed_at, recipient_org_id,
          budget:send_budget_requests(approved_at, expired_at),
          tournament:tournaments(id, name, organizer:organizations!organization_id(id, name)),
          recipient:organizations!payouts_recipient_org_id_fkey(id, name),
@@ -110,7 +110,7 @@ export async function loadAdminPayoutQueue(): Promise<
       failure_reason:
         p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
       failure_detail: p.status === "failed" ? p.failure_reason : null,
-      chip_receipt_url: p.chip_receipt_url,
+      gateway_receipt_url: p.gateway_receipt_url,
       awaiting_budget:
         p.status === "pending" &&
         p.budget !== null &&
@@ -150,7 +150,7 @@ export async function loadAdminPayoutQueue(): Promise<
       amount_cents: r.amount_cents,
       failure_reason: null,
       failure_detail: null,
-      chip_receipt_url: null,
+      gateway_receipt_url: null,
       awaiting_budget: false,
       can_resend: false,
       can_retry: false,

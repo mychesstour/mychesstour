@@ -143,7 +143,7 @@ async function handlePatch(
   }
 
   // Emails go out after the response, in the order scheduled: "approved" first,
-  // then the "processed" or "failed" email of a transfer CHIP settles
+  // then the "processed" or "failed" email of a transfer the gateway settles
   // synchronously, or the admins' budget alert.
   const outcome = await inOrderAfterResponse(async () => {
     afterResponse(() => notifyEarlyPayoutReviewed(requestId));

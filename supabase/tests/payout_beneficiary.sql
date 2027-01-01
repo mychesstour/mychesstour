@@ -68,7 +68,7 @@ BEGIN
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_bad, 'standard');
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_bad, current_organizer_agreement_version());
 
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_good,  'Maybank', 'MBBEMYKL', 'Good',  '514000000001', 'verified', 910001, now()),
            (v_other, 'Maybank', 'MBBEMYKL', 'Other', '514000000002', 'verified', 910002, now()),
            (v_bad,   'Maybank', 'MBBEMYKL', 'Bad',   '514000000003', 'verified', 910003, now());

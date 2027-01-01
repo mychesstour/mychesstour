@@ -12,6 +12,9 @@
   `registered_at` to the attempt's `due_at` (`start_checkout` no longer
   rewrites `registered_at`), and moved the three single-registration
   functions out of the schema into `supabase/tests/_helpers.sql`.
+- Update (2026-12-31): #1282 renamed `checkout_attempts.chip_purchase_id` to
+  `gateway_transaction_id`. It is the id this ADR calls the CHIP purchase id
+  ([0048](0048-only-the-gateway-service-knows-chip.md)).
 
 ## Context
 

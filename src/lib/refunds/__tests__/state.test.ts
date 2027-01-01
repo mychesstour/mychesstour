@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { refundableCents, refundState, registrationRefunds } from "../state";
 
 describe("refundState", () => {
-  it("is processing until CHIP answers", () => {
+  it("is processing until the gateway answers", () => {
     expect(refundState({ processed_at: null, failed_at: null })).toBe("processing");
   });
 

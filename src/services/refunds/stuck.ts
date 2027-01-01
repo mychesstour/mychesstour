@@ -12,7 +12,7 @@ export interface StuckRefund {
   created_at: string;
   last_fired_at: string | null;
   failed_at: string | null;
-  original_chip_purchase_id: string | null;
+  original_gateway_transaction_id: string | null;
 }
 
 export async function loadStuckRefunds(): Promise<{

@@ -35,7 +35,7 @@ describe("loadUnverifiedBankAccounts", () => {
     expect(b.order).toHaveBeenCalledWith("created_at", { ascending: true });
   });
 
-  it("masks the account number and says whether CHIP has it", async () => {
+  it("masks the account number and says whether the gateway has it", async () => {
     result.value = {
       data: [
         {
@@ -45,7 +45,7 @@ describe("loadUnverifiedBankAccounts", () => {
           account_number: "514012345678",
           status: "pending",
           rejection_reason: null,
-          chip_bank_account_id: 84,
+          gateway_bank_account_id: 84,
           created_at: "2026-12-01T00:00:00Z",
           organization: { name: "KL Chess Club" },
         },
@@ -64,7 +64,7 @@ describe("loadUnverifiedBankAccounts", () => {
         account_number_last4: "5678",
         status: "pending",
         rejection_reason: null,
-        registered_with_chip: true,
+        registered_with_gateway: true,
         created_at: "2026-12-01T00:00:00Z",
       },
     ]);

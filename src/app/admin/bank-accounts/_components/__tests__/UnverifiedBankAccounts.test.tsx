@@ -37,7 +37,7 @@ function account(
     account_number_last4: "5678",
     status: "pending",
     rejection_reason: null,
-    registered_with_chip: false,
+    registered_with_gateway: false,
     created_at: "2026-12-06T09:00:00Z",
     ...overrides,
   };
@@ -61,7 +61,7 @@ describe("UnverifiedBankAccounts", () => {
   it("offers a check, not a registration, for an account CHIP already has", () => {
     render(
       <UnverifiedBankAccounts
-        accounts={[account({ registered_with_chip: true })]}
+        accounts={[account({ registered_with_gateway: true })]}
         now={NOW}
       />,
     );

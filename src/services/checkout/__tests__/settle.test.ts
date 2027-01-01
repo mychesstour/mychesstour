@@ -34,13 +34,19 @@ beforeEach(() => {
 });
 
 describe("findCheckoutAttempt", () => {
-  it("finds the attempt by CHIP purchase id first", async () => {
+  it("finds the attempt by the gateway's id first", async () => {
     results.push({ data: { id: ATTEMPT_ID }, error: null });
 
-    await expect(findCheckoutAttempt("chip-1", ATTEMPT_ID)).resolves.toEqual({
+    await expect(
+      findCheckoutAttempt("purchase-1", ATTEMPT_ID),
+    ).resolves.toEqual({
       attempt: { id: ATTEMPT_ID },
     });
-    expect(calls).toContainEqual(["eq", "chip_purchase_id", "chip-1"]);
+    expect(calls).toContainEqual([
+      "eq",
+      "gateway_transaction_id",
+      "purchase-1",
+    ]);
     expect(mockFrom).toHaveBeenCalledTimes(1);
   });
 
@@ -50,7 +56,9 @@ describe("findCheckoutAttempt", () => {
       { data: { id: ATTEMPT_ID }, error: null },
     );
 
-    await expect(findCheckoutAttempt("chip-1", ATTEMPT_ID)).resolves.toEqual({
+    await expect(
+      findCheckoutAttempt("purchase-1", ATTEMPT_ID),
+    ).resolves.toEqual({
       attempt: { id: ATTEMPT_ID },
     });
     expect(calls).toContainEqual(["eq", "id", ATTEMPT_ID]);
@@ -59,7 +67,9 @@ describe("findCheckoutAttempt", () => {
   it("doesn't query by a reference that isn't an id", async () => {
     results.push({ data: null, error: null });
 
-    await expect(findCheckoutAttempt("chip-1", "not-an-id")).resolves.toEqual({
+    await expect(
+      findCheckoutAttempt("purchase-1", "not-an-id"),
+    ).resolves.toEqual({
       attempt: null,
     });
     expect(mockFrom).toHaveBeenCalledTimes(1);
@@ -68,7 +78,7 @@ describe("findCheckoutAttempt", () => {
   it("hands back a lookup error", async () => {
     results.push({ data: null, error: { message: "db down" } });
 
-    await expect(findCheckoutAttempt("chip-1", null)).resolves.toEqual({
+    await expect(findCheckoutAttempt("purchase-1", null)).resolves.toEqual({
       error: { message: "db down" },
     });
   });

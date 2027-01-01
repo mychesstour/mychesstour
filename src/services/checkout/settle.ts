@@ -84,14 +84,14 @@ export interface CheckoutAttemptRow {
   payer_user_id: string | null;
   status: "pending" | "paid" | "failed";
   total_gross_cents: number;
-  chip_purchase_id: string | null;
+  gateway_transaction_id: string | null;
   checkout_url: string | null;
   created_at: string;
   due_at: string;
 }
 
 const ATTEMPT_COLUMNS =
-  "id, tournament_id, payer_user_id, status, total_gross_cents, chip_purchase_id, checkout_url, created_at, due_at";
+  "id, tournament_id, payer_user_id, status, total_gross_cents, gateway_transaction_id, checkout_url, created_at, due_at";
 
 export async function findCheckoutAttempt(
   purchaseId: string | null | undefined,
@@ -101,7 +101,7 @@ export async function findCheckoutAttempt(
     const { data, error } = await supabaseAdmin
       .from("checkout_attempts")
       .select(ATTEMPT_COLUMNS)
-      .eq("chip_purchase_id", purchaseId)
+      .eq("gateway_transaction_id", purchaseId)
       .maybeSingle();
     if (error) return { error };
     if (data) return { attempt: data as CheckoutAttemptRow };

@@ -270,7 +270,7 @@ BEGIN
     pg_temp.error_of(pg_temp.choose_sql(v_att, v_a, pg_temp.answers(v_regs[1:1], 'refund'))), 'P0001%already_answered%');
   IF pg_temp.form(v_a) IS NOT NULL THEN RAISE EXCEPTION 'RS2 FAIL: an answered checkout still has a form'; END IF;
 
-  UPDATE checkout_attempts SET chip_purchase_id = 'rs-one' WHERE id = v_att;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'rs-one' WHERE id = v_att;
   PERFORM claim_refund_fire((SELECT max(id) FROM checkout_refunds), '15 minutes');
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
   VALUES (v_t, v_a, 'Hall closed') RETURNING id INTO v_cancel;
@@ -314,7 +314,7 @@ BEGIN
   v_att := pg_temp.attempt(v_res);
   UPDATE payments SET gross_amount_cents = 0, platform_fee_cents = 0, net_amount_cents = 0
   WHERE registration_id = v_regs[2];
-  UPDATE checkout_attempts SET chip_purchase_id = 'rs-cb' WHERE id = v_att;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'rs-cb' WHERE id = v_att;
   PERFORM record_chargeback('rs-cb-1', 'rs-cb', 4000);
   SELECT p.registration_id INTO v_reg_a FROM payments p WHERE p.checkout_attempt_id = v_att AND is_payment_charged_back(p.id);
   PERFORM pg_temp.approved_reschedule(v_t, now() + interval '3 days');

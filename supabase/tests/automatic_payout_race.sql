@@ -70,7 +70,7 @@ BEGIN
     ) AS r(id uuid);
     PERFORM dblink_exec('race_a', format(
       $q$INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder,
-           account_number, status, chip_bank_account_id, checked_at)
+           account_number, status, gateway_bank_account_id, checked_at)
          VALUES (%L, 'Maybank', 'MBBEMYKL', 'Race', '5141' || floor(random() * 1e8)::bigint, 'verified',
                  990000 + floor(random() * 9999)::int, now())$q$, v_org));
 

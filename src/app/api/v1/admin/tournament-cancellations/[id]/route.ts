@@ -56,7 +56,7 @@ async function checkAdminAccess(
 
 // Admin approves/rejects an organizer's tournament cancellation request.
 // Approve flips the tournament to 'cancelled' and queues a pending refund for
-// every confirmed player atomically (via the RPC). The refunds are sent to CHIP
+// every confirmed player atomically (via the RPC). The refunds are sent to the gateway
 // by the refund sweep (POST /api/v1/cron/refunds, #496), not here: for a large
 // tournament the fan-out could outlast this request's time limit.
 async function handlePatch(

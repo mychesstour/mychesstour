@@ -1,5 +1,5 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { chipSendFeeToCents, getChipSendAccounts } from "@/services/chip/send";
+import { getPayoutAccount } from "@/services/gateway/payouts";
 
 export type GatewayFeeSource =
   | { checkoutAttemptId: string }
@@ -49,10 +49,7 @@ export async function recordGatewayFee(
 }
 
 export async function verificationPriceCents(): Promise<number | null> {
-  const accounts = await getChipSendAccounts();
-  const account = accounts.results.find((a) => a.currency === "MYR");
-  if (account?.account_verification_fee_type !== "flat") return null;
-  return chipSendFeeToCents(account.account_verification_fee);
+  return (await getPayoutAccount())?.verificationFeeCents ?? null;
 }
 
 export async function recordVerificationFee(

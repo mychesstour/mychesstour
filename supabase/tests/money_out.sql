@@ -81,7 +81,7 @@ BEGIN
   INSERT INTO organization_pricing_plans (organization_id, plan) VALUES (v_org, 'standard');
   UPDATE organizations SET email = 'mo-org@test.local' WHERE id = v_org;
   INSERT INTO organizer_agreement_acceptances (organization_id, version) VALUES (v_org, current_organizer_agreement_version());
-  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, chip_bank_account_id, checked_at)
+  INSERT INTO organization_bank_accounts (organization_id, bank_name, bank_code, account_holder, account_number, status, gateway_bank_account_id, checked_at)
     VALUES (v_org, 'Maybank', 'MBBEMYKL', 'Org', '514100000301', 'verified', 950001, now());
   PERFORM test.grant(v_owner, 'owner', v_org);
 
@@ -119,7 +119,7 @@ BEGIN
   v_f := queue_payout(v_t, NULL, v_admin);
   PERFORM settle_payout(v_f, 960002, false, NULL, NULL, 'send_instruction_failed');
   v_r := queue_payout(v_t, NULL, v_admin);
-  UPDATE payouts SET status = 'processing', chip_send_instruction_id = 960003, sent_at = now() WHERE id = v_r;
+  UPDATE payouts SET status = 'processing', gateway_payout_id = 960003, sent_at = now() WHERE id = v_r;
 
   v_res := settle_payout(v_f, 960002, true, 9300, NULL, NULL);
   IF NOT (v_res->>'paid_after_failed')::boolean OR v_res->>'retry_status' <> 'processing'

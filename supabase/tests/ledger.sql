@@ -106,7 +106,7 @@ DECLARE
   v_res     jsonb := pg_temp.checkout(p_payer, p_t, VARIADIC p_players);
   v_attempt uuid := (v_res->>'checkout_attempt_id')::uuid;
 BEGIN
-  UPDATE checkout_attempts SET chip_purchase_id = p_purchase WHERE id = v_attempt;
+  UPDATE checkout_attempts SET gateway_transaction_id = p_purchase WHERE id = v_attempt;
   PERFORM settle_checkout_attempt(v_attempt, true, (v_res->>'total_gross_cents')::integer, 'fpx_b2c');
   RETURN v_attempt;
 END $$;
@@ -181,7 +181,7 @@ BEGIN
   RAISE NOTICE 'L2 PASS — a settled refund is booked once for its line''s gross';
 
   -- ===== L3: payout =========================================================
-  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, chip_send_instruction_id)
+  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, gateway_payout_id)
   VALUES (v_t, v_org, 3000, 'processing', now(), 9101) RETURNING id INTO v_payout;
   v_res := settle_payout(v_payout, 9101, true, 2900);
   IF pg_temp.entries(v_t, 'payout') <> -2900
@@ -241,7 +241,7 @@ BEGIN
     pg_temp.error_of(format('SET CONSTRAINTS trg_refunds_booked IMMEDIATE; UPDATE checkout_refunds SET processed_at = now() WHERE id = %s', test.checkout_refund(v_refund))),
     '23514%REFUND_NOT_BOOKED%');
   SET CONSTRAINTS ALL DEFERRED;
-  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, chip_send_instruction_id)
+  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, gateway_payout_id)
   VALUES (v_t, v_org, 1000, 'processing', now(), 9102) RETURNING id INTO v_payout;
   PERFORM pg_temp.expect_error('L6 payout not booked',
     pg_temp.error_of(format('SET CONSTRAINTS trg_payouts_booked IMMEDIATE; UPDATE payouts SET status = ''paid'', processed_at = now() WHERE id = %L', v_payout)),

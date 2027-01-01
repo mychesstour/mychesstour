@@ -18,7 +18,7 @@ const OUTCOME_MESSAGES: Record<string, string> = {
 
 /**
  * Re-runs the send of an approved payout that hasn't gone out. Safe to press
- * repeatedly: the server re-checks everything and CHIP dedupes on the payout id.
+ * repeatedly: the server re-checks everything and the gateway dedupes on the payout id.
  */
 export default function ResendPayoutButton(
   props:

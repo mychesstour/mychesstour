@@ -22,7 +22,7 @@ const errorResponse = (code: string, message: string, status: number) =>
  * rows on its own until the Phase 7 sweep lands, and an early payout can't be
  * approved a second time to try again.
  *
- * Safe to call any number of times. executePayout re-checks everything, CHIP
+ * Safe to call any number of times. executePayout re-checks everything, the gateway
  * dedupes on the payout id, and a settled row is left alone.
  */
 async function handlePost(
@@ -58,7 +58,7 @@ async function handlePost(
   // getting executePayout's bare "skipped".
   const { data: payout, error } = await supabaseAdmin
     .from("payouts")
-    .select("status, processed_at, chip_send_instruction_id")
+    .select("status, processed_at, gateway_payout_id")
     .eq("id", id)
     .maybeSingle();
   if (error) {

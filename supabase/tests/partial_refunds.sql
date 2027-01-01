@@ -78,7 +78,7 @@ DECLARE
   v_res jsonb := start_checkout(p_payer, p_t,
     (SELECT jsonb_agg(jsonb_build_object('player_id', p, 'entry_fee_id', 1)) FROM unnest(p_players) p));
 BEGIN
-  UPDATE checkout_attempts SET chip_purchase_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET gateway_transaction_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
   PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true,
                                   (v_res->>'total_gross_cents')::integer, 'fpx_b2c');
   RETURN (v_res->>'checkout_attempt_id')::uuid;
@@ -245,7 +245,7 @@ BEGIN
   -- ===== P6 =================================================================
   v_t := pg_temp.tournament(v_org, 'P6', 8000);
   v_c := pg_temp.paid(v_a, v_t, v_p[1:2], 'pr-6');
-  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, chip_send_instruction_id)
+  INSERT INTO payouts (tournament_id, recipient_org_id, amount_cents, status, sent_at, gateway_payout_id)
   VALUES (v_t, v_org, 14880, 'processing', now(), 91281) RETURNING id INTO v_id;
   PERFORM pg_temp.expect_error('P6 sending', pg_temp.error_of(format(v_call, v_t, pg_temp.regs(v_c), 3000, c_note, v_admin)), 'P0001%REFUND_BLOCKED_BY_PAYOUT: sending%');
   UPDATE payouts SET status = 'paid', processed_at = now() WHERE id = v_id;

@@ -3,7 +3,7 @@ import {
   sendRefundOutcomeEmail,
   sendRefundSummaryEmail,
 } from "@/services/email/email";
-import { describePaymentMethod } from "@/services/chip/payment-method-label";
+import { describePaymentMethod } from "@/services/gateway/purchases";
 import { fullName } from "@/services/email/participant-recipients";
 import { recipientLocale } from "@/services/email/recipients";
 import type { Enums } from "@/services/supabase/database";

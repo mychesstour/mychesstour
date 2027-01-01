@@ -146,8 +146,8 @@ BEGIN
   v_result := settle_bank_account_verification(v_bank, 101, true, NULL, 'KL CHESS ASSOCIATION', true);
   SELECT * INTO v_row FROM organization_bank_accounts WHERE id = v_bank;
   IF (v_result->>'already_processed')::boolean OR v_row.status <> 'verified'
-     OR v_row.checked_at IS NULL OR v_row.chip_bank_account_id <> 101
-     OR v_row.chip_bank_holder_name <> 'KL CHESS ASSOCIATION'
+     OR v_row.checked_at IS NULL OR v_row.gateway_bank_account_id <> 101
+     OR v_row.gateway_bank_holder_name <> 'KL CHESS ASSOCIATION'
      OR v_result->>'organization_id' <> v_org::text THEN
     RAISE EXCEPTION 'V2 FAIL: % / %', v_result, row_to_json(v_row);
   END IF;
@@ -171,14 +171,14 @@ BEGIN
   -- ---- V5 / V6 / V7: rejections ------------------------------------------------------
   UPDATE organization_bank_accounts SET is_active = false WHERE id = v_bank;
   v_bank := pg_temp.bank(v_org, '514000000003');
-  UPDATE organization_bank_accounts SET chip_bank_account_id = 202 WHERE id = v_bank;
+  UPDATE organization_bank_accounts SET gateway_bank_account_id = 202 WHERE id = v_bank;
   PERFORM settle_bank_account_verification(v_bank, NULL, false, '   ');
   SELECT * INTO v_row FROM organization_bank_accounts WHERE id = v_bank;
   IF v_row.status <> 'rejected' OR v_row.checked_at IS NULL
      OR coalesce(btrim(v_row.rejection_reason), '') = '' THEN
     RAISE EXCEPTION 'V5/V6 FAIL: %', row_to_json(v_row);
   END IF;
-  IF v_row.chip_bank_account_id IS DISTINCT FROM 202 THEN
+  IF v_row.gateway_bank_account_id IS DISTINCT FROM 202 THEN
     RAISE EXCEPTION 'V7 FAIL: a NULL chip id cleared the stored one';
   END IF;
   RAISE NOTICE 'V5/V6/V7 PASS — rejected with a reason, chip id kept';
@@ -198,13 +198,13 @@ BEGIN
   v_bank := pg_temp.bank(v_org, '514000000005');
   PERFORM settle_bank_account_verification(v_bank, 404, true);
   SELECT * INTO v_row FROM organization_bank_accounts WHERE id = v_bank;
-  IF v_row.status <> 'name_mismatch' OR v_row.chip_bank_holder_name IS NOT NULL THEN
+  IF v_row.status <> 'name_mismatch' OR v_row.gateway_bank_holder_name IS NOT NULL THEN
     RAISE EXCEPTION 'V10 FAIL: no p_name_matched made it %', v_row.status;
   END IF;
   v_result := settle_bank_account_verification(v_bank, 404, true, NULL, 'SOMEONE ELSE');
   SELECT * INTO v_row FROM organization_bank_accounts WHERE id = v_bank;
   IF (v_result->>'already_processed')::boolean OR v_row.status <> 'name_mismatch'
-     OR v_row.chip_bank_holder_name <> 'SOMEONE ELSE' THEN
+     OR v_row.gateway_bank_holder_name <> 'SOMEONE ELSE' THEN
     RAISE EXCEPTION 'V9/V11 FAIL: % / %', v_result, row_to_json(v_row);
   END IF;
   v_result := settle_bank_account_verification(v_bank, 404, true, NULL, 'KL CHESS ASSOCIATION', true);
@@ -218,7 +218,7 @@ BEGIN
   PERFORM settle_bank_account_verification(v_bank, 505, false, 'Dormant');
   PERFORM settle_bank_account_verification(v_bank, 505, false, 'Dormant', 'KL CHESS ASSOCIATION');
   SELECT * INTO v_row FROM organization_bank_accounts WHERE id = v_bank;
-  IF v_row.status <> 'rejected' OR v_row.chip_bank_holder_name <> 'KL CHESS ASSOCIATION' THEN
+  IF v_row.status <> 'rejected' OR v_row.gateway_bank_holder_name <> 'KL CHESS ASSOCIATION' THEN
     RAISE EXCEPTION 'V12 FAIL: %', row_to_json(v_row);
   END IF;
   RAISE NOTICE 'V9-V12 PASS — holder names held for review, recorded when they arrive';

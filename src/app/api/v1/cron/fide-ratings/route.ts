@@ -4,7 +4,7 @@ import { syncFidePlayer } from "@/services/fide/fide";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 
-// Session-less background job (mirrors the CHIP webhook): uses supabaseAdmin
+// Session-less background job (mirrors the gateway webhook): uses supabaseAdmin
 // only and needs the Node runtime.
 export const runtime = "nodejs";
 // FIDE publishes its new monthly rating list on the 2nd, so this runs then.

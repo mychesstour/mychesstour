@@ -344,10 +344,10 @@ BEGIN
   PERFORM pg_temp.expect_error('P5 paid without paid_at',
     pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, status) VALUES (%L, 0, now(), ''paid'')', v_t)),
     '23514%chk_checkout_attempts_paid_at%');
-  INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, chip_purchase_id) VALUES (v_t, 0, now(), 'CK-PURCHASE');
+  INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, gateway_transaction_id) VALUES (v_t, 0, now(), 'CK-PURCHASE');
   PERFORM pg_temp.expect_error('P5 purchase twice',
-    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, chip_purchase_id) VALUES (%L, 0, now(), ''CK-PURCHASE'')', v_t)),
-    '23505%uq_checkout_attempts_chip_purchase%');
+    pg_temp.error_of(format('INSERT INTO checkout_attempts (tournament_id, total_gross_cents, due_at, gateway_transaction_id) VALUES (%L, 0, now(), ''CK-PURCHASE'')', v_t)),
+    '23505%uq_checkout_attempts_gateway_transaction%');
   RAISE NOTICE 'P5 PASS — total, currency, paid_at and one attempt per CHIP purchase';
 
   -- ===== S1: RLS ===========================================================

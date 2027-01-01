@@ -18,7 +18,7 @@ const {
   mockAdminRpc,
   mockSendCancellationEmail,
   mockSendReviewEmail,
-  mockRefundChipPurchase,
+  mockRefundPurchase,
 } = vi.hoisted(() => {
   function makeBuilder(finalResult: { data?: unknown; error?: unknown }) {
     const b: Record<string, unknown> = { result: finalResult };
@@ -47,7 +47,7 @@ const {
   const mockAdminRpc = vi.fn();
   const mockSendCancellationEmail = vi.fn();
   const mockSendReviewEmail = vi.fn();
-  const mockRefundChipPurchase = vi.fn();
+  const mockRefundPurchase = vi.fn();
 
   return {
     mockTournamentBuilder,
@@ -60,7 +60,7 @@ const {
     mockAdminRpc,
     mockSendCancellationEmail,
     mockSendReviewEmail,
-    mockRefundChipPurchase,
+    mockRefundPurchase,
   };
 });
 
@@ -69,10 +69,9 @@ vi.mock("@/services/supabase/admin", () => ({
 }));
 
 // Keep the real refund outcome/event mappers; only stub the network call.
-vi.mock("@/services/chip/chip", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/services/chip/chip")>();
-  return { ...actual, refundChipPurchase: mockRefundChipPurchase };
-});
+vi.mock("@/services/gateway/purchases", () => ({
+  refundPurchase: mockRefundPurchase,
+}));
 
 vi.mock("@/services/email/email", () => ({
   sendTournamentCancellationEmail: mockSendCancellationEmail,
@@ -191,9 +190,10 @@ beforeEach(() => {
   setAdmin();
   setAdminRpcDispatch();
   // Would refund on the spot, if anything called it: the route must not.
-  mockRefundChipPurchase.mockResolvedValue({
-    type: "payment",
-    id: "refund-pay-1",
+  mockRefundPurchase.mockResolvedValue({
+    status: "refunded",
+    refundId: "refund-pay-1",
+    feeCents: null,
   });
   mockTournamentBuilder.result = {
     data: {
@@ -375,7 +375,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
     expect(body.error.message).toContain("RM 4,000.00 has already been paid out");
     expect(body.error.message).toContain("RM 2,500.50 short");
     // Nothing downstream runs for a refused approval.
-    expect(mockRefundChipPurchase).not.toHaveBeenCalled();
+    expect(mockRefundPurchase).not.toHaveBeenCalled();
     await runAfterCallbacks();
     expect(mockSendCancellationEmail).not.toHaveBeenCalled();
     expect(mockSendReviewEmail).not.toHaveBeenCalled();
@@ -765,7 +765,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
 
   // --- Refunds are left to the sweep (#496) --------------------------------
 
-  it("queues refunds through the review RPC but sends none to CHIP", async () => {
+  it("queues refunds through the review RPC but sends none to the gateway", async () => {
     const res = await PATCH(makeRequest({ action: "approve" }), {
       params: Promise.resolve({ id: REQ_ID }),
     });
@@ -777,7 +777,7 @@ describe("PATCH /api/v1/admin/tournament-cancellations/[id]", () => {
       "review_tournament_cancellation",
       "charged_back_registrations",
     ]);
-    expect(mockRefundChipPurchase).not.toHaveBeenCalled();
+    expect(mockRefundPurchase).not.toHaveBeenCalled();
     expect(mockNotifyRefund).not.toHaveBeenCalled();
   });
 });

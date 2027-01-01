@@ -77,21 +77,21 @@ BEGIN
   v_pay := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'fpx_b2c');
-  UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-a'
+  UPDATE checkout_attempts SET gateway_transaction_id = 'sweep-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_cancelled, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
-  UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-b'
+  UPDATE checkout_attempts SET gateway_transaction_id = 'sweep-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_cancelled, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
-  UPDATE checkout_attempts SET chip_purchase_id = NULL
+  UPDATE checkout_attempts SET gateway_transaction_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
 
   -- D paid for a tournament that is still on, and has a pending refund on it:
@@ -100,7 +100,7 @@ BEGIN
   v_reg_d := (v_res->>'registration_id')::uuid;
   v_pay := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay, true, v_gross, 'visa');
-  UPDATE checkout_attempts SET chip_purchase_id = 'sweep-purchase-d'
+  UPDATE checkout_attempts SET gateway_transaction_id = 'sweep-purchase-d'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay);
   INSERT INTO refunds (registration_id, payment_id, reason, created_at)
     VALUES (v_reg_d, (SELECT current_payment_id FROM registrations WHERE id = v_reg_d), 'tournament_cancelled', now() - interval '1 hour')
@@ -174,7 +174,7 @@ BEGIN
   -- A refund with a CHIP refund id but no processed_at: money moved.
   UPDATE checkout_refunds SET processed_at = NULL WHERE id = test.checkout_refund(v_refund_a);
   IF EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(c_grace, 100) WHERE checkout_refund_id = test.checkout_refund(v_refund_a)) THEN
-    RAISE EXCEPTION 'S5 FAIL: a refund with a chip_refund_id is on the unfired list';
+    RAISE EXCEPTION 'S5 FAIL: a refund with a gateway_refund_id is on the unfired list';
   END IF;
 
   RAISE NOTICE 'S5 PASS — settled and mid-settle refunds are not swept';

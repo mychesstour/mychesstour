@@ -40,17 +40,13 @@ const {
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom },
 }));
-vi.mock("@/services/chip/chip", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/services/chip/chip")>()),
-  getChipPurchase: mockPurchase,
+vi.mock("@/services/gateway/purchases", () => ({ getPurchase: mockPurchase }));
+vi.mock("@/services/gateway/payouts", () => ({
+  listTransfersSince: mockTransfers,
 }));
 vi.mock("../record", () => ({
   recordGatewayFee: mockRecord,
   verificationPriceCents: mockPrice,
-}));
-vi.mock("../transfers", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../transfers")>()),
-  listTransfersSince: mockTransfers,
 }));
 
 import { sweepMissingGatewayFees } from "../sweep";
@@ -76,7 +72,7 @@ function row(over: object) {
 const payment = (id: string, over: object = {}) =>
   row({
     checkout_attempt_id: id,
-    checkout_attempts: { chip_purchase_id: `purchase-${id}` },
+    checkout_attempts: { gateway_transaction_id: `purchase-${id}` },
     ...over,
   });
 
@@ -115,7 +111,7 @@ describe("sweepMissingGatewayFees", () => {
 
   it("books the fee a purchase has now", async () => {
     given([payment("a")]);
-    mockPurchase.mockResolvedValue({ payment: { fee_amount: 120 } });
+    mockPurchase.mockResolvedValue({ feeCents: 120 });
     await expect(sweep()).resolves.toMatchObject({
       checked: 1,
       booked: 1,
@@ -129,7 +125,7 @@ describe("sweepMissingGatewayFees", () => {
 
   it("believes a 0 only once the payment settled a week ago", async () => {
     given([payment("new"), payment("old", { created_at: ago(7) })]);
-    mockPurchase.mockResolvedValue({ payment: { fee_amount: 0 } });
+    mockPurchase.mockResolvedValue({ feeCents: 0 });
     await sweep();
     expect(mockRecord.mock.calls).toEqual([
       [{ checkoutAttemptId: "new" }, 0, { final: false }],
@@ -137,7 +133,7 @@ describe("sweepMissingGatewayFees", () => {
     ]);
   });
 
-  it("goes by what CHIP last said about a refund, which it can't look up", async () => {
+  it("goes by what the gateway last said about a refund, which it can't look up", async () => {
     given([
       row({ checkout_refund_id: 1, created_at: ago(8) }),
       row({ checkout_refund_id: 2, last_answer_cents: 0, created_at: ago(8) }),
@@ -150,9 +146,9 @@ describe("sweepMissingGatewayFees", () => {
     ]);
   });
 
-  it("finds payout fees in one read of CHIP's transfers", async () => {
+  it("finds payout fees in one read of the gateway's transfers", async () => {
     const payouts = {
-      chip_send_instruction_id: 11,
+      gateway_payout_id: 11,
       amount_cents: 5000,
       sent_at: ago(1),
       processed_at: ago(1),
@@ -162,17 +158,15 @@ describe("sweepMissingGatewayFees", () => {
       row({ payout_id: "p1", payouts }),
       row({
         payout_id: "p2",
-        payouts: { ...payouts, chip_send_instruction_id: 12 },
+        payouts: { ...payouts, gateway_payout_id: 12 },
       }),
     ]);
     mockTransfers.mockResolvedValue([
       {
-        transaction_type: "out",
-        status: "success",
-        send_instruction_id: 11,
-        amount: 50,
-        fee: 1,
-        created_at: ago(1),
+        gatewayPayoutId: 11,
+        amountCents: 5000,
+        feeCents: 100,
+        createdAt: Date.parse(ago(1)),
       },
     ]);
     await sweep();
@@ -197,11 +191,11 @@ describe("sweepMissingGatewayFees", () => {
     );
   });
 
-  it("carries on when CHIP can't answer for one of them", async () => {
+  it("carries on when the gateway can't answer for one of them", async () => {
     given([payment("a"), payment("b")]);
     mockPurchase
-      .mockRejectedValueOnce(new Error("CHIP API error 404"))
-      .mockResolvedValueOnce({ payment: { fee_amount: 100 } });
+      .mockRejectedValueOnce(new Error("not found"))
+      .mockResolvedValueOnce({ feeCents: 100 });
     await expect(sweep()).resolves.toMatchObject({
       checked: 2,
       booked: 1,
@@ -211,18 +205,18 @@ describe("sweepMissingGatewayFees", () => {
 
   it("asks to be called again after a full page, unless nothing got through", async () => {
     const page = Array.from({ length: 100 }, (_, i) => payment(String(i)));
-    mockPurchase.mockResolvedValue({ payment: { fee_amount: 100 } });
+    mockPurchase.mockResolvedValue({ feeCents: 100 });
     given(page);
     await expect(sweep()).resolves.toMatchObject({ checked: 100, more: true });
 
-    mockPurchase.mockRejectedValue(new Error("CHIP is down"));
+    mockPurchase.mockRejectedValue(new Error("the gateway is down"));
     given(page);
     await expect(sweep()).resolves.toMatchObject({ error: 100, more: false });
   });
 
   it("stops at its time budget and asks to be called again", async () => {
     given(Array.from({ length: 10 }, (_, i) => payment(String(i))));
-    mockPurchase.mockResolvedValue({ payment: { fee_amount: 100 } });
+    mockPurchase.mockResolvedValue({ feeCents: 100 });
     const times = [NOW, NOW, NOW + 50_000];
     await expect(
       sweepMissingGatewayFees({ now: () => times.shift() ?? NOW + 50_000 }),

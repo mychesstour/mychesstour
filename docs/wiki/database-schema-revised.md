@@ -722,10 +722,10 @@ Where an organization's payouts go. Its holder name is matched against the `regi
 | `account_number`        | `varchar(50)`         | required                              | Account number, digits only; masked to `****` and the last four digits once redacted.              | private |
 | `status`                | `bank_account_status` | required, default `'pending'`         | `pending`, `verified`, `rejected` or `name_mismatch` (held for admin review).                      | private |
 | `is_active`             | `boolean`             | required, default `true`              | The owner's current account. A new submission deactivates the previous row.                        | private |
-| `chip_bank_account_id`  | `bigint`              | optional                              | CHIP Send bank account id.                                                                         | private |
+| `gateway_bank_account_id`  | `bigint`              | optional                              | CHIP Send bank account id.                                                                         | private |
 | `checked_at`            | `timestamptz`         | optional                              | When CHIP Send returned its verdict: `verified`, `rejected` or `name_mismatch`.                    | private |
 | `rejection_reason`      | `text`                | optional                              | Why verification failed.                                                                           | private |
-| `chip_bank_holder_name` | `varchar(255)`        | optional                              | Holder name CHIP Send got from the bank.                                                           | private |
+| `gateway_bank_holder_name` | `varchar(255)`        | optional                              | Holder name CHIP Send got from the bank.                                                           | private |
 | `reviewed_by`           | `uuid`                | optional                              | Admin who reviewed a name mismatch.                                                                | private |
 | `reviewed_at`           | `timestamptz`         | optional                              | When the mismatch was reviewed.                                                                    | private |
 | `review_note`           | `text`                | optional                              | The admin's reason for the decision.                                                               | private |
@@ -1202,7 +1202,7 @@ One CHIP purchase covering one or more registrations in one tournament (#506). L
 | `status`            | `payment_status` | required, default `'pending'`         | `pending`, `paid` or `failed`.                 | private |
 | `total_gross_cents` | `integer`        | required                              | Total charged, in cents.                       | private |
 | `currency`          | `char(3)`        | required, default `'MYR'`             | ISO 4217 currency code.                        | private |
-| `chip_purchase_id`  | `varchar(255)`   | optional                              | CHIP purchase id.                              | private |
+| `gateway_transaction_id`  | `varchar(255)`   | optional                              | CHIP purchase id.                              | private |
 | `checkout_url`      | `text`           | optional                              | CHIP checkout link.                            | private |
 | `payment_method`    | `varchar(50)`    | optional                              | CHIP's payment method code as reported (`fpx`, `fpx_b2b1`, `dnqr`, …). Text, not an enum, so switching a method on for the CHIP brand needs no schema change. | private |
 | `due_at`            | `timestamptz`    | required                              | When the payment window (seat hold) ends.      | private |
@@ -1214,7 +1214,7 @@ Constraints on `checkout_attempts`:
 - Primary key: `(id)`
 - Foreign key `payer_user_id` → `users(id)`, on delete restrict: a payer's transaction records are kept for 7 years, so deleting the account can't erase who paid. Account deletion sets it NULL itself before deleting: on attempts that were never paid when it runs, and on paid attempts once the payer's latest paid attempt is 7 years old
 - Foreign key `tournament_id` → `tournaments(id)`, on delete restrict
-- Unique `(chip_purchase_id)` where `chip_purchase_id IS NOT NULL` (index `uq_checkout_attempts_chip_purchase`)
+- Unique `(gateway_transaction_id)` where `gateway_transaction_id IS NOT NULL` (index `uq_checkout_attempts_gateway_transaction`)
 - `chk_checkout_attempts_total_gross_cents`: `total_gross_cents >= 0`
 - `chk_checkout_attempts_currency`: `currency ~ '^[A-Z]{3}$'`
 - `chk_checkout_attempts_paid_at`: `(status = 'paid') = (paid_at IS NOT NULL)`
@@ -1260,7 +1260,7 @@ A refund of a registration's fee, or part of it (cancellation, reschedule, charg
 | `registration_id`     | `uuid`          | required                              | The refunded registration.                                            | private |
 | `payment_id`          | `bigint`        | required                              | The entry-fee line refunded (`payments`), fixed when the refund is queued. Was the mirrored `type='refund'` `payments` row, set at settlement. | private |
 | `amount_cents`        | `integer`       | required                              | How much goes back, in sen (#1281). Set by `trg_refunds_amount` to what is left of the line when left out. | private |
-| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment` (#1006) or `overcharged` (#1281). | private |
+| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled`, `gateway_dashboard`, `duplicate_payment` (#1006) or `overcharged` (#1281). | private |
 | `note`                | `text`          | optional                              | `overcharged` only: the admin's reason, which the payer, the player and the organizer see. | private |
 | `created_by`          | `uuid`          | optional                              | The admin who made an `overcharged` refund. | private |
 | `created_at`          | `timestamptz`   | required, default `now()`             | When the refund was queued (was `requested_at`).                      | private |
@@ -1288,11 +1288,11 @@ The refund we ask CHIP for (#1258, [ADR 0044](../adr/0044-one-chip-refund-per-ch
 
 | column                | data_type      | required / optional       | usage / purpose                                                       | visibility |
 | --------------------- | -------------- | ------------------------- | --------------------------------------------------------------------- | --- |
-| `id`                  | `integer`      | generated (identity)      | Only in platform admins' refund URL (CHIP has its own `chip_refund_id`), so not a `uuid`. | private |
+| `id`                  | `integer`      | generated (identity)      | Only in platform admins' refund URL (CHIP has its own `gateway_refund_id`), so not a `uuid`. | private |
 | `checkout_attempt_id` | `uuid`         | required                  | The checkout refunded.                                                | private |
 | `created_at`          | `timestamptz`  | required, default `now()` | When its first refund was queued.                                     | private |
 | `last_fired_at`       | `timestamptz`  | optional                  | When the app last asked CHIP for it.                                  | private |
-| `chip_refund_id`      | `varchar(255)` | optional                  | CHIP refund id.                                                       | private |
+| `gateway_refund_id`      | `varchar(255)` | optional                  | CHIP refund id.                                                       | private |
 | `failed_at`           | `timestamptz`  | optional                  | When CHIP first reported a failure (kept after a retry).              | private |
 | `processed_at`        | `timestamptz`  | optional                  | When the money went back (settled); the same instant as its `refund` entries' `ledger.created_at`, kept here so "still owed" reads don't join `ledger`. | private |
 
@@ -1303,7 +1303,7 @@ Constraints on `checkout_refunds`:
 
 ### refund_notices
 
-Which outcomes of a CHIP refund its payer has been emailed (#1251), so each is told once. A payer who hears that a refund failed, and later that it completed, has two rows. Written only by `claim_refund_summary`, just before the email is sent. A `duplicate_payment` or `chip_dashboard` refund never has one. Service role only.
+Which outcomes of a CHIP refund its payer has been emailed (#1251), so each is told once. A payer who hears that a refund failed, and later that it completed, has two rows. Written only by `claim_refund_summary`, just before the email is sent. A `duplicate_payment` or `gateway_dashboard` refund never has one. Service role only.
 
 | column               | data_type        | required / optional       | usage / purpose                                                  | visibility |
 | -------------------- | ---------------- | ------------------------- | ---------------------------------------------------------------- | --- |
@@ -1372,9 +1372,9 @@ One CHIP Send transfer of money out to an organization, one row per attempt. A f
 | `amount_cents`              | `integer`         | required                              | Amount that may be sent, reserved while the payout is live and lowered at send time to what is still available; the amount in the CHIP Send instruction. For an early payout, at most the request's `amount_cents`. What CHIP says actually left is the `payout` entry on `ledger` (replaces `settled_amount_cents`). | private |
 | `status`                    | `payout_status`   | required, default `'pending'`         | `pending`, `processing`, `paid` or `failed`.                      | private |
 | `requested_by`              | `uuid`            | optional                              | Who started the transfer: the admin who queued, approved or retried it; NULL when the payout cron queued it. | private |
-| `chip_send_instruction_id`  | `bigint`          | optional                              | CHIP Send instruction id.                                         | private |
+| `gateway_payout_id`  | `bigint`          | optional                              | CHIP Send instruction id.                                         | private |
 | `send_budget_request_id`    | `integer`         | optional                              | The CHIP Send budget request (`send_budget_requests`) this payout waited on, set when the Send balance was short; replaces `chip_send_limit_id`. | private |
-| `chip_receipt_url`          | `text`            | optional                              | CHIP receipt link.                                                | private |
+| `gateway_receipt_url`          | `text`            | optional                              | CHIP receipt link.                                                | private |
 | `failure_reason`            | `text`            | optional                              | Why it failed.                                                    | private |
 | `sent_at`                   | `timestamptz`     | optional                              | When the CHIP Send instruction went out (status became `processing`). | private |
 | `processed_at`              | `timestamptz`     | optional                              | When it was settled (paid or failed).                             | private |
@@ -1393,7 +1393,7 @@ Constraints on `payouts`:
 - Unique `(tournament_id)` where `(early_payout_request_id IS NULL) AND (status IN ('pending', 'processing'))` (index `uq_payouts_automatic_per_tournament`)
 - Unique `(early_payout_request_id)` where `(status <> 'failed') AND (superseded_by IS NULL)` (index `uq_payouts_per_early_request`): a request is paid by one transfer; only a failed one may be retried. One that was retried and then completed after all isn't counted, so it can be booked beside its retry
 - Unique `(tournament_id)` where `(early_payout_request_id IS NOT NULL) AND (status IN ('pending', 'processing'))` (index `uq_payouts_live_early_per_tournament`): one early payout in flight per tournament
-- Unique `(chip_send_instruction_id)` where `chip_send_instruction_id IS NOT NULL` (index `uq_payouts_chip_send_instruction`)
+- Unique `(gateway_payout_id)` where `gateway_payout_id IS NOT NULL` (index `uq_payouts_gateway_payout`)
 - `chk_payouts_amount_positive`: `amount_cents > 0`
 - `chk_payouts_failure_reason`: `(status = 'failed') = (failure_reason IS NOT NULL)`
 - `chk_payouts_processed_at`: `(status IN ('paid', 'failed')) = (processed_at IS NOT NULL)`
@@ -1415,7 +1415,7 @@ A request to move money from the platform's CHIP Collect settlement into its CHI
 | column               | data_type     | required / optional       | usage / purpose                                                                   | visibility |
 | -------------------- | ------------- | ------------------------- | --------------------------------------------------------------------------------- | --- |
 | `id`                 | `integer`     | generated (identity)      | Budget request id (server-only identity).                                         | private |
-| `chip_send_limit_id` | `bigint`      | required                  | CHIP Send's send limit id.                                                        | private |
+| `gateway_budget_request_id` | `bigint`      | required                  | CHIP Send's send limit id.                                                        | private |
 | `amount_cents`       | `integer`     | required                  | Amount requested, in sen: the payout plus the RM1 transfer fee (`CHIP_SEND_FEE_CENTS`). | private |
 | `approved_at`        | `timestamptz` | optional                  | When CHIP was first seen reporting it approved.                                   | private |
 | `expired_at`         | `timestamptz` | optional                  | When CHIP was first seen reporting it expired.                                    | private |
@@ -1425,7 +1425,7 @@ A request to move money from the platform's CHIP Collect settlement into its CHI
 Constraints on `send_budget_requests`:
 
 - Primary key: `(id)`
-- Unique `(chip_send_limit_id)` (index `uq_send_budget_requests_chip_send_limit`)
+- Unique `(gateway_budget_request_id)` (index `uq_send_budget_requests_gateway_budget_request`)
 - Unique `((true))` where `(approved_at IS NULL) AND (expired_at IS NULL)` (index `uq_send_budget_requests_one_pending`): one pending request, platform-wide
 - `chk_send_budget_requests_amount_positive`: `amount_cents > 0`
 - `chk_send_budget_requests_outcome`: `(approved_at IS NULL) OR (expired_at IS NULL)`: a request ends one way
@@ -1440,9 +1440,9 @@ A payer's dispute that CHIP charged back (#916), one row per CHIP payment. The o
 | column                     | data_type           | required / optional                   | usage / purpose                                          | visibility |
 | -------------------------- | ------------------- | ------------------------------------- | -------------------------------------------------------- | --- |
 | `id`                       | `integer`           | generated (identity)                  | Chargeback id; only in platform admins' chargeback URL (CHIP has its own ids), so not a `uuid`. | private |
-| `chip_payment_id`          | `varchar(255)`      | required                              | CHIP payment id of the chargeback.                       | private |
-| `reversal_chip_payment_id` | `varchar(255)`      | optional                              | CHIP payment id of the reversal, if the dispute was won. | private |
-| `chip_purchase_id`         | `varchar(255)`      | required                              | CHIP purchase that was disputed.                         | private |
+| `gateway_chargeback_id`          | `varchar(255)`      | required                              | CHIP payment id of the chargeback.                       | private |
+| `gateway_reversal_id` | `varchar(255)`      | optional                              | CHIP payment id of the reversal, if the dispute was won. | private |
+| `gateway_transaction_id`         | `varchar(255)`      | required                              | CHIP purchase that was disputed.                         | private |
 | `tournament_id`            | `uuid`              | required                              | The tournament.                                          | private |
 | `checkout_attempt_id`      | `uuid`              | required                              | The disputed registration purchase.                      | private |
 | `amount_cents`             | `integer`           | required                              | Amount charged back.                                     | private |
@@ -1458,8 +1458,8 @@ Constraints on `chargebacks`:
 - Foreign key `checkout_attempt_id` → `checkout_attempts(id)`, on delete restrict
 - Foreign key `resolved_by` → `users(id)`, on delete set null
 - Foreign key `tournament_id` → `tournaments(id)`, on delete restrict
-- Unique `(chip_payment_id)` (`uq_chargebacks_chip_payment_id`)
-- Unique `(reversal_chip_payment_id)` (`uq_chargebacks_reversal_chip_payment_id`)
+- Unique `(gateway_chargeback_id)` (`uq_chargebacks_gateway_chargeback_id`)
+- Unique `(gateway_reversal_id)` (`uq_chargebacks_gateway_reversal_id`)
 - `chk_chargebacks_amount_positive`: `amount_cents > 0`
 - `chk_chargebacks_resolved_by`: `(resolved_by IS NULL) OR (resolved_at IS NOT NULL)`
 - `chk_chargebacks_resolved_shape`: `(status = 'open') = (resolved_at IS NULL)`
@@ -1732,7 +1732,7 @@ Constraints on `bug_reports`:
 | `pricing_plan`                      | `standard`, `sports_body`                                                                                                 |
 | `prize_item`                        | `trophy`, `medal`, `certificate`, `other`                                                                                 |
 | `refund_outcome`                    | `processing`, `completed`, `failed` |
-| `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment`, `overcharged`                             |
+| `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `gateway_dashboard`, `duplicate_payment`, `overcharged`                             |
 | `registration_cancellation_reason`  | `payment_failed`, `payment_expired`, `checkout_superseded` (`payment_failed` added for the old `failed_payment` status; `rescheduled_refund` dropped, `withdrawn` says it) |
 | `registration_status`               | `pending_payment`, `confirmed`, `cancelled`, `withdrawn` (`failed_payment` and `cancelled_payment` merged into `cancelled`) |
 | `reschedule_choice`                 | `keep`, `refund`                                                                                                          |
@@ -1820,7 +1820,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `audit_logs` | `idx_audit_logs_changed_by` | drop | Same; the account purge that sets `changed_by` NULL is a daily job |
 | `audit_logs` | `idx_audit_logs_created_at` | drop | Read by the daily prune, which can afford a scan |
 | `audit_logs` | `idx_audit_logs_table_created` | drop | Same |
-| `checkout_attempts` | `idx_checkout_attempts_chip_purchase` | keep as `uq_checkout_attempts_chip_purchase` | One attempt per CHIP purchase, so a webhook settles exactly one |
+| `checkout_attempts` | `idx_checkout_attempts_chip_purchase` | keep as `uq_checkout_attempts_gateway_transaction` | One attempt per CHIP purchase, so a webhook settles exactly one |
 | `checkout_attempts` | `idx_checkout_attempts_tournament_status` | drop | Per-tournament reads can scan while purchases are few |
 | `checkout_attempts` | `idx_checkout_attempts_payer` | drop | A payer's own history; the restrict check on account delete runs only in the purge |
 | `payments` | `idx_payments_registration` | drop | `registrations.current_payment_id` points at the current line; older lines are read rarely |
@@ -1833,7 +1833,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `refunds` | `idx_refunds_checkout_refund` | new | The refunds of a `checkout_refunds` row (#1258) |
 | `checkout_refunds` | `idx_checkout_refunds_checkout_attempt` | new | A checkout's refunds: grouping, and matching CHIP's events (#1258) |
 | `refunds` | `idx_refunds_chip_refund_id` | drop | Refunds happen only on a cancellation or a date change, so the table stays small |
-| `payouts` | `uniq_payouts_chip_send_instruction` | keep as `uq_payouts_chip_send_instruction` | One payout per CHIP Send instruction, so a webhook settles exactly one |
+| `payouts` | `uniq_payouts_chip_send_instruction` | keep as `uq_payouts_gateway_payout` | One payout per CHIP Send instruction, so a webhook settles exactly one |
 | `payouts` | `uniq_early_payout_seq_per_tournament` | replace with `uq_early_payout_requests_seq` | Early requests move to `early_payout_requests`, and the two-slot cap goes with them |
 | `payouts` | `uniq_live_early_payout_per_tournament` | replace with `uq_early_payout_requests_one_pending` and `uq_payouts_live_early_per_tournament` | It covered both a request awaiting review and an early payout in flight; each table now holds its half |
 | `payouts` | `uniq_automatic_payout_per_tournament` | keep as `uq_payouts_automatic_per_tournament` | One automatic payout in progress per tournament; `queue_payout`'s `ON CONFLICT` targets it. `kind = 'automatic'` becomes `early_payout_request_id IS NULL` |
@@ -1849,7 +1849,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `prize_returns` (table removed) | `idx_prize_returns_open` | drop | Table removed |
 | `prize_returns` (table removed) | `uniq_prize_return_chip_refund` | drop | Table removed |
 | `chargebacks` | `idx_chargebacks_tournament` | drop | Chargebacks are rare |
-| `chargebacks` | `idx_chargebacks_purchase` | drop | Rare; the webhook finds a dispute by `uq_chargebacks_chip_payment_id` |
+| `chargebacks` | `idx_chargebacks_purchase` | drop | Rare; the webhook finds a dispute by `uq_chargebacks_gateway_chargeback_id` |
 | `prize_awards` (table removed) | `uniq_prize_awards_chip_send_instruction` | drop | Table removed: no prize money goes through the platform |
 | `prize_awards` (table removed) | `uniq_live_prize_award` | drop | Table removed |
 | `prize_awards` (table removed) | `idx_prize_awards_tournament` | drop | Table removed |

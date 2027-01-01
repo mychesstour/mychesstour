@@ -9,7 +9,7 @@ export interface BankNameReview {
   expected_name: string;
   expected_is_registered_name: boolean;
   account_holder: string;
-  chip_bank_holder_name: string | null;
+  gateway_bank_holder_name: string | null;
   bank_name: string;
   account_number_last4: string;
   status: BankAccountStatus;
@@ -28,7 +28,7 @@ const LIMIT = 100;
 const DECIDED_SHOWN = 20;
 
 const COMMON = `id, bank_name, account_holder, account_number,
-  chip_bank_holder_name, status, is_active, created_at,
+  gateway_bank_holder_name, status, is_active, created_at,
   reviewed_at, review_note`;
 
 const ACTIVE_IN_REVIEW_OR_DECIDED =

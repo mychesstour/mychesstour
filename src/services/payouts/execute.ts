@@ -1,18 +1,10 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import {
-  ChipSendError,
-  chipSendAmountToCents,
-  chipSendOutcome,
-  createChipSendInstruction,
-  getChipSendAccounts,
-  toChipSendDescription,
-} from "@/services/chip/send";
-import { CHIP_SEND_FEE_CENTS, MIN_PAYOUT_CENTS } from "./constants";
+import { GatewayError } from "@/services/gateway/errors";
+import { getPayoutAccount, sendPayout } from "@/services/gateway/payouts";
+import { MIN_PAYOUT_CENTS, PAYOUT_FEE_CENTS } from "./constants";
 import {
   describeDbError,
   describeSendError as describeError,
-  isRefusedBeforeSending,
-  isRetryableStatus,
   redactDigits,
 } from "./send-errors";
 import { settlePayout } from "./settle";
@@ -34,13 +26,13 @@ interface PayoutRow {
   amount_cents: number;
   status: string;
   processed_at: string | null;
-  chip_send_instruction_id: number | null;
+  gateway_payout_id: number | null;
   tournament: { name: string | null } | null;
   recipient: { email: string | null } | null;
   bank: {
     is_active: boolean;
     status: string;
-    chip_bank_account_id: number | null;
+    gateway_bank_account_id: number | null;
   } | null;
 }
 
@@ -50,7 +42,7 @@ async function releaseClaim(payoutId: string): Promise<void> {
     .update({ status: "pending" })
     .eq("id", payoutId)
     .eq("status", "processing")
-    .is("chip_send_instruction_id", null)
+    .is("gateway_payout_id", null)
     .is("processed_at", null);
   if (error) {
     console.error(
@@ -77,7 +69,7 @@ async function failPayout(
 
   const { error } = await settlePayout({
     payoutId,
-    chipSendInstructionId: instructionId,
+    gatewayPayoutId: instructionId,
     paid: false,
     failureReason: reason,
   });
@@ -122,10 +114,10 @@ async function execute(
   const { data, error } = await supabaseAdmin
     .from("payouts")
     .select(
-      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, chip_send_instruction_id,
+      `id, tournament_id, recipient_org_id, amount_cents, status, processed_at, gateway_payout_id,
        tournament:tournaments(name),
        recipient:organizations!payouts_recipient_org_id_fkey(email),
-       bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(is_active, status, chip_bank_account_id)`,
+       bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(is_active, status, gateway_bank_account_id)`,
     )
     .eq("id", payoutId)
     .maybeSingle();
@@ -142,7 +134,7 @@ async function execute(
   }
 
   const claimed =
-    payout.status === "processing" && payout.chip_send_instruction_id === null;
+    payout.status === "processing" && payout.gateway_payout_id === null;
   if (
     payout.processed_at ||
     (payout.status !== "pending" && !claimed)
@@ -154,9 +146,9 @@ async function execute(
   }
 
   if (claimed) {
-    const chipBankAccountId = payout.bank?.chip_bank_account_id;
+    const gatewayBankAccountId = payout.bank?.gateway_bank_account_id;
     const recipientEmail = payout.recipient?.email;
-    if (!chipBankAccountId || !recipientEmail) {
+    if (!gatewayBankAccountId || !recipientEmail) {
       console.error(
         `Payout ${payoutId}: claimed for sending but its bank account or email is gone; left processing`,
       );
@@ -165,7 +157,7 @@ async function execute(
     console.info(`Payout ${payoutId}: resuming an earlier send`);
     return send(
       payout,
-      chipBankAccountId,
+      gatewayBankAccountId,
       recipientEmail,
       payout.amount_cents,
       short,
@@ -211,12 +203,12 @@ async function execute(
     !bank ||
     !bank.is_active ||
     bank.status !== "verified" ||
-    bank.chip_bank_account_id === null
+    bank.gateway_bank_account_id === null
   ) {
     return failPayout(payoutId, "bank_account_not_verified", {
       detail: !bank
         ? "no bank account on the payout"
-        : `bank account active=${bank.is_active}, status=${bank.status}, chip id ${bank.chip_bank_account_id ?? "none"}`,
+        : `bank account active=${bank.is_active}, status=${bank.status}, gateway id ${bank.gateway_bank_account_id ?? "none"}`,
     });
   }
 
@@ -260,26 +252,25 @@ async function execute(
     return "error";
   }
 
-  let accounts;
+  let account;
   try {
-    accounts = await getChipSendAccounts();
+    account = await getPayoutAccount();
   } catch (err) {
     console.error(
-      `Payout ${payoutId}: could not read the CHIP Send balance; left pending`,
+      `Payout ${payoutId}: could not read the payout balance; left pending`,
       describeError(err),
     );
     return "error";
   }
-  const account = accounts.results.find((a) => a.currency === "MYR");
   if (!account) {
-    console.error(`Payout ${payoutId}: no MYR CHIP Send account; left pending`);
+    console.error(`Payout ${payoutId}: no MYR payout account; left pending`);
     return "error";
   }
-  const balanceCents = Math.round(account.current_balance * 100);
-  const neededCents = amountCents + CHIP_SEND_FEE_CENTS;
+  const { balanceCents } = account;
+  const neededCents = amountCents + PAYOUT_FEE_CENTS;
   if (balanceCents < neededCents) {
     console.warn(
-      `Payout ${payoutId}: CHIP Send balance ${balanceCents} cents is below the ${amountCents} cents payout plus ${CHIP_SEND_FEE_CENTS} cents fee`,
+      `Payout ${payoutId}: payout balance ${balanceCents} cents is below the ${amountCents} cents payout plus ${PAYOUT_FEE_CENTS} cents fee`,
     );
     return awaitBudget(payoutId, short);
   }
@@ -306,7 +297,7 @@ async function execute(
 
   return send(
     payout,
-    bank.chip_bank_account_id,
+    bank.gateway_bank_account_id,
     recipientEmail,
     amountCents,
     short,
@@ -315,48 +306,45 @@ async function execute(
 
 async function send(
   payout: PayoutRow,
-  chipBankAccountId: number,
+  gatewayBankAccountId: number,
   recipientEmail: string,
   amountCents: number,
   short: string[] | undefined,
 ): Promise<ExecutePayoutResult> {
   const payoutId = payout.id;
-  let instruction;
+  let sent;
   try {
-    instruction = await createChipSendInstruction({
-      bank_account_id: chipBankAccountId,
-      amountCents,
-      description: toChipSendDescription(
-        `MY Chess Tour - ${payout.tournament?.name ?? "tournament payout"}`,
-      ),
-      email: recipientEmail,
+    sent = await sendPayout({
       reference: payoutId,
-      send_recipient_receipt: true,
+      bankAccountId: gatewayBankAccountId,
+      amountCents,
+      email: recipientEmail,
+      description: `MY Chess Tour - ${payout.tournament?.name ?? "tournament payout"}`,
     });
   } catch (err) {
-    if (err instanceof ChipSendError) {
-      if (err.insufficientBalance) {
+    if (err instanceof GatewayError) {
+      if (err.kind === "insufficient_balance") {
         console.warn(
-          `Payout ${payoutId}: CHIP refused the send for insufficient balance`,
+          `Payout ${payoutId}: the gateway refused the send for insufficient balance`,
           describeError(err),
         );
         await releaseClaim(payoutId);
         return awaitBudget(payoutId, short);
       }
-      if (!isRetryableStatus(err.status)) {
+      if (err.kind === "refused") {
         return failPayout(
           payoutId,
-          `chip_send_${err.status}: ${redactDigits(err.body)}`.slice(0, 500),
+          `gateway_${err.status}: ${redactDigits(err.body)}`.slice(0, 500),
         );
       }
-      if (isRefusedBeforeSending(err.status)) {
-        console.error(`Payout ${payoutId}: CHIP refused the send; left pending`, describeError(err));
+      if (err.kind === "not_sent") {
+        console.error(`Payout ${payoutId}: the gateway refused the send; left pending`, describeError(err));
         await releaseClaim(payoutId);
         return "error";
       }
     }
     console.error(
-      `Payout ${payoutId}: CHIP send may not have gone through; left processing until a re-run confirms it`,
+      `Payout ${payoutId}: the send may not have gone through; left processing until a re-run confirms it`,
       describeError(err),
     );
     return "error";
@@ -364,44 +352,43 @@ async function send(
 
   const { error: persistError } = await supabaseAdmin
     .from("payouts")
-    .update({ chip_send_instruction_id: instruction.id, status: "processing" })
+    .update({ gateway_payout_id: sent.id, status: "processing" })
     .eq("id", payoutId)
     .is("processed_at", null);
   if (persistError) {
     console.error(
-      `Payout ${payoutId}: failed to persist instruction ${instruction.id}`,
+      `Payout ${payoutId}: failed to persist instruction ${sent.id}`,
       describeDbError(persistError),
     );
   }
 
-  const outcome = chipSendOutcome(instruction.state);
-  if (outcome === "pending") {
+  if (sent.outcome === "pending") {
     console.info(
-      `Payout ${payoutId}: sent as instruction ${instruction.id} (state ${instruction.state}); waiting for the webhook`,
+      `Payout ${payoutId}: sent as instruction ${sent.id} (state ${sent.rawStatus}); waiting for the webhook`,
     );
     return "sent";
   }
 
-  if (outcome === "failed") {
-    return failPayout(payoutId, `send_instruction_${instruction.state}`, {
-      instructionId: instruction.id,
+  if (sent.outcome === "failed") {
+    return failPayout(payoutId, sent.failureReason, {
+      instructionId: sent.id,
     });
   }
 
   const { error: settleError } = await settlePayout({
     payoutId,
-    chipSendInstructionId: instruction.id,
+    gatewayPayoutId: sent.id,
     paid: true,
-    amountCents: chipSendAmountToCents(instruction.amount) ?? amountCents,
-    receiptUrl: instruction.receipt_url,
+    amountCents: sent.amountCents ?? amountCents,
+    receiptUrl: sent.receiptUrl,
   });
   if (settleError) {
     console.error(
-      `Payout ${payoutId}: instruction ${instruction.id} completed but settle_payout failed`,
+      `Payout ${payoutId}: instruction ${sent.id} completed but settle_payout failed`,
       describeDbError(settleError),
     );
     return "sent";
   }
-  console.info(`Payout ${payoutId}: paid as instruction ${instruction.id}`);
+  console.info(`Payout ${payoutId}: paid as instruction ${sent.id}`);
   return "paid";
 }

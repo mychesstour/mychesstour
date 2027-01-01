@@ -76,7 +76,7 @@ describe("POST /api/v1/admin/refunds/[id]/refire", () => {
     expect(mockFire).not.toHaveBeenCalled();
   });
 
-  it("re-fires with the CHIP check first and reports what happened", async () => {
+  it("re-fires with the gateway check first and reports what happened", async () => {
     mockFire.mockResolvedValue("reconciled");
     const res = await refire();
     expect(res.status).toBe(200);

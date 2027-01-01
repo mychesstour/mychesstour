@@ -450,7 +450,7 @@ export default function ApplicationDetailClient({
               <DetailRow label="Bank's Holder Name">
                 <BankHolderNameCheck
                   bankHolderName={
-                    application.bank_account.chip_bank_holder_name
+                    application.bank_account.gateway_bank_holder_name
                   }
                   check={application.bank_account.name_check}
                   underReview={
@@ -490,7 +490,7 @@ export default function ApplicationDetailClient({
               {application.bank_account.waiting && (
                 <DetailRow label="Waiting">
                   {application.bank_account.waiting},{" "}
-                  {application.bank_account.registered_with_chip
+                  {application.bank_account.registered_with_gateway
                     ? "registered with CHIP, no verdict yet"
                     : "not registered with CHIP yet"}
                 </DetailRow>
@@ -500,7 +500,9 @@ export default function ApplicationDetailClient({
                   <div className="pt-2">
                     <RetryRegistrationButton
                       bankAccountId={application.bank_account.id}
-                      registered={application.bank_account.registered_with_chip}
+                      registered={
+                        application.bank_account.registered_with_gateway
+                      }
                     />
                   </div>
                 )}

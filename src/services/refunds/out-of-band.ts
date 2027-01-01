@@ -22,13 +22,13 @@ type OutOfBandResult =
 
 export async function recordOutOfBandRefund(
   purchaseId: string,
-  chipRefundId: string,
+  gatewayRefundId: string,
   amountCents: number | null,
   gatewayFeeCents: number | null = null,
 ): Promise<OutOfBandResult | { error: unknown }> {
   const { data, error } = await supabaseAdmin.rpc("record_out_of_band_refund", {
-    p_chip_purchase_id: purchaseId,
-    p_chip_refund_id: chipRefundId,
+    p_gateway_transaction_id: purchaseId,
+    p_gateway_refund_id: gatewayRefundId,
     p_amount_cents: amountCents as number,
     p_gateway_fee_cents: gatewayFeeCents,
   });
@@ -41,7 +41,7 @@ export async function recordOutOfBandRefund(
         result.tournament_id,
         "out_of_band_refund",
         result.amount_cents,
-        `CHIP refund ${chipRefundId} on purchase ${purchaseId}, booked against ${result.registration_ids.length} registration(s).`,
+        `CHIP refund ${gatewayRefundId} on purchase ${purchaseId}, booked against ${result.registration_ids.length} registration(s).`,
       ),
     );
   } else if (result.reason === "unmatched" && result.tournament_id) {
@@ -51,7 +51,7 @@ export async function recordOutOfBandRefund(
         tournamentId,
         "out_of_band_refund_unmatched",
         amountCents ?? 0,
-        `CHIP refund ${chipRefundId} on purchase ${purchaseId}. The purchase still had ${formatRinggit(result.refundable_cents ?? 0)} left to refund.`,
+        `CHIP refund ${gatewayRefundId} on purchase ${purchaseId}. The purchase still had ${formatRinggit(result.refundable_cents ?? 0)} left to refund.`,
       ),
     );
   }

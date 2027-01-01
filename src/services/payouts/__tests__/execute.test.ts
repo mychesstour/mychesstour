@@ -6,8 +6,8 @@ const {
   tables,
   updates,
   isCalls,
-  mockAccounts,
-  mockCreate,
+  mockAccount,
+  mockSend,
   mockTopUp,
   mockSettle,
 } = vi.hoisted(() => {
@@ -45,8 +45,8 @@ const {
     isCalls,
     mockFrom: vi.fn((table: string) => makeBuilder(table)),
     mockRpc: vi.fn(),
-    mockAccounts: vi.fn(),
-    mockCreate: vi.fn(),
+    mockAccount: vi.fn(),
+    mockSend: vi.fn(),
     mockTopUp: vi.fn(),
     mockSettle: vi.fn(),
   };
@@ -56,19 +56,16 @@ vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
-vi.mock("@/services/chip/send", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/services/chip/send")>();
-  return {
-    ...actual,
-    getChipSendAccounts: mockAccounts,
-    createChipSendInstruction: mockCreate,
-  };
-});
+vi.mock("@/services/gateway/payouts", () => ({
+  getPayoutAccount: mockAccount,
+  sendPayout: mockSend,
+}));
 
 vi.mock("../settle", () => ({ settlePayout: mockSettle }));
 vi.mock("../send-budget", () => ({ topUpSendBudget: mockTopUp }));
 
-import { ChipSendError } from "@/services/chip/send";
+import { GatewayError } from "@/services/gateway/errors";
+import type { GatewayPayout } from "@/services/gateway/payouts";
 import { executePayout } from "../execute";
 
 const ID = "11111111-1111-4111-8111-111111111111";
@@ -81,11 +78,11 @@ function payout(overrides: Record<string, unknown> = {}) {
     amount_cents: 10000,
     status: "pending",
     processed_at: null,
-    chip_send_instruction_id: null,
+    gateway_payout_id: null,
     send_budget_request_id: null,
     tournament: { name: "KL Open" },
     recipient: { email: "org@x.test" },
-    bank: { is_active: true, status: "verified", chip_bank_account_id: 42 },
+    bank: { is_active: true, status: "verified", gateway_bank_account_id: 42 },
     ...overrides,
   };
 }
@@ -122,18 +119,22 @@ const claimCalls = () =>
   mockRpc.mock.calls.filter(([name]) => name === "claim_payout_send");
 const released = () => updates.some((u) => u.status === "pending");
 
-function instruction(overrides: Record<string, unknown> = {}) {
+function transfer(overrides: Partial<GatewayPayout> = {}): GatewayPayout {
   return {
     id: 8,
-    amount: "100.00",
-    state: "received",
-    receipt_url: "https://chip.test/r/8",
+    outcome: "pending",
+    rawStatus: "received",
+    amountCents: 10000,
+    receiptUrl: "https://gateway.test/r/8",
+    failureReason: "send_instruction_received",
     ...overrides,
   };
 }
 
 const balance = (ringgit: number) => ({
-  results: [{ currency: "MYR", current_balance: ringgit }],
+  balanceCents: Math.round(ringgit * 100),
+  movableCents: 0,
+  verificationFeeCents: 100,
 });
 
 beforeEach(() => {
@@ -142,8 +143,8 @@ beforeEach(() => {
   updates.length = 0;
   isCalls.length = 0;
   givenRpc();
-  mockAccounts.mockResolvedValue(balance(1000));
-  mockCreate.mockResolvedValue(instruction());
+  mockAccount.mockResolvedValue(balance(1000));
+  mockSend.mockResolvedValue(transfer());
   mockSettle.mockResolvedValue({ error: null, settled: true });
   mockTopUp.mockResolvedValue({ short: 1, outcome: "requested", requested_cents: 10100 });
   vi.spyOn(console, "error").mockImplementation(() => {});
@@ -154,11 +155,11 @@ beforeEach(() => {
 describe("nothing to do", () => {
   it.each([
     ["already settled", { processed_at: "2026-11-01T00:00:00Z" }],
-    ["already in flight", { status: "processing", chip_send_instruction_id: 8 }],
+    ["already in flight", { status: "processing", gateway_payout_id: 8 }],
   ])("skips a payout that is %s", async (_label, overrides) => {
     givenPayout(overrides);
     expect(await executePayout(ID)).toBe("skipped");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
@@ -172,9 +173,9 @@ describe("nothing to do", () => {
     expect(await executePayout(ID)).toBe("error");
   });
 
-  it("never throws, even when CHIP blows up unexpectedly", async () => {
+  it("never throws, even when the gateway blows up unexpectedly", async () => {
     givenPayout();
-    mockAccounts.mockRejectedValue(new Error("socket hang up"));
+    mockAccount.mockRejectedValue(new Error("socket hang up"));
     await expect(executePayout(ID)).resolves.toBe("error");
     expect(mockSettle).not.toHaveBeenCalled();
   });
@@ -188,7 +189,7 @@ describe("blocks", () => {
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({ paid: false, failureReason: "tournament_cancelled" }),
     );
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it.each(["cancellation_pending", "refund_pending"])(
@@ -198,7 +199,7 @@ describe("blocks", () => {
       givenRpc({ blocked });
       expect(await executePayout(ID)).toBe("blocked");
       expect(mockSettle).not.toHaveBeenCalled();
-      expect(mockCreate).not.toHaveBeenCalled();
+      expect(mockSend).not.toHaveBeenCalled();
     },
   );
 
@@ -212,12 +213,12 @@ describe("blocks", () => {
         p_org_id: "org-1",
       });
       expect(mockSettle).not.toHaveBeenCalled();
-      expect(mockCreate).not.toHaveBeenCalled();
+      expect(mockSend).not.toHaveBeenCalled();
     },
   );
 
   it("leaves a lapsed bank account to the snapshotted-account check", async () => {
-    givenPayout({ bank: { is_active: false, status: "verified", chip_bank_account_id: 42 } });
+    givenPayout({ bank: { is_active: false, status: "verified", gateway_bank_account_id: 42 } });
     givenRpc({ problem: "bank_account_not_verified" });
     expect(await executePayout(ID)).toBe("failed");
     expect(mockSettle).toHaveBeenCalledWith(
@@ -235,14 +236,14 @@ describe("blocks", () => {
       ),
     );
     expect(await executePayout(ID)).toBe("error");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
   it.each([
-    ["superseded", { is_active: false, status: "verified", chip_bank_account_id: 42 }],
-    ["unverified", { is_active: true, status: "pending", chip_bank_account_id: 42 }],
-    ["unregistered", { is_active: true, status: "verified", chip_bank_account_id: null }],
+    ["superseded", { is_active: false, status: "verified", gateway_bank_account_id: 42 }],
+    ["unverified", { is_active: true, status: "pending", gateway_bank_account_id: 42 }],
+    ["unregistered", { is_active: true, status: "verified", gateway_bank_account_id: null }],
     ["missing", null],
   ])("refuses to pay a %s bank account", async (_label, bank) => {
     givenPayout({ bank });
@@ -250,7 +251,7 @@ describe("blocks", () => {
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({ failureReason: "bank_account_not_verified" }),
     );
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
   });
 });
 
@@ -269,7 +270,7 @@ describe("amount", () => {
     givenRpc({ available: 6000 });
     await executePayout(ID);
     expect(updates[0]).toEqual({ amount_cents: 6000 });
-    expect(mockCreate).toHaveBeenCalledWith(
+    expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ amountCents: 6000 }),
     );
   });
@@ -278,12 +279,12 @@ describe("amount", () => {
     givenPayout({ amount_cents: 4000 });
     givenRpc({ available: 10000 });
     await executePayout(ID);
-    expect(mockCreate).toHaveBeenCalledWith(
+    expect(mockSend).toHaveBeenCalledWith(
       expect.objectContaining({ amountCents: 4000 }),
     );
   });
 
-  it("fails below the minimum, without calling CHIP", async () => {
+  it("fails below the minimum, without calling the gateway", async () => {
     givenPayout();
     givenRpc({ available: 999 });
     expect(await executePayout(ID)).toBe("failed");
@@ -293,38 +294,38 @@ describe("amount", () => {
         failureReason: "insufficient_available_balance",
       }),
     );
-    expect(mockAccounts).not.toHaveBeenCalled();
+    expect(mockAccount).not.toHaveBeenCalled();
   });
 });
 
 describe("awaiting budget", () => {
   it("requests budget and leaves the row pending when the balance is short", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(99.99));
+    mockAccount.mockResolvedValue(balance(99.99));
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockTopUp).toHaveBeenCalledWith([ID], { includeParked: true });
     expect(released()).toBe(false);
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
   it("requests budget when the balance covers the payout but not the fee", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(100.99));
+    mockAccount.mockResolvedValue(balance(100.99));
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockTopUp).toHaveBeenCalledWith([ID], { includeParked: true });
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it("sends when the balance exactly covers the payout and the fee", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(101));
+    mockAccount.mockResolvedValue(balance(101));
     expect(await executePayout(ID)).toBe("sent");
   });
 
   it("leaves the top-up to the daily run, which covers every short payout at once", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(1));
+    mockAccount.mockResolvedValue(balance(1));
     const short: string[] = ["earlier"];
     expect(await executePayout(ID, { short })).toBe("awaiting_budget");
     expect(short).toEqual(["earlier", ID]);
@@ -333,25 +334,17 @@ describe("awaiting budget", () => {
 
   it("does not burn the row when the budget can't be requested", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(1));
+    mockAccount.mockResolvedValue(balance(1));
     mockTopUp.mockResolvedValue({ short: 1, outcome: "unknown", requested_cents: null });
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["the documented 403", new ChipSendError(403, "Insufficient balance", true)],
-    [
-      "the sandbox's 400",
-      new ChipSendError(
-        400,
-        '{"message":"Balance not enough. Please increase your Send Limit","code":400,"data":{}}',
-        true,
-      ),
-    ],
-  ])("parks the payout on %s from create-send-instruction", async (_label, err) => {
+  it("parks the payout when the gateway refuses it for balance", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(err);
+    mockSend.mockRejectedValue(
+      new GatewayError("insufficient_balance", 403, "Insufficient balance"),
+    );
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(mockTopUp).toHaveBeenCalledWith([ID], { includeParked: true });
     expect(mockSettle).not.toHaveBeenCalled();
@@ -362,34 +355,19 @@ describe("sending", () => {
   it("sends with the row id as the idempotent reference", async () => {
     givenPayout();
     await executePayout(ID);
-    expect(mockCreate).toHaveBeenCalledWith({
-      bank_account_id: 42,
-      amountCents: 10000,
-      description: "MY Chess Tour - KL Open",
-      email: "org@x.test",
+    expect(mockSend).toHaveBeenCalledWith({
       reference: ID,
-      send_recipient_receipt: true,
+      bankAccountId: 42,
+      amountCents: 10000,
+      email: "org@x.test",
+      description: "MY Chess Tour - KL Open",
     });
-  });
-
-  it("keeps the description within CHIP's 140 characters", async () => {
-    givenPayout({ tournament: { name: "x".repeat(300) } });
-    await executePayout(ID);
-    expect(mockCreate.mock.calls[0][0].description).toHaveLength(140);
-  });
-
-  it("sends only characters CHIP accepts, whatever the tournament is called", async () => {
-    givenPayout({ tournament: { name: "Penang's Rapid & Blitz: Kejohanan #3 – Café" } });
-    await executePayout(ID);
-    const description = mockCreate.mock.calls[0][0].description as string;
-    expect(description).toMatch(/^[A-Za-z0-9 ._\-/@()]+$/);
-    expect(description).toBe("MY Chess Tour - Penangs Rapid Blitz Kejohanan 3 Cafe");
   });
 
   it("still says what the transfer is when the tournament has no name", async () => {
     givenPayout({ tournament: null });
     await executePayout(ID);
-    expect(mockCreate.mock.calls[0][0].description).toBe(
+    expect(mockSend.mock.calls[0][0].description).toBe(
       "MY Chess Tour - tournament payout",
     );
   });
@@ -398,7 +376,7 @@ describe("sending", () => {
     givenPayout();
     expect(await executePayout(ID)).toBe("sent");
     expect(updates).toContainEqual({
-      chip_send_instruction_id: 8,
+      gateway_payout_id: 8,
       status: "processing",
     });
     expect(mockSettle).not.toHaveBeenCalled();
@@ -410,29 +388,44 @@ describe("sending", () => {
     expect(isCalls).toContainEqual(["processed_at", null]);
   });
 
-  it("settles a synchronous completion straight away, at CHIP's amount", async () => {
+  it("settles a synchronous completion straight away, at the gateway's amount", async () => {
     givenPayout();
-    mockCreate.mockResolvedValue(
-      instruction({ state: "completed", amount: "99.50" }),
+    mockSend.mockResolvedValue(
+      transfer({ outcome: "completed", amountCents: 9950 }),
     );
     expect(await executePayout(ID)).toBe("paid");
     expect(mockSettle).toHaveBeenCalledWith({
       payoutId: ID,
-      chipSendInstructionId: 8,
+      gatewayPayoutId: 8,
       paid: true,
       amountCents: 9950,
-      receiptUrl: "https://chip.test/r/8",
+      receiptUrl: "https://gateway.test/r/8",
     });
+  });
+
+  it("books the amount it asked for when the gateway doesn't say", async () => {
+    givenPayout();
+    mockSend.mockResolvedValue(
+      transfer({ outcome: "completed", amountCents: null }),
+    );
+    expect(await executePayout(ID)).toBe("paid");
+    expect(mockSettle).toHaveBeenCalledWith(
+      expect.objectContaining({ amountCents: 10000 }),
+    );
   });
 
   it("settles a synchronous rejection as failed", async () => {
     givenPayout();
-    mockCreate.mockResolvedValue(instruction({ state: "rejected" }));
+    mockSend.mockResolvedValue(transfer({
+        outcome: "failed",
+        failureReason: "send_instruction_rejected",
+      }),
+   );
     expect(await executePayout(ID)).toBe("failed");
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({
         paid: false,
-        chipSendInstructionId: 8,
+        gatewayPayoutId: 8,
         failureReason: "send_instruction_rejected",
       }),
     );
@@ -440,7 +433,7 @@ describe("sending", () => {
 
   it("does not call a completed transfer failed if booking it hiccups", async () => {
     givenPayout();
-    mockCreate.mockResolvedValue(instruction({ state: "completed" }));
+    mockSend.mockResolvedValue(transfer({ outcome: "completed" }));
     mockSettle.mockResolvedValue({
       error: { message: "db down" },
       settled: false,
@@ -450,35 +443,27 @@ describe("sending", () => {
 
   it("treats a rejected request as terminal, with digits redacted", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(
-      new ChipSendError(400, '{"message":"Bad account 514000001234"}'),
+    mockSend.mockRejectedValue(
+      new GatewayError("refused", 400, '{"message":"Bad account 514000001234"}'),
     );
     expect(await executePayout(ID)).toBe("failed");
     const reason = mockSettle.mock.calls[0][0].failureReason as string;
-    expect(reason).toContain("chip_send_400");
+    expect(reason).toContain("gateway_400");
     expect(reason).not.toContain("514000001234");
   });
 
-  it.each([
-    ["401 (our credentials or clock)", 401],
-    ["403 (our IP isn't on CHIP's allowlist)", 403],
-    ["429 (rate limit)", 429],
-  ])("hands the claim back on %s, since CHIP created nothing", async (_label, status) => {
+  it("hands the claim back when nothing was sent", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(new ChipSendError(status, "try later"));
+    mockSend.mockRejectedValue(new GatewayError("not_sent", 429, "try later"));
     expect(await executePayout(ID)).toBe("error");
     expect(updates).toContainEqual({ status: "pending" });
-    expect(isCalls).toContainEqual(["chip_send_instruction_id", null]);
+    expect(isCalls).toContainEqual(["gateway_payout_id", null]);
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["408", 408],
-    ["500", 500],
-    ["503", 503],
-  ])("keeps the claim on %s, since CHIP may have taken it", async (_label, status) => {
+  it("keeps the claim when the gateway may have taken it", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(new ChipSendError(status, "try later"));
+    mockSend.mockRejectedValue(new GatewayError("unclear", 503, "try later"));
     expect(await executePayout(ID)).toBe("error");
     expect(released()).toBe(false);
     expect(mockSettle).not.toHaveBeenCalled();
@@ -486,7 +471,7 @@ describe("sending", () => {
 
   it("keeps the claim on a network failure", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(new TypeError("fetch failed"));
+    mockSend.mockRejectedValue(new TypeError("fetch failed"));
     expect(await executePayout(ID)).toBe("error");
     expect(released()).toBe(false);
     expect(mockSettle).not.toHaveBeenCalled();
@@ -495,13 +480,13 @@ describe("sending", () => {
   it("leaves the payout pending when the recipient has no email", async () => {
     givenPayout({ recipient: { email: null } });
     expect(await executePayout(ID)).toBe("error");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
 });
 
 describe("claiming", () => {
-  it("claims the row after its checks and before calling CHIP", async () => {
+  it("claims the row after its checks and before calling the gateway", async () => {
     givenPayout();
     const order: string[] = [];
     mockRpc.mockImplementation((name: string) => {
@@ -514,9 +499,9 @@ describe("claiming", () => {
             : { data: null, error: null },
       );
     });
-    mockCreate.mockImplementation(() => {
+    mockSend.mockImplementation(() => {
       order.push("create");
-      return Promise.resolve(instruction());
+      return Promise.resolve(transfer());
     });
     expect(await executePayout(ID)).toBe("sent");
     expect(order.slice(-2)).toEqual(["claim_payout_send", "create"]);
@@ -527,7 +512,7 @@ describe("claiming", () => {
     givenPayout();
     givenRpc({ claim: { data: "tournament_cancelled", error: null } });
     expect(await executePayout(ID)).toBe("failed");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).toHaveBeenCalledWith(
       expect.objectContaining({ paid: false, failureReason: "tournament_cancelled" }),
     );
@@ -537,7 +522,7 @@ describe("claiming", () => {
     givenPayout();
     givenRpc({ claim: { data: "cancellation_pending", error: null } });
     expect(await executePayout(ID)).toBe("blocked");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
 
@@ -545,27 +530,27 @@ describe("claiming", () => {
     givenPayout();
     givenRpc({ claim: { data: "not_claimable", error: null } });
     expect(await executePayout(ID)).toBe("skipped");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
   });
 
   it("does not send when the claim itself fails", async () => {
     givenPayout();
     givenRpc({ claim: { data: null, error: { code: "40P01", message: "deadlock" } } });
     expect(await executePayout(ID)).toBe("error");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(logged("error")).toContain("40P01: deadlock");
   });
 
   it("does not claim a payout parked on budget", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(1));
+    mockAccount.mockResolvedValue(balance(1));
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(claimCalls()).toHaveLength(0);
   });
 
-  it("hands the claim back when CHIP refuses for balance", async () => {
+  it("hands the claim back when the gateway refuses for balance", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(new ChipSendError(403, "forbidden", true));
+    mockSend.mockRejectedValue(new GatewayError("insufficient_balance", 403, "forbidden"));
     expect(await executePayout(ID)).toBe("awaiting_budget");
     expect(updates).toContainEqual({ status: "pending" });
   });
@@ -574,18 +559,18 @@ describe("claiming", () => {
     givenPayout({ status: "processing", amount_cents: 9000 });
     givenRpc({ blocked: "cancellation_pending" });
     expect(await executePayout(ID)).toBe("sent");
-    expect(mockCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ reference: ID, amountCents: 9000, bank_account_id: 42 }),
+    expect(mockSend).toHaveBeenCalledWith(
+      expect.objectContaining({ reference: ID, amountCents: 9000, bankAccountId: 42 }),
     );
     expect(mockRpc).not.toHaveBeenCalled();
-    expect(mockAccounts).not.toHaveBeenCalled();
-    expect(updates).toContainEqual({ chip_send_instruction_id: 8, status: "processing" });
+    expect(mockAccount).not.toHaveBeenCalled();
+    expect(updates).toContainEqual({ gateway_payout_id: 8, status: "processing" });
   });
 
   it("leaves a claimed row alone when it can no longer be sent anywhere", async () => {
     givenPayout({ status: "processing", recipient: { email: null } });
     expect(await executePayout(ID)).toBe("error");
-    expect(mockCreate).not.toHaveBeenCalled();
+    expect(mockSend).not.toHaveBeenCalled();
     expect(mockSettle).not.toHaveBeenCalled();
   });
 });
@@ -600,17 +585,17 @@ function logged(level: "error" | "warn" | "info"): string {
 describe("logging", () => {
   it("logs a terminal failure with its reason, digits redacted", async () => {
     givenPayout();
-    mockCreate.mockRejectedValue(
-      new ChipSendError(400, '{"message":"Bad account 514000001234"}'),
+    mockSend.mockRejectedValue(
+      new GatewayError("refused", 400, '{"message":"Bad account 514000001234"}'),
     );
     await executePayout(ID);
-    expect(logged("error")).toContain(`Payout ${ID}: failed (chip_send_400`);
+    expect(logged("error")).toContain(`Payout ${ID}: failed (gateway_400`);
     expect(logged("error")).not.toContain("514000001234");
   });
 
   it("logs why the bank account can't be paid", async () => {
     givenPayout({
-      bank: { is_active: false, status: "verified", chip_bank_account_id: 42 },
+      bank: { is_active: false, status: "verified", gateway_bank_account_id: 42 },
     });
     await executePayout(ID);
     expect(logged("error")).toContain("failed (bank_account_not_verified)");
@@ -627,7 +612,7 @@ describe("logging", () => {
 
   it("logs a payout parked on budget, with the balance", async () => {
     givenPayout();
-    mockAccounts.mockResolvedValue(balance(50));
+    mockAccount.mockResolvedValue(balance(50));
     await executePayout(ID);
     expect(logged("warn")).toContain(
       "balance 5000 cents is below the 10000 cents payout plus 100 cents fee",
@@ -636,10 +621,10 @@ describe("logging", () => {
 
   it("names a failed balance read instead of a generic error", async () => {
     givenPayout();
-    mockAccounts.mockRejectedValue(new ChipSendError(503, "maintenance"));
+    mockAccount.mockRejectedValue(new GatewayError("unclear", 503, "maintenance"));
     await executePayout(ID);
-    expect(logged("error")).toContain("could not read the CHIP Send balance");
-    expect(logged("error")).toContain("CHIP Send 503");
+    expect(logged("error")).toContain("could not read the payout balance");
+    expect(logged("error")).toContain("Gateway error 503");
   });
 
   it("includes the SQLSTATE of a database error", async () => {
@@ -649,7 +634,7 @@ describe("logging", () => {
   });
 
   it("logs a skipped payout's state", async () => {
-    givenPayout({ status: "processing", chip_send_instruction_id: 8 });
+    givenPayout({ status: "processing", gateway_payout_id: 8 });
     await executePayout(ID);
     expect(logged("info")).toContain("skipped (status processing");
   });

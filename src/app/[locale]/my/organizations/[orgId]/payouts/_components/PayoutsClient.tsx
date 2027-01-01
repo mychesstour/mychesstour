@@ -34,7 +34,7 @@ export interface PayoutHistoryItem {
   reason: string | null;
   review_note: string | null;
   failure_reason: string | null;
-  chip_receipt_url: string | null;
+  gateway_receipt_url: string | null;
   created_at: string;
   processed_at: string | null;
   is_beneficiary: boolean;
@@ -228,9 +228,9 @@ function HistoryRow({ payout: p }: { payout: PayoutHistoryItem }) {
       {p.failure_reason && (
         <p className="font-lato text-danger text-xs">{p.failure_reason}</p>
       )}
-      {p.chip_receipt_url && (
+      {p.gateway_receipt_url && (
         <a
-          href={p.chip_receipt_url}
+          href={p.gateway_receipt_url}
           target="_blank"
           rel="noreferrer"
           className="font-lato text-gold-bright text-xs hover:underline"

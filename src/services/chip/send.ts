@@ -301,6 +301,10 @@ export function chipSendOutcome(state?: string): ChipSendOutcome {
   return "pending";
 }
 
+export function chipSendFailureReason(state?: string): string {
+  return `send_instruction_${(state ?? "failed").toLowerCase()}`;
+}
+
 export type ChipBankAccountOutcome = "verified" | "rejected" | "pending";
 
 export function chipBankAccountOutcome(

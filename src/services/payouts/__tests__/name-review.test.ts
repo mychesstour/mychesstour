@@ -36,7 +36,7 @@ import { loadBankNameReviews } from "../name-review";
 
 const common = {
   bank_name: "Maybank",
-  chip_bank_holder_name: "SOMEONE ELSE",
+  gateway_bank_holder_name: "SOMEONE ELSE",
   is_active: true,
   reviewed_at: null,
   review_note: null,

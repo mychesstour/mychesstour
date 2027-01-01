@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { createChipPurchase } from "@/services/chip/chip";
-import type { PurchasesResponse } from "@/services/chip/interfaces/purchases-response";
+import { createPurchase } from "@/services/gateway/purchases";
 import { toTitleCase } from "@/app/[locale]/tournaments/utils";
 import {
   formatCalendarDateRange,
@@ -67,7 +66,7 @@ export function returnPathsFor(
   };
 }
 
-export function chipProductName(
+export function purchaseItemName(
   tournamentName: string,
   line: Pick<CheckoutLine, "participantName" | "feeTier">,
 ): string {
@@ -84,8 +83,6 @@ export function chipProductName(
     .join(" · ");
 }
 
-const CHIP_NOTES_MAX_LENGTH = 10_000;
-
 function oneLine(text: string | null): string {
   return (text ?? "")
     .split("\n")
@@ -94,7 +91,7 @@ function oneLine(text: string | null): string {
     .join(", ");
 }
 
-export function chipReceiptNotes(tournament: ReceiptTournament): string {
+export function purchaseNotes(tournament: ReceiptTournament): string {
   const dates = formatCalendarDateRange(
     tournament.start_date,
     tournament.end_date,
@@ -109,10 +106,7 @@ export function chipReceiptNotes(tournament: ReceiptTournament): string {
   ]
     .filter(Boolean)
     .join(", ");
-  return [dates, venue]
-    .filter(Boolean)
-    .join(" · ")
-    .slice(0, CHIP_NOTES_MAX_LENGTH);
+  return [dates, venue].filter(Boolean).join(" · ");
 }
 
 function itemsOf(checkout: StartedCheckout): CheckoutResponse["data"]["items"] {
@@ -165,32 +159,24 @@ export async function payForCheckout(
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000";
 
-  let purchase: PurchasesResponse;
+  let purchase: Awaited<ReturnType<typeof createPurchase>>;
   try {
-    purchase = await createChipPurchase({
-      purchase: {
-        currency: "MYR",
-        due_strict: true,
-        notes: chipReceiptNotes(tournament),
-        timezone: resolveTimeZone(tournament.timezone),
-        products: checkout.lines.map((line) => ({
-          name: chipProductName(tournament.name, line),
-          price: line.grossCents,
-          quantity: "1",
-        })),
-      },
-      client: payer.name
-        ? { email: payer.email, full_name: payer.name }
-        : { email: payer.email },
+    purchase = await createPurchase({
       reference: checkout.attemptId,
-      success_redirect: `${siteUrl}${returnTo.success}`,
-      failure_redirect: `${siteUrl}${returnTo.failure}`,
-      cancel_redirect: `${siteUrl}${returnTo.register}`,
-      send_receipt: true,
-      due: Math.floor(new Date(checkout.dueAt).getTime() / 1000),
+      items: checkout.lines.map((line) => ({
+        name: purchaseItemName(tournament.name, line),
+        priceCents: line.grossCents,
+      })),
+      notes: purchaseNotes(tournament),
+      timezone: resolveTimeZone(tournament.timezone),
+      payer,
+      dueAt: checkout.dueAt,
+      successUrl: `${siteUrl}${returnTo.success}`,
+      failureUrl: `${siteUrl}${returnTo.failure}`,
+      cancelUrl: `${siteUrl}${returnTo.register}`,
     });
   } catch (err) {
-    console.error("CHIP purchase creation failed:", err);
+    console.error("Purchase creation failed:", err);
     return NextResponse.json(
       {
         error: {
@@ -205,13 +191,13 @@ export async function payForCheckout(
   const { error: updateError } = await supabaseAdmin
     .from("checkout_attempts")
     .update({
-      chip_purchase_id: purchase.id,
-      checkout_url: purchase.checkout_url,
+      gateway_transaction_id: purchase.id,
+      checkout_url: purchase.checkoutUrl,
     })
     .eq("id", checkout.attemptId);
   if (updateError) {
     console.error(
-      "Failed to record the CHIP purchase for checkout attempt",
+      "Failed to record the purchase for checkout attempt",
       checkout.attemptId,
       updateError,
     );
@@ -219,7 +205,7 @@ export async function payForCheckout(
 
   return NextResponse.json<CheckoutResponse>(
     {
-      data: { checkout_url: purchase.checkout_url, items: itemsOf(checkout) },
+      data: { checkout_url: purchase.checkoutUrl, items: itemsOf(checkout) },
     },
     { status: 201 },
   );

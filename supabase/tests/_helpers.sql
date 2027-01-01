@@ -467,7 +467,7 @@ $$;
 -- before #1112 read it off payments: the attempt holds the status, payment
 -- method, paid_at and payer (user_id) for every line it covers.
 CREATE VIEW test.payment_lines AS
-SELECT p.*, a.status, a.payment_method, a.paid_at, a.payer_user_id AS user_id, a.chip_purchase_id
+SELECT p.*, a.status, a.payment_method, a.paid_at, a.payer_user_id AS user_id, a.gateway_transaction_id
 FROM payments p
 JOIN checkout_attempts a ON a.id = p.checkout_attempt_id;
 

@@ -30,7 +30,7 @@ function refund(overrides: Partial<StuckRefund> = {}): StuckRefund {
     created_at: "2026-11-01T02:00:00Z",
     last_fired_at: null,
     failed_at: null,
-    original_chip_purchase_id: "purchase-1",
+    original_gateway_transaction_id: "purchase-1",
     ...overrides,
   };
 }
@@ -61,7 +61,7 @@ describe("StuckRefundsClient", () => {
     ["Never sent", {}],
     ["No answer", { last_fired_at: "2026-11-01T03:00:00Z" }],
     ["Failed", { last_fired_at: "2026-11-01T03:00:00Z", failed_at: "2026-11-01T03:01:00Z" }],
-    ["No CHIP purchase", { original_chip_purchase_id: null }],
+    ["No CHIP purchase", { original_gateway_transaction_id: null }],
   ])("labels a refund %s", (label, overrides) => {
     render(<StuckRefundsClient refunds={[refund(overrides)]} />);
     expect(screen.getByText(label)).toBeTruthy();
@@ -78,7 +78,7 @@ describe("StuckRefundsClient", () => {
   });
 
   it("offers no retry when there is no CHIP purchase", () => {
-    render(<StuckRefundsClient refunds={[refund({ original_chip_purchase_id: null })]} />);
+    render(<StuckRefundsClient refunds={[refund({ original_gateway_transaction_id: null })]} />);
     expect(screen.queryByRole("button", { name: "Retry refund" })).toBeNull();
   });
 

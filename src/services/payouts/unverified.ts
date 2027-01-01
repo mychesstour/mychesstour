@@ -8,7 +8,7 @@ export interface UnverifiedBankAccount {
   account_number_last4: string;
   status: "pending" | "rejected" | "name_mismatch";
   rejection_reason: string | null;
-  registered_with_chip: boolean;
+  registered_with_gateway: boolean;
   created_at: string;
 }
 
@@ -18,7 +18,7 @@ export async function loadUnverifiedBankAccounts(): Promise<
   const { data, error } = await supabaseAdmin
     .from("organization_bank_accounts")
     .select(
-      "id, organization_id, bank_name, account_number, status, rejection_reason, chip_bank_account_id, created_at, organization:organizations!inner(name, approved_at, deleted_at)",
+      "id, organization_id, bank_name, account_number, status, rejection_reason, gateway_bank_account_id, created_at, organization:organizations!inner(name, approved_at, deleted_at)",
     )
     .eq("is_active", true)
     .neq("status", "verified")
@@ -36,7 +36,7 @@ export async function loadUnverifiedBankAccounts(): Promise<
       account_number_last4: r.account_number.slice(-4),
       status: r.status as UnverifiedBankAccount["status"],
       rejection_reason: r.rejection_reason,
-      registered_with_chip: r.chip_bank_account_id !== null,
+      registered_with_gateway: r.gateway_bank_account_id !== null,
       created_at: r.created_at,
     })),
     error: null,

@@ -110,7 +110,7 @@ const ATTEMPT = {
   payer_user_id: "u-1",
   status: "pending",
   total_gross_cents: 5500,
-  chip_purchase_id: "chip-1",
+  gateway_transaction_id: "chip-1",
   checkout_url: "https://gate.test/p/1",
   created_at: "2026-12-06T00:00:00Z",
 };
@@ -252,7 +252,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 2100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_checkout_refund_id: 1,
-      p_chip_refund_id: "refund-pay-1",
+      p_gateway_refund_id: "refund-pay-1",
       p_paid: true,
       p_gateway_fee_cents: null,
     });
@@ -266,7 +266,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(mockFindRefund).toHaveBeenCalledWith(SANDBOX_REFUNDED_PURCHASE_ID, SANDBOX_REFUND_PAYMENT_ID, 100);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_checkout_refund_id: 1,
-      p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
+      p_gateway_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
       p_gateway_fee_cents: 100,
     });
@@ -311,7 +311,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(mockFindRefund).toHaveBeenCalledWith("chip-orig-1", null, null);
     expect(mockRpc).toHaveBeenCalledWith("settle_refund", {
       p_checkout_refund_id: 1,
-      p_chip_refund_id: null,
+      p_gateway_refund_id: null,
       p_paid: false,
       p_gateway_fee_cents: null,
     });

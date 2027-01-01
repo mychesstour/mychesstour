@@ -1,7 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { GatewayPurchase } from "@/services/gateway/purchases";
 import { runAfterCallbacks } from "@/test/after";
 
-const { mockFrom, mockRpc, mockGetChipPurchase, tables } = vi.hoisted(() => {
+const { mockFrom, mockRpc, mockGetPurchase, tables } = vi.hoisted(() => {
   const tables: Record<string, () => unknown> = {};
 
   function makeBuilder(table: string) {
@@ -25,18 +26,30 @@ const { mockFrom, mockRpc, mockGetChipPurchase, tables } = vi.hoisted(() => {
     (): Promise<{ data: unknown; error: unknown }> =>
       Promise.resolve({ data: null, error: null }),
   );
-  const mockGetChipPurchase = vi.fn();
-  return { mockFrom, mockRpc, mockGetChipPurchase, tables };
+  const mockGetPurchase = vi.fn();
+  return { mockFrom, mockRpc, mockGetPurchase, tables };
 });
 
 vi.mock("@/services/supabase/admin", () => ({
   supabaseAdmin: { from: mockFrom, rpc: mockRpc },
 }));
 
-vi.mock("@/services/chip/chip", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@/services/chip/chip")>();
-  return { ...actual, getChipPurchase: mockGetChipPurchase };
-});
+vi.mock("@/services/gateway/purchases", () => ({
+  getPurchase: mockGetPurchase,
+}));
+
+function purchase(over: Partial<GatewayPurchase>): GatewayPurchase {
+  return {
+    outcome: "pending",
+    refund: "none",
+    totalCents: null,
+    refundableCents: null,
+    lastRefundId: null,
+    paymentMethod: null,
+    feeCents: null,
+    ...over,
+  };
+}
 
 const { mockNotifyConfirmed } = vi.hoisted(() => ({ mockNotifyConfirmed: vi.fn() }));
 vi.mock("@/services/registrations/notify", () => ({
@@ -85,7 +98,7 @@ function attempt(overrides: Record<string, unknown> = {}) {
     payer_user_id: USER_ID,
     status: "pending",
     total_gross_cents: 5500,
-    chip_purchase_id: "purchase-1",
+    gateway_transaction_id: "purchase-1",
     checkout_url: "https://gate.test/p/1",
     created_at: OLD,
     due_at: OLD,
@@ -150,29 +163,24 @@ describe("resolvePaymentState", () => {
     given({});
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
     expect(result).toEqual({ state: "none", registration: null });
-    expect(mockGetChipPurchase).not.toHaveBeenCalled();
+    expect(mockGetPurchase).not.toHaveBeenCalled();
   });
 
   it("returns 'confirmed' without reconciling when already confirmed", async () => {
     given({ reg: registration("confirmed") });
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
     expect(result.state).toBe("confirmed");
-    expect(mockGetChipPurchase).not.toHaveBeenCalled();
+    expect(mockGetPurchase).not.toHaveBeenCalled();
   });
 
-  it("reconciles the registration's checkout attempt when CHIP reports it paid", async () => {
+  it("reconciles the registration's checkout attempt when the gateway reports it paid", async () => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({
-      status: "paid",
-      purchase: { total: 5500 },
-      transaction_data: { payment_method: "fpx_b2c" },
-      payment: { fee_amount: 100 },
-    });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 5500, paymentMethod: "fpx_b2c", feeCents: 100 }));
     settledWith({});
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
-    expect(mockGetChipPurchase).toHaveBeenCalledWith("purchase-1");
+    expect(mockGetPurchase).toHaveBeenCalledWith("purchase-1");
     expect(settleCalls()[0][1]).toEqual({
       p_checkout_attempt_id: ATTEMPT_ID,
       p_paid: true,
@@ -186,7 +194,7 @@ describe("resolvePaymentState", () => {
 
   it("emails every player this reconcile confirmed", async () => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 5500 }));
     settledWith({ newly_confirmed: ["reg-uuid", "reg-kai"] });
 
     await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -197,7 +205,7 @@ describe("resolvePaymentState", () => {
 
   it("refreshes the tournament's cached pages after the render when it settles the payment (#1216)", async () => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 5500 }));
     settledWith({});
 
     await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -212,7 +220,7 @@ describe("resolvePaymentState", () => {
     ["the amount doesn't match", { amount_mismatch: true }],
   ])("leaves the cached pages alone when %s", async (_why, result) => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 5500 }));
     settledWith(result);
 
     await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -223,7 +231,7 @@ describe("resolvePaymentState", () => {
 
   it("rescues a payment_failed registration when the same purchase later cleared", async () => {
     given({ reg: registration("payment_failed"), att: attempt({ status: "failed" }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 5500 }));
     settledWith({ newly_confirmed: ["reg-uuid"] });
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -231,9 +239,9 @@ describe("resolvePaymentState", () => {
     expect(result.state).toBe("confirmed");
   });
 
-  it("keeps a payment_failed registration 'failed' while CHIP still reports a failure", async () => {
+  it("keeps a payment_failed registration 'failed' while the gateway still reports a failure", async () => {
     given({ reg: registration("payment_failed"), att: attempt({ status: "failed" }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "error" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "failed" }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
@@ -241,9 +249,9 @@ describe("resolvePaymentState", () => {
     expect(settleCalls()).toHaveLength(0);
   });
 
-  it("fails a pending checkout attempt CHIP reports as an error", async () => {
+  it("fails a pending checkout attempt the gateway reports as an error", async () => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "error", purchase: { total: 5500 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "failed", totalCents: 5500 }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
@@ -257,7 +265,7 @@ describe("resolvePaymentState", () => {
 
   it("stays 'pending' when settlement reports an amount mismatch", async () => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 1 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 1 }));
     settledWith({ amount_mismatch: true });
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -265,9 +273,9 @@ describe("resolvePaymentState", () => {
     expect(result.state).toBe("pending");
   });
 
-  it("stays 'pending' when CHIP isn't terminal and the hold is live", async () => {
+  it("stays 'pending' when the gateway isn't terminal and the hold is live", async () => {
     given({ reg: registration("pending_payment", recent()), att: attempt({ due_at: soon() }) });
-    mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "pending" }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
@@ -275,9 +283,9 @@ describe("resolvePaymentState", () => {
     expect(mockRpc).not.toHaveBeenCalledWith("expire_stale_pending_payments", expect.anything());
   });
 
-  it("expires a lapsed hold CHIP still reports as open", async () => {
+  it("expires a lapsed hold the gateway still reports as open", async () => {
     given({ reg: registration("pending_payment"), att: attempt() });
-    mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "pending" }));
     mockRpc.mockImplementation(() => Promise.resolve({ data: [{ registration_id: "reg-uuid" }], error: null }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
@@ -295,26 +303,26 @@ describe("resolvePaymentState", () => {
 
   it("stays 'pending' when the expiry sweep expired nothing", async () => {
     given({ reg: registration("pending_payment"), att: attempt() });
-    mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "pending" }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
     expect(result.state).toBe("pending");
   });
 
-  it("expires a lapsed hold whose attempt never got a CHIP purchase", async () => {
-    given({ reg: registration("pending_payment"), att: attempt({ chip_purchase_id: null }) });
+  it("expires a lapsed hold whose attempt never got a purchase", async () => {
+    given({ reg: registration("pending_payment"), att: attempt({ gateway_transaction_id: null }) });
     mockRpc.mockImplementation(() => Promise.resolve({ data: [{ registration_id: "reg-uuid" }], error: null }));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
-    expect(mockGetChipPurchase).not.toHaveBeenCalled();
+    expect(mockGetPurchase).not.toHaveBeenCalled();
     expect(result.state).toBe("failed");
   });
 
-  it("degrades to 'pending' when CHIP can't be reached", async () => {
+  it("degrades to 'pending' when the gateway can't be reached", async () => {
     given({ reg: registration("pending_payment"), att: attempt() });
-    mockGetChipPurchase.mockRejectedValue(new Error("network"));
+    mockGetPurchase.mockRejectedValue(new Error("network"));
 
     const result = await resolvePaymentState(TOURNAMENT_ID, PLAYER_ID, USER_ID);
 
@@ -323,7 +331,7 @@ describe("resolvePaymentState", () => {
   });
 
   it("runs its reads and writes as the player, labelled registration.payment-return", async () => {
-    given({ reg: registration("pending_payment"), att: attempt({ chip_purchase_id: null }) });
+    given({ reg: registration("pending_payment"), att: attempt({ gateway_transaction_id: null }) });
     const seen: Headers[] = [];
     const capture = () => seen.push(new Headers(withAuditHeaders()?.headers));
     const original = mockFrom.getMockImplementation()!;
@@ -358,23 +366,23 @@ describe("resolveCheckoutState", () => {
     const result = await resolveCheckoutState(ATTEMPT_ID, USER_ID);
 
     expect(result).toEqual({ state: "none", tournamentId: null, registrations: [] });
-    expect(mockGetChipPurchase).not.toHaveBeenCalled();
+    expect(mockGetPurchase).not.toHaveBeenCalled();
   });
 
-  it("confirms a paid attempt without asking CHIP and lists every registration", async () => {
+  it("confirms a paid attempt without asking the gateway and lists every registration", async () => {
     given({ regs: cart("confirmed"), att: attempt({ status: "paid" }) });
 
     const result = await resolveCheckoutState(ATTEMPT_ID, USER_ID);
 
-    expect(mockGetChipPurchase).not.toHaveBeenCalled();
+    expect(mockGetPurchase).not.toHaveBeenCalled();
     expect(result.state).toBe("confirmed");
     expect(result.tournamentId).toBe(TOURNAMENT_ID);
     expect(result.registrations.map((r) => r.id)).toEqual(["reg-me", "reg-kai"]);
   });
 
-  it("settles the whole cart when CHIP reports it paid", async () => {
+  it("settles the whole cart when the gateway reports it paid", async () => {
     given({ regs: cart("pending_payment"), att: attempt() });
-    mockGetChipPurchase.mockResolvedValue({ status: "paid", purchase: { total: 5500 } });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "paid", totalCents: 5500 }));
     settledWith({ newly_confirmed: ["reg-me", "reg-kai"] });
 
     const result = await resolveCheckoutState(ATTEMPT_ID, USER_ID);
@@ -386,7 +394,7 @@ describe("resolveCheckoutState", () => {
 
   it("reports a declined cart as failed", async () => {
     given({ regs: cart("pending_payment"), att: attempt() });
-    mockGetChipPurchase.mockResolvedValue({ status: "cancelled" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "failed" }));
 
     const result = await resolveCheckoutState(ATTEMPT_ID, USER_ID);
 
@@ -395,7 +403,7 @@ describe("resolveCheckoutState", () => {
 
   it("expires a lapsed cart as a unit", async () => {
     given({ regs: cart("pending_payment", OLD), att: attempt() });
-    mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "pending" }));
     mockRpc.mockImplementation(() =>
       Promise.resolve({ data: [{ registration_id: "reg-me" }, { registration_id: "reg-kai" }], error: null }),
     );
@@ -411,7 +419,7 @@ describe("resolveCheckoutState", () => {
 
   it("reports a cart whose registrations already expired as failed", async () => {
     given({ regs: cart("payment_expired", OLD), att: attempt() });
-    mockGetChipPurchase.mockResolvedValue({ status: "viewed" });
+    mockGetPurchase.mockResolvedValue(purchase({ outcome: "pending" }));
 
     const result = await resolveCheckoutState(ATTEMPT_ID, USER_ID);
 

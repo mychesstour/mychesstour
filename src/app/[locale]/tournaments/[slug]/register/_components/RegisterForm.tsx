@@ -521,7 +521,7 @@ export default function RegisterForm({
                 id="register-payment-note"
                 className="font-lato text-text-secondary text-center text-xs"
               >
-                {t("payOnChip")}
+                {t("payOnGateway")}
               </p>
             )}
             <button
@@ -547,7 +547,7 @@ export default function RegisterForm({
             ? t("statusSubmitting")
             : status === "redirecting"
               ? totalCents > 0
-                ? t("statusToChip")
+                ? t("statusToGateway")
                 : t("statusConfirming")
               : ""}
         </p>

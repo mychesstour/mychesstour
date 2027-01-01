@@ -79,7 +79,7 @@ async function handleGet(
     supabaseAdmin
       .from("payouts")
       .select(
-        "id, tournament_id, early_payout_request_id, amount_cents, status, failure_reason, chip_receipt_url, created_at, processed_at, request:early_payout_requests!payouts_early_payout_request_id_tournament_id_fkey(reason), entries:ledger!ledger_payout_id_fkey(type, amount_cents)",
+        "id, tournament_id, early_payout_request_id, amount_cents, status, failure_reason, gateway_receipt_url, created_at, processed_at, request:early_payout_requests!payouts_early_payout_request_id_tournament_id_fkey(reason), entries:ledger!ledger_payout_id_fkey(type, amount_cents)",
       )
       .in("tournament_id", tournamentIds)
       .order("created_at", { ascending: false }),
@@ -149,10 +149,10 @@ async function handleGet(
     request_status: "approved",
     reason: p.request?.reason ?? null,
     review_note: null,
-    // In words: the stored value can hold CHIP's raw response.
+    // In words: the stored value can hold the gateway's raw response.
     failure_reason:
       p.status === "failed" ? describePayoutFailure(p.failure_reason) : null,
-    chip_receipt_url: p.chip_receipt_url,
+    gateway_receipt_url: p.gateway_receipt_url,
     created_at: p.created_at,
     processed_at: p.processed_at,
     is_beneficiary: beneficiaryOf.has(p.tournament_id),
@@ -171,7 +171,7 @@ async function handleGet(
     review_note:
       r.status === "rejected" && !isClosed(r) ? r.review_note : null,
     failure_reason: null,
-    chip_receipt_url: null,
+    gateway_receipt_url: null,
     created_at: r.requested_at,
     processed_at: null,
     is_beneficiary: false,

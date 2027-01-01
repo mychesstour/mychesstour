@@ -55,7 +55,7 @@ DECLARE
   v_res jsonb := start_checkout(p_payer, p_t,
     (SELECT jsonb_agg(jsonb_build_object('player_id', p, 'entry_fee_id', 1)) FROM unnest(p_players) p));
 BEGIN
-  UPDATE checkout_attempts SET chip_purchase_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET gateway_transaction_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
   PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true,
                                   (v_res->>'total_gross_cents')::integer, 'fpx_b2c');
   RETURN (v_res->>'checkout_attempt_id')::uuid;

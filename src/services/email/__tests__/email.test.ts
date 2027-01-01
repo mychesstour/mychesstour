@@ -593,12 +593,12 @@ describe("sendPayoutProcessedEmail", () => {
     expect(sentHtml()).toContain("RM 1,234.50");
   });
 
-  it("links to CHIP's receipt when there is a safe one", async () => {
+  it("links to the gateway's receipt when there is a safe one", async () => {
     await sendPayoutProcessedEmail("o@example.com", {
       ...base,
-      receiptUrl: "https://chip.test/receipt/1",
+      receiptUrl: "https://gateway.test/receipt/1",
     }, "en");
-    expect(sentHtml()).toContain("https://chip.test/receipt/1|View Receipt");
+    expect(sentHtml()).toContain("https://gateway.test/receipt/1|View Receipt");
   });
 
   it.each([

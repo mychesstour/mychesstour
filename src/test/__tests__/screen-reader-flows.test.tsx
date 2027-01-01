@@ -174,7 +174,7 @@ describe("axe finds no WCAG A/AA problems in", () => {
     await expectNoViolations(container);
   });
 
-  it("the payment pages around the CHIP redirect", async () => {
+  it("the payment pages around the gateway redirect", async () => {
     const pending = render(
       <PaymentInProgress
         tournamentSlug="kl-open"

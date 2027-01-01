@@ -11,6 +11,11 @@
 - Update (2026-12-25): CHIP answers a request from an IP it doesn't allow with
   a 403 and an empty body (#1054), so a 403 alone no longer means insufficient
   balance. Landmine 3 below describes the new rule.
+- Update (2026-12-31): the app no longer calls these clients itself. It calls
+  `src/services/gateway`, which translates their answers, and only that service
+  and the two webhook routes may import them (#1282,
+  [0048](0048-only-the-gateway-service-knows-chip.md)). What this ADR says about
+  the clients still holds.
 
 ## Context
 

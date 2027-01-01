@@ -276,13 +276,13 @@ BEGIN
   IF tournament_payout_block_reason(v_t) IS DISTINCT FROM 'refund_pending' THEN
     RAISE EXCEPTION 'H7 FAIL: the payout should wait for the refund, got %', tournament_payout_block_reason(v_t);
   END IF;
-  UPDATE checkout_attempts SET chip_purchase_id = 'dup-extra' WHERE id = v_attempt;
-  UPDATE checkout_attempts SET chip_purchase_id = 'dup-entry' WHERE id = v_attempt2;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'dup-extra' WHERE id = v_attempt;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'dup-entry' WHERE id = v_attempt2;
   IF NOT EXISTS (SELECT 1 FROM list_unfired_cancellation_refunds(interval '0', 100) WHERE checkout_refund_id = test.checkout_refund(v_refund)) THEN
     RAISE EXCEPTION 'H7 FAIL: the sweep does not send the refund';
   END IF;
   v_res := claim_refund_fire(test.checkout_refund(v_refund), interval '10 minutes');
-  IF v_res->>'original_chip_purchase_id' IS DISTINCT FROM 'dup-extra'
+  IF v_res->>'original_gateway_transaction_id' IS DISTINCT FROM 'dup-extra'
      OR (v_res->>'refund_amount_cents')::integer <> 4000 THEN
     RAISE EXCEPTION 'H7 FAIL: the refund is not of the second purchase: %', v_res;
   END IF;

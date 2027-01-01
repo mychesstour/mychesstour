@@ -113,9 +113,13 @@ BEGIN
   v_res := pg_temp.checkout(v_a, pg_temp.tournament(v_org, 'XP PAID'));
   v_paid := (v_res->>'checkout_attempt_id')::uuid;
   v_paid_reg := (v_res->'items'->0->>'registration_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'purge-chip-1', checkout_url = 'https://gate.example/p/secret'
+  UPDATE checkout_attempts SET gateway_transaction_id = 'purge-chip-1', checkout_url = 'https://gate.example/p/secret'
     WHERE id = v_paid;
   PERFORM settle_checkout_attempt(v_paid, true, 3000, 'fpx_b2c');
+  -- A snapshot from before the column was renamed (#1282).
+  INSERT INTO audit_logs (table_name, record_id, action, new_data)
+  SELECT table_name, record_id, action, new_data - 'gateway_transaction_id' || '{"chip_purchase_id": "purge-chip-0"}'
+  FROM audit_logs WHERE table_name = 'checkout_attempts' AND record_id = v_paid::text AND action = 'INSERT';
   v_res := pg_temp.checkout(v_a, pg_temp.tournament(v_org, 'XP UNPAID'));
   v_unpaid_reg := (v_res->'items'->0->>'registration_id')::uuid;
 
@@ -202,11 +206,17 @@ BEGIN
     RAISE EXCEPTION 'X3 FAIL: the checkout link survives';
   END IF;
   SELECT new_data INTO v_json FROM audit_logs
-    WHERE table_name = 'checkout_attempts' AND record_id = v_paid::text ORDER BY id DESC LIMIT 1;
+    WHERE table_name = 'checkout_attempts' AND record_id = v_paid::text AND action = 'UPDATE' ORDER BY id DESC LIMIT 1;
   IF v_json ->> 'status' IS DISTINCT FROM 'paid' OR (v_json ->> 'total_gross_cents')::integer IS DISTINCT FROM 3000
-     OR v_json ->> 'chip_purchase_id' IS DISTINCT FROM 'purge-chip-1' OR v_json ->> 'payer_user_id' IS DISTINCT FROM v_a::text
+     OR v_json ->> 'gateway_transaction_id' IS DISTINCT FROM 'purge-chip-1' OR v_json ->> 'payer_user_id' IS DISTINCT FROM v_a::text
      OR v_json ->> 'paid_at' = '[anonymised]' OR v_json ->> 'checkout_url' IS DISTINCT FROM '[anonymised]' THEN
     RAISE EXCEPTION 'X3 FAIL: the paid attempt kept the wrong keys: %', v_json;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM audit_logs WHERE table_name = 'checkout_attempts' AND record_id = v_paid::text
+      AND new_data ->> 'chip_purchase_id' = 'purge-chip-0'
+  ) THEN
+    RAISE EXCEPTION 'X3 FAIL: the purchase''s id is lost from a snapshot with its old name';
   END IF;
   RAISE NOTICE 'X3 PASS — money rows stay, without the checkout link';
 

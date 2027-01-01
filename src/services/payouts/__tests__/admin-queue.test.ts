@@ -33,8 +33,8 @@ const rawPayout = {
   status: "paid",
   amount_cents: 10000,
   failure_reason: null,
-  chip_receipt_url: "https://chip.test/r/1",
-  chip_send_instruction_id: 8,
+  gateway_receipt_url: "https://gateway.test/r/1",
+  gateway_payout_id: 8,
   budget: null,
   created_at: "2026-10-01T00:00:00Z",
   processed_at: "2026-10-02T00:00:00Z",
@@ -133,39 +133,39 @@ describe("loadAdminPayoutQueue", () => {
     expect(data?.payouts.map((p) => p.can_retry)).toEqual([false, false, true]);
   });
 
-  it("offers a re-send only on an approved payout not yet out with CHIP", async () => {
+  it("offers a re-send only on an approved payout not yet out with the gateway", async () => {
     result.data = [
       rawPayout,
-      { ...rawPayout, id: "p-2", status: "pending", processed_at: null, chip_send_instruction_id: null },
-      { ...rawPayout, id: "p-3", status: "processing", processed_at: null, chip_send_instruction_id: null },
+      { ...rawPayout, id: "p-2", status: "pending", processed_at: null, gateway_payout_id: null },
+      { ...rawPayout, id: "p-3", status: "processing", processed_at: null, gateway_payout_id: null },
       { ...rawPayout, id: "p-4", status: "processing", processed_at: null },
     ];
     const { data } = await loadAdminPayoutQueue();
     expect(data?.payouts.map((p) => p.can_resend)).toEqual([false, true, true, false]);
   });
 
-  it("states a failure in words, not CHIP's raw response", async () => {
+  it("states a failure in words, not the gateway's raw response", async () => {
     result.data = [
       {
         ...rawPayout,
         status: "failed",
-        failure_reason: 'chip_send_400: {"message":"raw detail"}',
+        failure_reason: 'gateway_400: {"message":"raw detail"}',
       },
     ];
     const { data } = await loadAdminPayoutQueue();
     expect(data?.payouts[0].failure_reason).toBe("The transfer could not be completed.");
   });
 
-  it("keeps the stored reason alongside, so an admin can see what CHIP said", async () => {
+  it("keeps the stored reason alongside, so an admin can see what the gateway said", async () => {
     result.data = [
       {
         ...rawPayout,
         status: "failed",
-        failure_reason: 'chip_send_400: {"message":"raw detail"}',
+        failure_reason: 'gateway_400: {"message":"raw detail"}',
       },
     ];
     const { data } = await loadAdminPayoutQueue();
-    expect(data?.payouts[0].failure_detail).toBe('chip_send_400: {"message":"raw detail"}');
+    expect(data?.payouts[0].failure_detail).toBe('gateway_400: {"message":"raw detail"}');
   });
 
   it("has no failure detail on a payout that didn't fail", async () => {

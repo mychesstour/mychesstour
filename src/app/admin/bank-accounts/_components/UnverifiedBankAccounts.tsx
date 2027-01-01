@@ -10,7 +10,7 @@ function describeState(account: UnverifiedBankAccount): string {
   if (account.status === "name_mismatch") {
     return "The bank's holder name doesn't match. Review it below.";
   }
-  return account.registered_with_chip
+  return account.registered_with_gateway
     ? "Registered with CHIP, waiting for its verdict."
     : "Not registered with CHIP yet.";
 }
@@ -63,7 +63,7 @@ export default function UnverifiedBankAccounts({
               {a.status === "pending" && (
                 <RetryRegistrationButton
                   bankAccountId={a.id}
-                  registered={a.registered_with_chip}
+                  registered={a.registered_with_gateway}
                 />
               )}
             </li>

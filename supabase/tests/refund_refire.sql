@@ -3,7 +3,7 @@
 --   * refund_fire_due — never fired / fired long enough ago (a failure doesn't
 --     shorten the wait)
 --   * claim_refund_fire — stamps last_fired_at once, refuses a refund that is
---     settled (processed_at or chip_refund_id), in flight, missing, or has no
+--     settled (processed_at or gateway_refund_id), in flight, missing, or has no
 --     CHIP purchase to refund against
 --   * list_stuck_refunds — lists exactly the refunds claim_refund_fire would
 --     accept, plus the no-purchase ones that need a hand, except an unfired
@@ -65,21 +65,21 @@ BEGIN
   v_pay_a := (v_res->>'payment_id')::bigint;
   SELECT gross_amount_cents INTO v_gross FROM payments WHERE id = v_pay_a;
   PERFORM test.settle_registration_payment(v_pay_a, true, v_gross, 'fpx_b2c');
-  UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-a'
+  UPDATE checkout_attempts SET gateway_transaction_id = 'refire-purchase-a'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_a);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_b), v_tournament, 'standard', 10000);
   v_reg_b := (v_res->>'registration_id')::uuid;
   v_pay_b := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_b, true, v_gross, 'visa');
-  UPDATE checkout_attempts SET chip_purchase_id = 'refire-purchase-b'
+  UPDATE checkout_attempts SET gateway_transaction_id = 'refire-purchase-b'
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_b);
 
   v_res := test.create_registration_with_payment(test.pid(v_user_c), v_tournament, 'standard', 10000);
   v_reg_c := (v_res->>'registration_id')::uuid;
   v_pay_c := (v_res->>'payment_id')::bigint;
   PERFORM test.settle_registration_payment(v_pay_c, true, v_gross, 'visa');
-  UPDATE checkout_attempts SET chip_purchase_id = NULL
+  UPDATE checkout_attempts SET gateway_transaction_id = NULL
     WHERE id = (SELECT checkout_attempt_id FROM payments WHERE id = v_pay_c);
 
   INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
@@ -118,7 +118,7 @@ BEGIN
   IF v_row.tournament_id <> v_tournament OR v_row.tournament_name <> 'REFIRE T'
      OR v_row.payer_name <> 'Aina Tan' OR v_row.payer_email <> 'refire-a@test.local'
      OR v_row.amount_cents <> v_gross
-     OR v_row.original_chip_purchase_id <> 'refire-purchase-a'
+     OR v_row.original_gateway_transaction_id <> 'refire-purchase-a'
      OR v_row.last_fired_at IS NOT NULL OR v_row.failed_at IS NOT NULL THEN
     RAISE EXCEPTION 'F1 FAIL: listed row has the wrong details: %', row_to_json(v_row);
   END IF;
@@ -127,7 +127,7 @@ BEGIN
   -- ===== F2: claiming stamps last_fired_at and hands back the purchase =======
   v_res := claim_refund_fire(test.checkout_refund(v_refund_a), c_age);
   IF NOT (v_res->>'claimed')::boolean
-     OR v_res->>'original_chip_purchase_id' <> 'refire-purchase-a' THEN
+     OR v_res->>'original_gateway_transaction_id' <> 'refire-purchase-a' THEN
     RAISE EXCEPTION 'F2 FAIL: first claim returned %', v_res;
   END IF;
   SELECT last_fired_at INTO v_fired FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a);
@@ -195,22 +195,22 @@ BEGIN
     RAISE EXCEPTION 'F6 FAIL: a settled refund was listed as stuck';
   END IF;
 
-  -- chip_refund_id alone (no processed_at) is enough to refuse: money moved.
+  -- gateway_refund_id alone (no processed_at) is enough to refuse: money moved.
   UPDATE checkout_refunds
-    SET chip_refund_id = 'refire-orphan-pay', last_fired_at = NULL, failed_at = NULL
+    SET gateway_refund_id = 'refire-orphan-pay', last_fired_at = NULL, failed_at = NULL
     WHERE id = test.checkout_refund(v_refund_a);
   v_res := claim_refund_fire(test.checkout_refund(v_refund_a), c_age);
   IF v_res->>'reason' IS DISTINCT FROM 'settled' THEN
-    RAISE EXCEPTION 'F6 FAIL: a refund with a chip_refund_id was claimable: %', v_res;
+    RAISE EXCEPTION 'F6 FAIL: a refund with a gateway_refund_id was claimable: %', v_res;
   END IF;
   IF EXISTS (SELECT 1 FROM list_stuck_refunds(c_age) WHERE checkout_refund_id = test.checkout_refund(v_refund_a)) THEN
-    RAISE EXCEPTION 'F6 FAIL: a refund with a chip_refund_id was listed as stuck';
+    RAISE EXCEPTION 'F6 FAIL: a refund with a gateway_refund_id was listed as stuck';
   END IF;
   SELECT last_fired_at INTO v_fired FROM checkout_refunds WHERE id = test.checkout_refund(v_refund_a);
   IF v_fired IS NOT NULL THEN
     RAISE EXCEPTION 'F6 FAIL: a refused claim stamped last_fired_at';
   END IF;
-  RAISE NOTICE 'F6 PASS — processed_at or chip_refund_id refuses a re-fire, unstamped';
+  RAISE NOTICE 'F6 PASS — processed_at or gateway_refund_id refuses a re-fire, unstamped';
 
   -- ===== F7: no CHIP purchase → refused unstamped, still listed ==============
   v_res := claim_refund_fire(test.checkout_refund(v_refund_c), c_age);
@@ -218,7 +218,7 @@ BEGIN
     RAISE EXCEPTION 'F7 FAIL: claim without a purchase returned %', v_res;
   END IF;
   SELECT * INTO v_row FROM list_stuck_refunds(c_age) WHERE checkout_refund_id = test.checkout_refund(v_refund_c);
-  IF NOT FOUND OR v_row.original_chip_purchase_id IS NOT NULL OR v_row.last_fired_at IS NOT NULL THEN
+  IF NOT FOUND OR v_row.original_gateway_transaction_id IS NOT NULL OR v_row.last_fired_at IS NOT NULL THEN
     RAISE EXCEPTION 'F7 FAIL: the no-purchase refund should stay listed, unstamped: %', row_to_json(v_row);
   END IF;
   RAISE NOTICE 'F7 PASS — a refund with nothing to refund against stays on the list for a hand';

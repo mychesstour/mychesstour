@@ -221,7 +221,7 @@ BEGIN
   -- ===== C4 ===============================================================
   v_res := start_checkout(v_gwen, v_t2, pg_temp.cart(v_gwen, v_kid1, v_kid2));
   v_old := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'cart-purchase-old' WHERE id = v_old;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'cart-purchase-old' WHERE id = v_old;
   PERFORM settle_checkout_attempt(v_old, false);
   IF pg_temp.statuses(v_t2) <> 'cancelled:payment_failed,cancelled:payment_failed,cancelled:payment_failed' THEN
     RAISE EXCEPTION 'C4 FAIL: a declined cart left %', pg_temp.statuses(v_t2);
@@ -297,7 +297,7 @@ BEGIN
   v_t := pg_temp.tournament_with_fees(v_org, 'CART T5', 100);
   v_res := start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
   v_old := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'cart-purchase-c7' WHERE id = v_old;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'cart-purchase-c7' WHERE id = v_old;
   v_res := start_checkout(v_gwen, v_t, jsonb_build_array(
     jsonb_build_object('player_id', test.pid(v_gwen), 'entry_fee_id', 1),
     jsonb_build_object('player_id', test.pid(v_kid1), 'entry_fee_id', 2)));
@@ -324,7 +324,7 @@ BEGIN
   v_t := pg_temp.tournament_with_fees(v_org, 'CART T6', 100);
   v_res := start_checkout(v_gwen, v_t, pg_temp.cart(v_gwen, v_kid1, v_kid2));
   v_attempt := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'cart-purchase-c8' WHERE id = v_attempt;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'cart-purchase-c8' WHERE id = v_attempt;
   PERFORM settle_checkout_attempt(v_attempt, true, v_total, 'fpx_b2c');
   INSERT INTO refunds (registration_id, payment_id, reason)
     VALUES ((v_res->'items'->1->>'registration_id')::uuid, (SELECT current_payment_id FROM registrations WHERE id = (v_res->'items'->1->>'registration_id')::uuid), 'tournament_cancelled')
@@ -332,7 +332,7 @@ BEGIN
 
   v_res2 := claim_refund_fire(test.checkout_refund(v_refund), interval '30 minutes');
   IF NOT (v_res2->>'claimed')::boolean
-     OR v_res2->>'original_chip_purchase_id' <> 'cart-purchase-c8'
+     OR v_res2->>'original_gateway_transaction_id' <> 'cart-purchase-c8'
      OR (v_res2->>'refund_amount_cents')::integer <> v_jun
      OR (v_res2->>'purchase_total_cents')::integer <> v_total
      OR (v_res2->>'already_refunded_cents')::integer <> 0 THEN

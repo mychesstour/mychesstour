@@ -2,7 +2,7 @@ export const PAYOUT_HOLD_DAYS = 3;
 
 export const MIN_PAYOUT_CENTS = 1000;
 
-export const CHIP_SEND_FEE_CENTS = 100;
+export const PAYOUT_FEE_CENTS = 100;
 
 export const EARLY_PAYOUT_MAX_PCT = 50;
 

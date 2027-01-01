@@ -79,7 +79,7 @@ DECLARE
   v_res jsonb := start_checkout(p_payer, p_t,
     (SELECT jsonb_agg(jsonb_build_object('player_id', p, 'entry_fee_id', 1)) FROM unnest(p_players) p));
 BEGIN
-  UPDATE checkout_attempts SET chip_purchase_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
+  UPDATE checkout_attempts SET gateway_transaction_id = p_purchase WHERE id = (v_res->>'checkout_attempt_id')::uuid;
   PERFORM settle_checkout_attempt((v_res->>'checkout_attempt_id')::uuid, true,
                                   (v_res->>'total_gross_cents')::integer, 'fpx_b2c');
   RETURN (v_res->>'checkout_attempt_id')::uuid;
@@ -156,7 +156,7 @@ BEGIN
   END IF;
   v_res := claim_refund_fire(v_id, c_age);
   IF NOT (v_res->>'claimed')::boolean OR (v_res->>'refund_amount_cents')::integer <> 16000
-     OR (v_res->>'purchase_total_cents')::integer <> 16000 OR v_res->>'original_chip_purchase_id' <> 'kr-1' THEN
+     OR (v_res->>'purchase_total_cents')::integer <> 16000 OR v_res->>'original_gateway_transaction_id' <> 'kr-1' THEN
     RAISE EXCEPTION 'K1 FAIL: claim returned %', v_res;
   END IF;
   IF claim_refund_fire(v_id, c_age)->>'reason' <> 'in_flight' THEN
@@ -190,7 +190,7 @@ BEGIN
     jsonb_build_object('player_id', v_p[2], 'entry_fee_id', 2),
     jsonb_build_object('player_id', v_p[3], 'entry_fee_id', 2)));
   v_c := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'kr-2a' WHERE id = v_c;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'kr-2a' WHERE id = v_c;
   PERFORM settle_checkout_attempt(v_c, true, 8000, 'fpx_b2c');
   v_c2 := pg_temp.paid(v_a, v_t, v_p[4:4], 'kr-2b');
   PERFORM pg_temp.cancel(v_t);
@@ -283,7 +283,7 @@ BEGIN
   v_t := pg_temp.tournament(v_org, 'K7', 4000);
   v_res := start_checkout(v_a, v_t, (SELECT jsonb_agg(jsonb_build_object('player_id', p, 'entry_fee_id', 1)) FROM unnest(v_p[1:2]) p));
   v_c := (v_res->>'checkout_attempt_id')::uuid;
-  UPDATE checkout_attempts SET chip_purchase_id = 'kr-7a', created_at = now() - interval '20 minutes', due_at = now() - interval '10 minutes' WHERE id = v_c;
+  UPDATE checkout_attempts SET gateway_transaction_id = 'kr-7a', created_at = now() - interval '20 minutes', due_at = now() - interval '10 minutes' WHERE id = v_c;
   PERFORM expire_stale_pending_payments();
   v_c2 := pg_temp.paid(v_a, v_t, v_p[1:1], 'kr-7b');
   PERFORM pg_temp.cancel(v_t);

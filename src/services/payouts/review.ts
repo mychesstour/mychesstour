@@ -30,7 +30,7 @@ interface PayoutReviewBankAccount {
   account_number_last4: string;
   status: "pending" | "verified" | "rejected" | "name_mismatch";
   is_active: boolean;
-  chip_bank_holder_name: string | null;
+  gateway_bank_holder_name: string | null;
   name_check: HolderNameCheck;
 }
 
@@ -94,7 +94,7 @@ interface RawBank {
   account_number: string;
   status: PayoutReviewBankAccount["status"];
   is_active: boolean;
-  chip_bank_holder_name: string | null;
+  gateway_bank_holder_name: string | null;
 }
 
 function mask(
@@ -108,9 +108,9 @@ function mask(
     account_number_last4: bank.account_number.slice(-4),
     status: bank.status,
     is_active: bank.is_active,
-    chip_bank_holder_name: bank.chip_bank_holder_name ?? null,
+    gateway_bank_holder_name: bank.gateway_bank_holder_name ?? null,
     name_check: checkHolderName(
-      bank.chip_bank_holder_name,
+      bank.gateway_bank_holder_name,
       registeredName ?? bank.account_holder,
     ),
   };
@@ -120,14 +120,14 @@ const fullName = (u: RawUser) =>
   [u.first_name, u.last_name].filter(Boolean).join(" ") || "Unknown";
 
 const BANK_COLUMNS =
-  "bank_name, account_holder, account_number, status, is_active, chip_bank_holder_name";
+  "bank_name, account_holder, account_number, status, is_active, gateway_bank_holder_name";
 
 interface RawTransfer {
   id: string;
   status: PayoutReview["status"];
   failure_reason: string | null;
   processed_at: string | null;
-  chip_send_instruction_id: number | null;
+  gateway_payout_id: number | null;
   superseded_by: string | null;
   created_at: string;
   bank: RawBank | null;
@@ -159,7 +159,7 @@ export async function loadPayoutReview(
          )
        ),
        transfers:payouts!payouts_early_payout_request_id_tournament_id_fkey(
-         id, status, failure_reason, processed_at, chip_send_instruction_id, superseded_by, created_at,
+         id, status, failure_reason, processed_at, gateway_payout_id, superseded_by, created_at,
          bank:organization_bank_accounts!payouts_recipient_org_bank_acc_id_recipient_org_id_fkey(${BANK_COLUMNS})
        )`,
     )

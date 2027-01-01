@@ -41,7 +41,7 @@ const EARLY: PayoutHistoryItem = {
   reason: "Venue deposit",
   review_note: null,
   failure_reason: null,
-  chip_receipt_url: null,
+  gateway_receipt_url: null,
   created_at: "2026-11-01T00:00:00Z",
   processed_at: null,
   is_beneficiary: false,

@@ -58,7 +58,7 @@ describe("sweepUnfiredRefunds", () => {
     });
   });
 
-  it("keeps at most five CHIP refunds in flight at once", async () => {
+  it("keeps at most five refunds in flight at once", async () => {
     listReturns(refunds(12));
     let inFlight = 0;
     let peak = 0;

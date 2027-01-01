@@ -98,34 +98,34 @@ BEGIN
   DELETE FROM send_budget_requests;
 
   -- ===== SB1: one pending ===================================================
-  INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents) VALUES (901, 10100) RETURNING id INTO v_r1;
+  INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents) VALUES (901, 10100) RETURNING id INTO v_r1;
   PERFORM pg_temp.expect_error('SB1 second pending',
-    pg_temp.error_of('INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents) VALUES (902, 5000)'),
+    pg_temp.error_of('INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents) VALUES (902, 5000)'),
     '23505%uq_send_budget_requests_one_pending%');
   UPDATE send_budget_requests SET expired_at = now(), expiry_reason = 'Superseded' WHERE id = v_r1;
-  INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents) VALUES (902, 5000);
-  UPDATE send_budget_requests SET approved_at = now() WHERE chip_send_limit_id = 902;
-  INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents) VALUES (903, 5000);
+  INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents) VALUES (902, 5000);
+  UPDATE send_budget_requests SET approved_at = now() WHERE gateway_budget_request_id = 902;
+  INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents) VALUES (903, 5000);
   PERFORM pg_temp.expect_error('SB1 same limit',
-    pg_temp.error_of('UPDATE send_budget_requests SET approved_at = now() WHERE chip_send_limit_id = 903; INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, approved_at) VALUES (901, 5000, now())'),
-    '23505%uq_send_budget_requests_chip_send_limit%');
+    pg_temp.error_of('UPDATE send_budget_requests SET approved_at = now() WHERE gateway_budget_request_id = 903; INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, approved_at) VALUES (901, 5000, now())'),
+    '23505%uq_send_budget_requests_gateway_budget_request%');
   RAISE NOTICE 'SB1 PASS — one pending platform-wide, replaced once it ends, each CHIP limit once';
 
   -- ===== SB2: CHECKs ========================================================
   PERFORM pg_temp.expect_error('SB2 amount',
-    pg_temp.error_of('INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, approved_at) VALUES (910, 0, now())'),
+    pg_temp.error_of('INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, approved_at) VALUES (910, 0, now())'),
     '23514%chk_send_budget_requests_amount_positive%');
   PERFORM pg_temp.expect_error('SB2 one outcome',
-    pg_temp.error_of('INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, approved_at, expired_at) VALUES (911, 100, now(), now())'),
+    pg_temp.error_of('INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, approved_at, expired_at) VALUES (911, 100, now(), now())'),
     '23514%chk_send_budget_requests_outcome%');
   PERFORM pg_temp.expect_error('SB2 reason without expiry',
-    pg_temp.error_of('INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, approved_at, expiry_reason) VALUES (912, 100, now(), ''x'')'),
+    pg_temp.error_of('INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, approved_at, expiry_reason) VALUES (912, 100, now(), ''x'')'),
     '23514%chk_send_budget_requests_expiry_reason%');
   PERFORM pg_temp.expect_error('SB2 approved before',
-    pg_temp.error_of('INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, approved_at) VALUES (913, 100, now() - interval ''1 day'')'),
+    pg_temp.error_of('INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, approved_at) VALUES (913, 100, now() - interval ''1 day'')'),
     '23514%chk_send_budget_requests_approved_at%');
   PERFORM pg_temp.expect_error('SB2 expired before',
-    pg_temp.error_of('INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, expired_at) VALUES (914, 100, now() - interval ''1 day'')'),
+    pg_temp.error_of('INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, expired_at) VALUES (914, 100, now() - interval ''1 day'')'),
     '23514%chk_send_budget_requests_expired_at%');
   RAISE NOTICE 'SB2 PASS — amount, one outcome, expiry reason and outcome times are checked';
 
@@ -135,7 +135,7 @@ BEGIN
   SELECT count(*) INTO v_n FROM send_budget_requests;
   IF v_n <> 3 THEN RESET ROLE; RAISE EXCEPTION 'SB3 FAIL: a platform admin should read every request, read %', v_n; END IF;
   BEGIN
-    INSERT INTO send_budget_requests (chip_send_limit_id, amount_cents, approved_at) VALUES (920, 100, now());
+    INSERT INTO send_budget_requests (gateway_budget_request_id, amount_cents, approved_at) VALUES (920, 100, now());
     RESET ROLE; RAISE EXCEPTION 'SB3 FAIL: a client insert went through';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
