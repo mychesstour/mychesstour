@@ -103,6 +103,7 @@ DECLARE
     'claim_guardianship_age_out_notices',
     'end_aged_out_minor_guardianships',
     'purge_account_audit_logs',
+    'claim_account_deletion_emails',
     'import_national_ratings',
     'verify_national_rating_ids',
     'registration_was_paid',

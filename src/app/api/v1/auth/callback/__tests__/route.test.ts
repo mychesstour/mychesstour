@@ -1,9 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runAfterCallbacks } from "@/test/after";
 
 const mocks = vi.hoisted(() => ({
   exchangeCodeForSession: vi.fn(),
   verifyOtp: vi.fn(),
   redirect: vi.fn(),
+  sendDeletionEmails: vi.fn(),
 }));
 
 vi.mock("@/services/supabase/server", () => ({
@@ -17,7 +19,12 @@ vi.mock("@/services/supabase/server", () => ({
   ),
 }));
 
-vi.mock("next/server", () => ({
+vi.mock("@/services/accounts/notify", () => ({
+  sendAccountDeletionEmails: mocks.sendDeletionEmails,
+}));
+
+vi.mock("next/server", async () => ({
+  after: (await import("@/test/after")).after,
   NextResponse: { redirect: mocks.redirect },
 }));
 
@@ -30,14 +37,25 @@ function makeRequest(
   return new Request(`https://mychessstour.com${path}`, { headers });
 }
 
+const SIGNED_IN = { data: { user: { id: "u-1" } }, error: null };
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.redirect.mockReturnValue(new Response());
-  mocks.exchangeCodeForSession.mockResolvedValue({ error: null });
-  mocks.verifyOtp.mockResolvedValue({ error: null });
+  mocks.exchangeCodeForSession.mockResolvedValue(SIGNED_IN);
+  mocks.verifyOtp.mockResolvedValue(SIGNED_IN);
 });
 
 describe("GET /api/v1/auth/callback", () => {
+  it.each(["token_hash=abc&type=recovery", "code=abc"])(
+    "sends a waiting deletion email after signing in with %s",
+    async (query) => {
+      await GET(makeRequest(`/api/v1/auth/callback?${query}`));
+      await runAfterCallbacks();
+      expect(mocks.sendDeletionEmails).toHaveBeenCalledWith("u-1");
+    },
+  );
+
   it("redirects to error page when no code is present", async () => {
     await GET(makeRequest("/api/v1/auth/callback"));
 

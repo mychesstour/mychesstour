@@ -1,6 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockRpc, mockDeleteUser, mockRemoveAllUnder } = vi.hoisted(() => ({
+import { runAfterCallbacks } from "@/test/after";
+
+const {
+  mockRpc,
+  mockDeleteUser,
+  mockRemoveAllUnder,
+  mockLoadHolder,
+  mockNotifyDeleted,
+} = vi.hoisted(() => ({
+  mockLoadHolder: vi.fn(),
+  mockNotifyDeleted: vi.fn(),
   mockRpc: vi.fn(),
   mockDeleteUser: vi.fn(),
   mockRemoveAllUnder: vi.fn(),
@@ -14,6 +24,11 @@ vi.mock("@/services/supabase/admin", () => ({
 }));
 vi.mock("@/services/supabase/storage", () => ({
   removeAllUnder: mockRemoveAllUnder,
+}));
+
+vi.mock("../notify", () => ({
+  loadAccountHolder: mockLoadHolder,
+  notifyAccountDeleted: mockNotifyDeleted,
 }));
 
 import { ACCOUNT_PURGE_BATCH, purgeDueAccounts } from "../purge";
@@ -33,6 +48,12 @@ function respond(
   );
 }
 
+const holder = (id: string) => ({
+  email: `${id}@x.my`,
+  name: "Ada",
+  locale: "en",
+});
+
 const purged = () =>
   mockRpc.mock.calls
     .filter(([name]) => name === "purge_account")
@@ -41,6 +62,7 @@ const purged = () =>
 beforeEach(() => {
   vi.clearAllMocks();
   mockRemoveAllUnder.mockResolvedValue(null);
+  mockLoadHolder.mockImplementation(async (id: string) => holder(id));
   mockDeleteUser.mockResolvedValue({ error: null });
   vi.spyOn(console, "error").mockImplementation(() => {});
 });
@@ -120,6 +142,43 @@ describe("purgeDueAccounts", () => {
     expect(await purgeDueAccounts()).toMatchObject({ more: true });
     respond([...batch.slice(1), due(99, "ACCOUNT_HAS_PENDING_REFUND")]);
     expect(await purgeDueAccounts()).toMatchObject({ more: false });
+  });
+
+  it.each(["deleted", "closed"])(
+    "emails the address read before the delete once the account is %s",
+    async (outcome) => {
+      respond([due(1)], { data: outcome, error: null });
+      await purgeDueAccounts();
+      expect(mockNotifyDeleted).not.toHaveBeenCalled();
+      await runAfterCallbacks();
+      expect(mockNotifyDeleted.mock.calls).toEqual([["u-1", holder("u-1")]]);
+      expect(mockLoadHolder.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRpc.mock.invocationCallOrder[1],
+      );
+    },
+  );
+
+  it("emails no one when the database refuses the delete", async () => {
+    respond([due(1)], { data: null, error: { message: "ACCOUNT_NOT_DUE" } });
+    await purgeDueAccounts();
+    await runAfterCallbacks();
+    expect(mockNotifyDeleted).not.toHaveBeenCalled();
+  });
+
+  it("emails no one again for an account closed before", async () => {
+    respond([{ ...due(1), player_id: null }], { data: "closed", error: null });
+    mockLoadHolder.mockResolvedValue(null);
+    expect(await purgeDueAccounts()).toMatchObject({ closed: 1 });
+    await runAfterCallbacks();
+    expect(mockNotifyDeleted).not.toHaveBeenCalled();
+  });
+
+  it("keeps the account when its address can't be read", async () => {
+    respond([due(1)]);
+    mockLoadHolder.mockRejectedValue(new Error("read failed"));
+    expect(await purgeDueAccounts()).toMatchObject({ deleted: 0, failed: 1 });
+    expect(purged()).toEqual([]);
+    expect(mockRemoveAllUnder).not.toHaveBeenCalled();
   });
 
   it("throws when the due accounts can't be listed", async () => {

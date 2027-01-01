@@ -1,3 +1,9 @@
+import { afterResponse } from "@/lib/http/after-response";
+import {
+  loadAccountHolder,
+  notifyAccountDeleted,
+} from "@/services/accounts/notify";
+import type { EmailRecipient } from "@/services/email/recipients";
 import { removeAllUnder } from "@/services/supabase/storage";
 import { supabaseAdmin } from "@/services/supabase/admin";
 
@@ -30,6 +36,13 @@ async function purgeAccount(
     return "failed" as const;
   };
 
+  let holder: EmailRecipient | null;
+  try {
+    holder = await loadAccountHolder(userId);
+  } catch (err) {
+    return fail(`couldn't be read: ${(err as Error).message}`);
+  }
+
   if (playerId) {
     const fileError = await removePlayerFiles(playerId);
     if (fileError) return fail(fileError);
@@ -39,6 +52,10 @@ async function purgeAccount(
     p_user_id: userId,
   });
   if (error) return fail(`couldn't be purged: ${error.message}`);
+  if (holder) {
+    const recipient = holder;
+    afterResponse(() => notifyAccountDeleted(userId, recipient));
+  }
   if (data !== "closed") return "deleted";
 
   const { error: loginError } = await supabaseAdmin.auth.admin.deleteUser(

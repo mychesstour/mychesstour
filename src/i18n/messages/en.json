@@ -2573,6 +2573,12 @@
       "view": "My Tournaments",
       "subject": "{result, select, failed {Action needed: {failed, plural, one {# refund} other {# refunds}} for {tournament} {failed, plural, one {was} other {were}} not completed} processing {An update on your refunds for {tournament}} other {Your {count} refunds for {tournament} are on their way}}",
       "partOfFee": "Part of the entry fee. Reason: {reason}"
+    },
+    "accountDeletion": {
+      "requested": "Your MY Chess Tour account will be deleted",
+      "cancelled": "Your MY Chess Tour account will not be deleted",
+      "deleted": "Your MY Chess Tour account has been deleted",
+      "helperEnded": "Your helper can no longer act for you."
     }
   },
   "ArchivedTournaments": {

@@ -371,7 +371,7 @@ See [account-deletion.md](./account-deletion.md), [organization-offboarding.md](
 
 **Accounts**
 
-- An account is kept for 30 days after its owner asks for its deletion, then deleted by the next purge, which runs every two weeks (the 1st and the 15th). Until then, signing in brings it back (#1051).
+- An account is kept for 30 days after its owner asks for its deletion, then deleted by the next purge, which runs every two weeks (the 1st and the 15th). Until then, signing in brings it back (#1051). They are emailed when the deletion starts, when signing in cancels it and when the account is gone (#1052).
 - An account that has paid is closed by that purge instead. Only what proves its payments is kept, and that is deleted when those records can be (see Records below).
 - **Planned (#1182):** an account inactive for 60 months is deleted. Its owner is emailed 90 days, 30 days and 1 day before, and signing in keeps the account.
 - An account can't be deleted while it acts for a dependent, owns an organization, holds a platform role, or has a payment, a refund or a tournament entry still to come. An owner first transfers the organization (#959) or deletes it (#676). An application still under review doesn't stop it: it's withdrawn.

@@ -2573,6 +2573,12 @@
       "view": "Kejohanan Saya",
       "subject": "{result, select, failed {Tindakan diperlukan: {failed} bayaran balik untuk {tournament} tidak berjaya} processing {Perkembangan bayaran balik anda untuk {tournament}} other {{count} bayaran balik anda untuk {tournament} sedang diproses}}",
       "partOfFee": "Sebahagian yuran penyertaan. Sebab: {reason}"
+    },
+    "accountDeletion": {
+      "requested": "Akaun MY Chess Tour anda akan dipadamkan",
+      "cancelled": "Akaun MY Chess Tour anda tidak akan dipadamkan",
+      "deleted": "Akaun MY Chess Tour anda telah dipadamkan",
+      "helperEnded": "Pembantu anda tidak lagi boleh bertindak bagi pihak anda."
     }
   },
   "ArchivedTournaments": {

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { runAfterCallbacks } from "@/test/after";
 
 // ---------------------------------------------------------------------------
 // Mocks — use vi.hoisted so variables are available when factories run
@@ -16,6 +17,11 @@ const mocks = vi.hoisted(() => ({
   cookieDelete: vi.fn(),
   createClient: vi.fn(),
   sendSignupVerificationCode: vi.fn(),
+  sendDeletionEmails: vi.fn(),
+}));
+
+vi.mock("@/services/accounts/notify", () => ({
+  sendAccountDeletionEmails: mocks.sendDeletionEmails,
 }));
 
 vi.mock("@/services/rate-limit/auth", () => ({
@@ -129,6 +135,25 @@ describe("login action", () => {
     expect(result.locked).toBe(false);
   });
 
+  it("sends a waiting deletion email after a sign-in, and none after a failed one", async () => {
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: null },
+      error: { message: "Invalid login credentials" },
+    });
+    mocks.recordLoginFailure.mockResolvedValue(4);
+    await login(INITIAL_LOGIN_STATE, makeFormData(VALID));
+    await runAfterCallbacks();
+    expect(mocks.sendDeletionEmails).not.toHaveBeenCalled();
+
+    mocks.signInWithPassword.mockResolvedValue({
+      data: { user: { id: "u-1" } },
+      error: null,
+    });
+    await login(INITIAL_LOGIN_STATE, makeFormData(VALID));
+    await runAfterCallbacks();
+    expect(mocks.sendDeletionEmails).toHaveBeenCalledWith("u-1");
+  });
+
   // --- Account already locked -----------------------------------------------
 
   it("returns locked state when account is already locked", async () => {
@@ -206,7 +231,7 @@ describe("login action", () => {
 
   it("signals needsVerification instead of an error when the account is unverified", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
     mocks.maybeSingle.mockResolvedValue({
@@ -235,7 +260,7 @@ describe("login action", () => {
 
   it("signs out with local scope and clears attempt keys on the unverified path", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
     mocks.maybeSingle.mockResolvedValue({ data: { verified_at: null } });
@@ -249,7 +274,7 @@ describe("login action", () => {
 
   it("still proceeds to needsVerification if sending the code throws", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
     mocks.maybeSingle.mockResolvedValue({ data: { verified_at: null } });
@@ -265,7 +290,7 @@ describe("login action", () => {
 
   it("clears attempt keys and redirects on successful login", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
 
@@ -278,7 +303,7 @@ describe("login action", () => {
 
   it("switches to the language saved on the account", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
     mocks.maybeSingle.mockResolvedValue({
@@ -300,7 +325,7 @@ describe("login action", () => {
 
   it("keeps the page's language when the account has none saved", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
 
@@ -321,7 +346,7 @@ describe("login action", () => {
 
   it("uses a persistent session and clears the marker when keepSignedIn is on", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
 
@@ -341,7 +366,7 @@ describe("login action", () => {
 
   it("uses a session-only client and sets the marker when keepSignedIn is off", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
 
@@ -360,7 +385,7 @@ describe("login action", () => {
 
   it("calls supabase signInWithPassword with correct credentials", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
 
@@ -391,7 +416,7 @@ describe("login action", () => {
 
   it("trims whitespace from email before using it", async () => {
     mocks.signInWithPassword.mockResolvedValue({
-      data: { user: { id: "abc-123" }, session: {} },
+      data: { user: { id: "u-1" } },
       error: null,
     });
 
