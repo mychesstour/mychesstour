@@ -322,7 +322,7 @@ function changedFields(
  * fields lock when, and why, is in src/lib/tournaments/edit-policy.ts.
  *
  * The paid-registration stage is also enforced by guard_tournament_paid_fields
- * in 003_functions_triggers.sql; the DB is the authority and this is the
+ * in 0118_tournaments_functions.sql; the DB is the authority and this is the
  * readable error. The date stages live here only.
  *
  * Returns a 409 response when the edit is refused, else null.
@@ -427,7 +427,7 @@ const CAPACITY_BELOW_TAKEN = /^CAPACITY_BELOW_TAKEN: (\d+) /;
  * The number of seats taken, when the update was refused for lowering capacity
  * below them; null for any other error.
  *
- * guard_tournament_seats_taken (003_functions_triggers.sql) raises this. There is
+ * guard_tournament_seats_taken (0118_tournaments_functions.sql) raises this. There is
  * no pre-check here on purpose: the seats taken include checkout holds that
  * come and go by the minute, and only the trigger counts them under the
  * tournament row lock, so asking first would answer a different question.

@@ -1,7 +1,7 @@
 -- =============================================================================
 -- Regression test for audit-snapshot redaction (#516, docs/wiki/audit-logs.md).
 --
--- audit_trigger_func (003_functions_triggers.sql) writes full row snapshots into
+-- audit_trigger_func (0080_audit_logs_functions.sql) writes full row snapshots into
 -- audit_logs, a table retained far longer than the rows it mirrors. Sensitive
 -- columns must be masked on the way in (numbers to a last-4 suffix, filenames
 -- and paths to an accepted extension) — enough to answer

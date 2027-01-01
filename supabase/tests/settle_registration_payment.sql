@@ -1,6 +1,7 @@
 -- =============================================================================
 -- DB money-state regression test for the registration/payment functions in
--- supabase/migrations/006_payment_functions.sql (+ the capacity trigger in 003).
+-- supabase/migrations/0155_checkout_attempts_functions.sql, 0159_payments_functions.sql and
+-- 0191_ledger_functions.sql (+ the capacity trigger in 0151_registrations_triggers.sql).
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations. The whole thing runs inside a transaction that

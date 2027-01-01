@@ -16,7 +16,7 @@ them, in the code that moves money.
 
 **Names say `gateway`.** Columns, functions, parameters, enum values, API
 fields, variables, logs and comments use `gateway`: `gateway_transaction_id`,
-`gateway_refund_id`, `gateway_payout_id` (`534_gateway_names.sql`). `chip` stays
+`gateway_refund_id`, `gateway_payout_id`. `chip` stays
 only:
 
 - in `src/services/chip/`, the client and its types;

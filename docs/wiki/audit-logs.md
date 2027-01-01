@@ -8,7 +8,7 @@ account's history is described in [account-deletion.md](./account-deletion.md).
 
 ## Redaction
 
-`redact_audit_snapshot()` (`213_audit_logs_functions.sql`) masks sensitive
+`redact_audit_snapshot()` (`0080_audit_logs_functions.sql`) masks sensitive
 columns before the snapshot is written: enough to answer "did this change?",
 never enough to rebuild the value (#516, #518, #503).
 
@@ -40,7 +40,7 @@ set `app.audit_actor` / `app.audit_context`. Tests:
 ## Retention
 
 **Every row is kept 1 year, money included**, then `prune_audit_logs`
-(`supabase/migrations/213_audit_logs_functions.sql`) deletes it. The money
+(`supabase/migrations/0080_audit_logs_functions.sql`) deletes it. The money
 records themselves stay at least 7 years in their own tables (`payments`,
 `refunds`, `payouts`, `ledger`, …), so after a year only the history of how a
 record changed, and who changed it, is gone.

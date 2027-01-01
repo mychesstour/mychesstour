@@ -111,7 +111,7 @@ END $$;
 --    `public` (all are app-owned), including any that backed the dropped
 --    triggers, so can_act_for() and the identity guard go without being
 --    named. The guard's own trigger went with public.users above, and the
---    schema-wide grants in 010_privileges.sql died with the tables.
+--    schema-wide grants in 0001_privileges.sql died with the tables.
 -- -----------------------------------------------------------------------------
 DO $$
 DECLARE

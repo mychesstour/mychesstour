@@ -6,7 +6,8 @@
 -- URL later serves whatever sits at that path. A client DELETE policy let the
 -- uploader delete the validated object and upload a different one under the
 -- same name, so the file an admin reviewed need not be the one that passed the
--- check. 005_bucket_policies.sql now grants clients INSERT only on these
+-- check. The storage files (0061_guardianships_storage.sql,
+-- 0103_organization_documents_storage.sql) grant clients INSERT only on these
 -- buckets, and sets bucket-level limits so Storage rejects bad uploads too.
 --
 -- Covers:

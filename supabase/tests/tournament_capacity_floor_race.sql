@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Concurrency test for the capacity floor (guard_tournament_seats_taken,
--- 003_functions_triggers.sql): a seat hold and a capacity decrease running at the
+-- 0118_tournaments_functions.sql): a seat hold and a capacity decrease running at the
 -- same time, in two real sessions.
 --
 -- The floor counts seats without taking a lock of its own. It relies on the

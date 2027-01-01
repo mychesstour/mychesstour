@@ -1,6 +1,6 @@
 -- =============================================================================
 -- DB money-state regression test for the tournament-cancellation refund flow:
---   * review_tournament_cancellation (003_functions_triggers.sql) queuing a
+--   * review_tournament_cancellation (0170_refunds_functions.sql) queuing a
 --     pending refund per confirmed+paid registration on approve
 --   * settle_refund booking the refund's 'refund' entry on the ledger (#1119)
 --     and stamping the refund (idempotent, "already processed" no-op)

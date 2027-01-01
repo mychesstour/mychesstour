@@ -5,8 +5,8 @@
 -- anon and authenticated too, so with the public schema exposed every function
 -- is reachable as POST /rest/v1/rpc/<name>. A SECURITY DEFINER function that
 -- trusts its arguments (org id, actor id, payment id) is then a way around the
--- API route's permission checks. See the EXECUTE PRIVILEGES blocks at the end of
--- 003_functions_triggers.sql and 006_payment_functions.sql.
+-- API route's permission checks. So every migration that creates
+-- one revokes EXECUTE from PUBLIC, anon and authenticated right after it.
 --
 -- Covers:
 --   P1  every server-only function exists and is executable by service_role
@@ -183,7 +183,7 @@ BEGIN
       AND has_function_privilege(r.role, p.oid, 'EXECUTE');
 
   IF v_leaks IS NOT NULL THEN
-    RAISE EXCEPTION 'P2 FAIL: SECURITY DEFINER functions executable by clients: %. Revoke EXECUTE (see 003 EXECUTE PRIVILEGES) or, if clients must call it, add it to v_client_callable with a reason.', v_leaks;
+    RAISE EXCEPTION 'P2 FAIL: SECURITY DEFINER functions executable by clients: %. Revoke EXECUTE right after creating it or, if clients must call it, add it to v_client_callable with a reason.', v_leaks;
   END IF;
   RAISE NOTICE 'P2 PASS — no SECURITY DEFINER function outside the allowlist is client-executable';
 

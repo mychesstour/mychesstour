@@ -7,7 +7,7 @@
 -- an inflated live refund on their own registration (kept by
 -- review_tournament_cancellation's ON CONFLICT DO NOTHING and paid out by the
 -- refund job), or a near-zero one on another player's registration to stand in
--- for their real refund. 004_rls.sql now revokes INSERT, UPDATE and DELETE from
+-- for their real refund. 0001_privileges.sql revokes INSERT, UPDATE and DELETE from
 -- anon and authenticated.
 --
 -- Covers:

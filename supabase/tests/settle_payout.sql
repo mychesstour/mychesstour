@@ -1,8 +1,9 @@
 -- =============================================================================
 -- DB money-state regression test for organizer payouts (#520, #521, #522):
---   * available_payout_cents, queue_payout, settle_payout (006_payment_functions.sql)
+--   * available_payout_cents, queue_payout (0187_payouts_functions.sql),
+--     settle_payout (0191_ledger_functions.sql)
 --   * request_early_payout, early_payout_cap, early_payout_problem (#521)
---   * the payouts unique indexes (002_indexes.sql)
+--   * the payouts unique indexes (0186_payouts_table.sql)
 --   * tournament_payout_summary draining on a settled payout
 --   * tournament_end_instant, list_payable_tournaments: the automatic sweep (#522)
 --

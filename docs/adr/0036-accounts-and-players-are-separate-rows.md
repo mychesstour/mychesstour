@@ -4,9 +4,9 @@
 - Date: 2026-12-14
 - Issue: #1000, #861
 - Supersedes: the identity bridge in [0022](0022-session-identity-and-audit-scope.md) (#504, #505)
-- Update (2026-12-22): since #1072 the schema is in `041_users_table.sql`,
-  and `player_profiles` is split into `players` (`101_players_table.sql`) and
-  `player_details` (`111_player_details_table.sql`). `app_user_id()` is gone
+- Update (2026-12-22): since #1072 the schema is in `0008_users_table.sql`,
+  and `player_profiles` is split into `players` (`0031_players_table.sql`) and
+  `player_details` (`0035_player_details_table.sql`). `app_user_id()` is gone
   (#1076): SQL reads the caller's account as `(SELECT auth.uid())`.
 - Update (2026-12-22): since #1082 the code reads and writes `players`, so
   every rule below that names `player_profiles` now names `players`: a new
@@ -18,7 +18,7 @@
   renews a handover in one transaction. `handle_new_user` always creates a new
   player, so the accept route (`completeAccountHandover` in
   `src/services/guardianship/account-claims.ts`) creates the verified login,
-  then calls `accept_account_handover` (`183_account_handover_functions.sql`).
+  then calls `accept_account_handover` (`0069_account_handover_functions.sql`).
   In one transaction it deletes the player row signup just made, sets
   `user_id` on the dependent's row, marks the guardianship `claimed` and the
   handover `accepted`, and records the Terms. Making the login is a Supabase
@@ -28,7 +28,7 @@
   would delete the player's record too.
 - Update (2026-12-29): a player with no account and no guardian can also be
   linked to an account they already have (#1038). `approve_profile_claim`
-  (`518_claim_old_profile.sql`) moves what the account's newer player holds
+  (`0072_profile_claim_requests_functions.sql`) moves what the account's newer player holds
   onto the old one, deletes the newer one and sets `user_id` on the old one,
   so the older player id is the one that stays.
 

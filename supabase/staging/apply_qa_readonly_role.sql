@@ -15,8 +15,8 @@
 -- on the schema, and no access to the auth or storage schemas (password hashes,
 -- sessions, refresh tokens and uploaded files stay out of reach).
 --
--- Server-only SECURITY DEFINER functions are already revoked from PUBLIC (the
--- EXECUTE PRIVILEGES blocks in 003 and 006), so a member of this role cannot
+-- Server-only SECURITY DEFINER functions are already revoked from PUBLIC (a
+-- REVOKE right after each one in its migration), so a member of this role cannot
 -- write through them either. supabase/tests/qa_readonly_access.sql checks all of the
 -- above; run it after committing this.
 --

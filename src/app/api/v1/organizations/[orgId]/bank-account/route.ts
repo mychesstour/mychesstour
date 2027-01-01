@@ -209,7 +209,7 @@ async function handlePut(
       );
     }
     // uniq_active_bank_destination — one account cannot be the active payout
-    // destination for two organizations (002_indexes.sql).
+    // destination for two organizations (0095_organization_bank_accounts_table.sql).
     if (error.code === "23505") {
       return NextResponse.json(
         {

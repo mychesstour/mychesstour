@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Concurrency test for automatic payout top-ups (#915, in
--- 006_payment_functions.sql): the daily sweep and an admin
+-- 0187_payouts_functions.sql): the daily sweep and an admin
 -- queueing an automatic payout for the same tournament at the same time, in two
 -- real sessions, after an earlier automatic payout was paid.
 --

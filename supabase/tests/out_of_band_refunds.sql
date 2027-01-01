@@ -1,6 +1,6 @@
 -- =============================================================================
 -- Refunds issued from the CHIP dashboard (#498, in
--- 006_payment_functions.sql):
+-- 0191_ledger_functions.sql):
 --   O1  an unknown purchase records nothing
 --   O2  a single-line purchase refunded in full: one refunds row (reason
 --       gateway_dashboard, settled, CHIP refund id, on the line) and its refund
