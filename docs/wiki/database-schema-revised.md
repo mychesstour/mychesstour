@@ -100,6 +100,7 @@ Constraints on `role_permissions`:
 | | send | `platform.payout.send` | route `POST /api/v1/admin/payouts/[id]/send`; `claim_payout_send` also serves the payout cron, so it takes no actor |
 | | record an adjustment | `platform.payout.adjust` | `record_payout_adjustment` |
 | Refunds | read | `platform.refund.read` | RLS |
+| | refund part of a fee | `platform.refund.create` | `refund_part_of_fee` |
 | | re-fire | `platform.refund.refire` | route `POST /api/v1/admin/refunds/[id]/refire`; `claim_refund_fire` also serves the refund cron, so it takes no actor |
 | Chargebacks | read | `platform.chargeback.read` | RLS |
 | | close as lost | `platform.chargeback.close` | `close_chargeback` |
@@ -1246,19 +1247,22 @@ Constraints on `payments`:
 
 ### refunds
 
-A refund of a registration (cancellation, reschedule, or done in the CHIP dashboard). Its state is on the [checkout_refunds](#checkout_refunds) row it is part of.
+A refund of a registration's fee, or part of it (cancellation, reschedule, charged too much, or done in the CHIP dashboard). Its state is on the [checkout_refunds](#checkout_refunds) row it is part of.
 
-- **Nobody requests a refund; an event queues it.** `requested_by` is dropped, and `requested_at` is now `created_at`. Who caused a refund is already on its source: the admin who approved a cancellation is `tournament_cancellation_requests.reviewed_by`, and whoever chose a refund after a reschedule (the checkout's payer, #1259) is `tournament_reschedule_responses.responded_by`, which points here through `refund_id`. A refund for a payment that landed after the cancellation, or one made in the CHIP dashboard, has no person behind it (today `requested_by` is NULL for both).
-- **The platform shares the loss.** A refund returns the line's full `gross_amount_cents` to the player. The organizer gives back their share, the line's `net_amount_cents`, and the platform gives back its commission, the line's `platform_fee_cents`, and absorbs the cost of making the refund. So after a cancellation the organizer owes back only what they were paid out beyond their remaining share: `tournament_payout_summary.net_payout_cents` below zero, which `adjustment` entries on `ledger` pay down.
+- **Nobody requests a refund; an event queues it**, except an `overcharged` one, which a platform admin makes (`created_by`, #1281). `requested_by` is dropped, and `requested_at` is now `created_at`. Who caused a refund is already on its source: the admin who approved a cancellation is `tournament_cancellation_requests.reviewed_by`, and whoever chose a refund after a reschedule (the checkout's payer, #1259) is `tournament_reschedule_responses.responded_by`, which points here through `refund_id`. A refund for a payment that landed after the cancellation, or one made in the CHIP dashboard, has no person behind it (today `requested_by` is NULL for both).
+- **The platform shares the loss.** The organizer gives back their share of the refund, and the platform gives back its commission on it (`ledger.platform_fee_cents`) and absorbs the cost of making the refund. So after a cancellation the organizer owes back only what they were paid out beyond their remaining share: `tournament_payout_summary.net_payout_cents` below zero, which `adjustment` entries on `ledger` pay down.
 - **A refund is pinned to the line it refunds.** `payment_id` is set when the refund is queued, to the registration's `current_payment_id` at that moment: the paid entry-fee line. Firing takes the CHIP purchase from that line's checkout attempt, and settling books the `ledger` entry against that same line, so a later change to `registrations.current_payment_id` can't send the refund to another purchase. Today the line is looked up again through `current_payment_id` every time, and `refunds.payment_id` is something else: the mirrored `type='refund'` `payments` row written at settlement.
-- **The amount is the line's, not stored again.** A refund always returns a whole registration, so what it refunds is its line's `gross_amount_cents`; `refund_amount_cents` is dropped, so the two can't disagree. Firing asks CHIP for that amount (a partial refund of the purchase when the purchase paid for other lines too), and the `ledger` entry books it as a negative amount.
+- **A line can have several refunds, up to what was paid** (#1281, [ADR 0046](../adr/0046-refund-part-of-a-fee.md)). `amount_cents` is each one's share. Left out, it is what is left of the line, and the refund is skipped when nothing is, so queueing the same refund twice does nothing. The `ledger` entry books it as a negative amount.
 
 | column                | data_type       | required / optional                   | usage / purpose                                                       | visibility |
 | --------------------- | --------------- | ------------------------------------- | --------------------------------------------------------------------- | --- |
 | `id`                  | `integer`       | generated (identity)                  | Refund id; no URL carries it, so not a `uuid`. | private |
 | `registration_id`     | `uuid`          | required                              | The refunded registration.                                            | private |
-| `payment_id`          | `bigint`        | required                              | The entry-fee line refunded (`payments`), fixed when the refund is queued; its `gross_amount_cents` is the amount refunded (replaces `refund_amount_cents`). Was the mirrored `type='refund'` `payments` row, set at settlement. | private |
-| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard` or `duplicate_payment` (#1006). | private |
+| `payment_id`          | `bigint`        | required                              | The entry-fee line refunded (`payments`), fixed when the refund is queued. Was the mirrored `type='refund'` `payments` row, set at settlement. | private |
+| `amount_cents`        | `integer`       | required                              | How much goes back, in sen (#1281). Set by `trg_refunds_amount` to what is left of the line when left out. | private |
+| `reason`              | `refund_reason` | required                              | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment` (#1006) or `overcharged` (#1281). | private |
+| `note`                | `text`          | optional                              | `overcharged` only: the admin's reason, which the payer, the player and the organizer see. | private |
+| `created_by`          | `uuid`          | optional                              | The admin who made an `overcharged` refund. | private |
 | `created_at`          | `timestamptz`   | required, default `now()`             | When the refund was queued (was `requested_at`).                      | private |
 | `checkout_refund_id`  | `integer`       | required                              | The CHIP refund it is part of (`checkout_refunds`, #1258). Set by `trg_refunds_attach` when left out. | private |
 
@@ -1268,10 +1272,13 @@ Constraints on `refunds`:
 - Foreign key `registration_id` → `registrations(id)`, on delete restrict
 - Foreign key `(payment_id, registration_id)` → `payments(id, registration_id)`, on delete restrict: the line must be the refunded registration's
 - Foreign key `checkout_refund_id` → `checkout_refunds(id)`, on delete restrict
-- Unique `(payment_id)` (index `uq_refunds_per_payment`): a line is refunded once; a registration paid for twice can have a refund of each line
+- Foreign key `created_by` → `users(id)`, on delete set null
+- `chk_refunds_amount`: `amount_cents > 0`
+- `chk_refunds_note`: a `note` of 1 to 300 characters, exactly when the reason is `overcharged`
+- `trg_refunds_amount`: before insert, and on update of `amount_cents` or `payment_id`: locks the checkout, fills in a missing amount, and refuses a line's refunds adding up to more than its `gross_amount_cents` (`REFUND_EXCEEDS_PAYMENT`)
 - `trg_refunds_attach`: before insert, when `checkout_refund_id` is NULL: joins the checkout's refund that hasn't been sent, or opens one
-- `trg_refunds_line`: trigger on insert and on update of `payment_id` or `checkout_refund_id`: the `checkout_refunds` row is for the line's own checkout (`REFUND_WRONG_CHECKOUT`), the line's checkout attempt is `paid` and its `gross_amount_cents > 0`, so a refund only returns money that came in; replaces `chk_refunds_amount_positive` (dropped with `refund_amount_cents`)
-- `trg_refunds_booked`: constraint trigger on `refunds`, `checkout_refunds` and `ledger`, checked at commit: `checkout_refunds.processed_at` is set exactly when a `refund` entry on `ledger` points at the refund, and that entry's `payment_id` is the refund's `payment_id` and its `created_at` equals `processed_at` (both are when the money went back, so they can't drift); replaces `chk_refunds_settled_shape` (the ledger entry points at the refund now, not the refund at a mirrored `payments` row)
+- `trg_refunds_line`: trigger on insert and on update of `payment_id` or `checkout_refund_id`: the `checkout_refunds` row is for the line's own checkout (`REFUND_WRONG_CHECKOUT`), the line's checkout attempt is `paid` and its `gross_amount_cents > 0`, so a refund only returns money that came in
+- `trg_refunds_booked`: constraint trigger on `refunds`, `checkout_refunds` and `ledger`, checked at commit: `checkout_refunds.processed_at` is set exactly when a `refund` entry on `ledger` points at the refund, and that entry's `payment_id` and amount are the refund's and its `created_at` equals `processed_at` (both are when the money went back, so they can't drift); replaces `chk_refunds_settled_shape` (the ledger entry points at the refund now, not the refund at a mirrored `payments` row)
 
 ### checkout_refunds
 
@@ -1463,7 +1470,7 @@ Every movement of money into or out of the platform's CHIP account, one row per 
 
 - **Append-only.** A row records money that has already moved. It is never updated or deleted, and a correction is a new row, so there is no status: a refund or payout is booked when it settles. A won chargeback dispute adds `chargeback_reversal` rows instead of undoing the `chargeback` rows (today `record_chargeback_reversal` flips them to `failed`).
 - **Signed amounts:** positive into the account, negative out of it.
-- **Each row points at what it books**, one source per type. A `checkout` row is a paid checkout attempt's whole purchase (`total_gross_cents`). A `refund`, `chargeback` or `chargeback_reversal` row books one entry-fee line (`payment_id`; for a `refund`, the refund's own `refunds.payment_id`) for that line's `gross_amount_cents`, and the commission it reverses is that line's `platform_fee_cents`. A `payout` row is what CHIP says left for a paid payout (its webhook or instruction `amount`, else the payout's `amount_cents`); it is the only record of the settled amount. A `gateway_fee` row is what CHIP charged for one purchase, refund, payout or dispute, and points at that one source.
+- **Each row points at what it books**, one source per type. A `checkout` row is a paid checkout attempt's whole purchase (`total_gross_cents`). A `refund`, `chargeback` or `chargeback_reversal` row books one entry-fee line (`payment_id`; for a `refund`, the refund's own `refunds.payment_id`) for the amount refunded or charged back, and `platform_fee_cents` is the commission that goes back with it. A `payout` row is what CHIP says left for a paid payout (its webhook or instruction `amount`, else the payout's `amount_cents`); it is the only record of the settled amount. A `gateway_fee` row is what CHIP charged for one purchase, refund, payout or dispute, and points at that one source.
 - **CHIP's fees are the platform's cost.** `gateway_fee` entries never count toward what an organizer is owed or owes back (`tournament_payout_summary` leaves them out); they're there so the ledger matches the real CHIP balance.
 - **Written only by** `settle_checkout_attempt` (`checkout`), `settle_refund` and `record_out_of_band_refund` (`refund`), `settle_payout` (`payout`), `record_chargeback` and `record_chargeback_reversal` (`chargeback`, `chargeback_reversal`) and `record_payout_adjustment` (`adjustment`), each in the same transaction as the change it books. A `gateway_fee` entry is booked by the function that books its source, or later when CHIP reports the fee.
 
@@ -1480,6 +1487,7 @@ Every movement of money into or out of the platform's CHIP account, one row per 
 | `refund_id`           | `integer`           | optional                  | `refund`: the refund that settled. `gateway_fee`: the refund CHIP charged for.  | private |
 | `payout_id`           | `uuid`              | optional                  | `payout`: the payout that was paid. `gateway_fee`: the payout CHIP charged for. | private |
 | `chargeback_id`       | `integer`           | optional                  | `chargeback`, `chargeback_reversal`: the dispute. `gateway_fee`: the dispute CHIP charged for. | private |
+| `platform_fee_cents`  | `integer`           | optional                  | `refund`, `chargeback`, `chargeback_reversal`: how much of the amount is our commission, with the same sign (#1281). | private |
 | `manual_reference`    | `text`              | optional                  | `adjustment`: bank/transfer reference for money the organizer paid back.        | private |
 | `created_at`          | `timestamptz`       | required, default `now()` | When the money moved (was `payments.paid_at` on these rows).                    | private |
 
@@ -1501,6 +1509,7 @@ Constraints on `ledger`:
 - `chk_ledger_amount_sign`: `(amount_cents <> 0) AND ((type IN ('checkout', 'chargeback_reversal', 'adjustment')) = (amount_cents > 0))`
 - `chk_ledger_currency`: `currency ~ '^[A-Z]{3}$'`
 - `chk_ledger_checkout`: `((type <> 'checkout') OR (checkout_attempt_id IS NOT NULL)) AND ((checkout_attempt_id IS NULL) OR (type IN ('checkout', 'gateway_fee')))`
+- `chk_ledger_platform_fee`: set exactly on `refund`, `chargeback` and `chargeback_reversal` entries, with the sign of `amount_cents` and never more than it
 - `chk_ledger_payment`: `(type IN ('refund', 'chargeback', 'chargeback_reversal')) = (payment_id IS NOT NULL)`
 - `chk_ledger_refund`: `((type <> 'refund') OR (refund_id IS NOT NULL)) AND ((refund_id IS NULL) OR (type IN ('refund', 'gateway_fee')))`
 - `chk_ledger_payout`: `((type <> 'payout') OR (payout_id IS NOT NULL)) AND ((payout_id IS NULL) OR (type IN ('payout', 'gateway_fee')))`
@@ -1659,7 +1668,7 @@ Constraints on `bug_reports`:
 | `current_fide_ratings`      | The latest month of `fide_ratings` per FIDE id.                                                                                                                                                                                                                                   |
 | `current_national_ratings`       | The latest month of `national_ratings` per `(country, id)`.                                                                                                                                                                                                                                     |
 | `active_registrations`      | `registrations` that are `confirmed` in a tournament that isn't `cancelled`: the players who will play. The read for reminders, upcoming lists, pairings and exports, so none of them forgets the tournament's status (see [registrations](#registrations)). `security_invoker`, so the caller's RLS on `registrations` applies. |
-| `tournament_payout_summary` | Per tournament and organizing organization, computed from `ledger` (the money that moved, `gateway_fee` entries left out) and `payments` (each line's commission split; a paid line is one whose checkout attempt is `paid`): registrations, refunds, chargebacks, platform fee, net revenue, `net_payout_cents` (what the organizer is still owed; negative after a chargeback on a paid-out tournament). |
+| `tournament_payout_summary` | Per tournament and organizing organization, computed from `ledger` (the money that moved, `gateway_fee` entries left out) and `payments` (each line's commission at checkout; a paid line is one whose checkout attempt is `paid`): registrations, refunds, chargebacks, platform fee, net revenue, `net_payout_cents` (what the organizer is still owed; negative after a chargeback on a paid-out tournament). |
 
 ## Enum types
 
@@ -1689,7 +1698,7 @@ Constraints on `bug_reports`:
 | `pricing_plan`                      | `standard`, `sports_body`                                                                                                 |
 | `prize_item`                        | `trophy`, `medal`, `certificate`, `other`                                                                                 |
 | `refund_outcome`                    | `processing`, `completed`, `failed` |
-| `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment`                                   |
+| `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment`, `overcharged`                             |
 | `registration_cancellation_reason`  | `payment_failed`, `payment_expired`, `checkout_superseded` (`payment_failed` added for the old `failed_payment` status; `rescheduled_refund` dropped, `withdrawn` says it) |
 | `registration_status`               | `pending_payment`, `confirmed`, `cancelled`, `withdrawn` (`failed_payment` and `cancelled_payment` merged into `cancelled`) |
 | `reschedule_choice`                 | `keep`, `refund`                                                                                                          |
@@ -1784,8 +1793,9 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `payments` | `idx_payments_checkout_attempt` | drop | Settling a purchase reads its lines once per webhook; a scan is fine while payments are few |
 | `payments` | `idx_payments_payout_summary` | drop | Its columns are gone: `payments` has no `status`, `type` or `organization_id`, and what an organizer is owed is summed from `ledger` |
 | `payments` | `idx_payments_chargeback` | drop | Column removed: a chargeback points at its purchase (`chargebacks.checkout_attempt_id`) and its lines are on `ledger` |
-| `payments` | `uniq_paid_refund_per_registration` | replace with `uq_refunds_per_payment` | Refunds aren't `payments` rows any more; one refund per line is enforced on `refunds` |
-| `refunds` | `uniq_refund_per_registration` | replace with `uq_refunds_per_payment` | Each line is refunded at most once (#989), and an entry paid for twice gets its second line back (#1006); refund creation's `ON CONFLICT` targets it |
+| `payments` | `uniq_paid_refund_per_registration` | drop | Refunds aren't `payments` rows any more |
+| `refunds` | `uniq_refund_per_registration` | replace with `idx_refunds_payment` | A line can have several refunds (#1281); `trg_refunds_amount` caps their sum |
+| `refunds` | `idx_refunds_created_by` | new | Clearing the admin when their account is purged (#1281) |
 | `refunds` | `idx_refunds_checkout_refund` | new | The refunds of a `checkout_refunds` row (#1258) |
 | `checkout_refunds` | `idx_checkout_refunds_checkout_attempt` | new | A checkout's refunds: grouping, and matching CHIP's events (#1258) |
 | `refunds` | `idx_refunds_chip_refund_id` | drop | Refunds happen only on a cancellation or a date change, so the table stays small |
@@ -1988,7 +1998,11 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `refunds` | `list_due_refund_summaries` | – | The payers and tournaments with a refund email to send now (refund cron) | new | Added in #1251; service role only |
 | `refunds` | `claim_refund_summary` | – | Records a payer's due refund email in `refund_notices` and returns its lines | new | Added in #1251; service role only |
 | `refunds` | `record_out_of_band_refund` | `006_payment_functions.sql` | Records a refund made in the CHIP dashboard (#498) | rewrite | Queues each refund with its line (`refunds.payment_id`) and books a `refund` entry on `ledger` against it instead of a `payments` row. Works on `checkout_refunds` since #1258 |
-| `refunds` | `check_refund_line` | – | Constraint trigger (`trg_refunds_line`): a refund's line was paid for and charged something | new | The amount is read from the line, not stored on the refund |
+| `refunds` | `check_refund_line` | – | Constraint trigger (`trg_refunds_line`): a refund's line was paid for and charged something | new | |
+| `refunds` | `refundable_cents` | – | What is left of a paid line to refund | new | Added in #1281; service role only |
+| `refunds` | `check_refund_amount` | – | Trigger (`trg_refunds_amount`): fills in and caps a refund's amount | new | Added in #1281. Locks the checkout |
+| `refunds` | `returned_commission` | – | The commission that goes back when more of a line does | new | Added in #1281; service role only |
+| `refunds` | `refund_part_of_fee` | – | A platform admin refunds part of the fee to one player or many | new | Added in #1281; needs `platform.refund.create` |
 | `refunds` | `attach_checkout_refund` | – | Trigger (`trg_refunds_attach`): puts a new refund in its checkout's refund that hasn't been sent, or opens one | new | Added in #1258. Locks the checkout, so two refunds queued at once share one |
 | `tournament_reschedule_responses` | `choose_reschedule_options` | `006_payment_functions.sql` | The payer chooses, for every player of a checkout at once, to keep the place or take a refund after a reschedule | rewrite | Was `choose_reschedule_option`, one player at a time. Queues each refund with its line (`refunds.payment_id`) instead of an amount; payer only, all or nothing, and final (#1259) |
 | `tournament_reschedule_responses` | `list_my_reschedule_choices` | – | The caller's paid checkouts still waiting for that choice, one row per player | new | Client-callable, for `auth.uid()` only: a payer can't read the registration of a player they no longer look after (#1259) |
@@ -2127,6 +2141,7 @@ Constraint triggers (`trg_`) are listed with each table's constraints, not here,
 | `payments` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `chargebacks` | `audit_trail` | `audit_trigger_func` | new | An admin closing a dispute as `lost` makes the loss final |
 | `refunds` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
+| `refunds` | `trg_refunds_amount` | `check_refund_amount` | new | Before insert or update of the amount (#1281) |
 | `refunds` | `trg_refunds_attach` | `attach_checkout_refund` | new | Before insert (#1258) |
 | `checkout_refunds` | `audit_trail` | `audit_trigger_func` | new | Added in #1258 |
 | `checkout_refunds` | `trg_refunds_booked` | `check_refund_booked` | new | Added in #1258 |

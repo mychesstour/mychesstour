@@ -14,7 +14,8 @@ export const REFUND_SUMMARY_MAX_WAIT = "24 hours";
 const REFUND_LINE_COLUMNS = `
   id,
   reason,
-  payment:payments!refunds_payment_id_registration_id_fkey(gross_amount_cents),
+  amount_cents,
+  note,
   registration:registrations!refunds_registration_id_fkey(
     participant:players!player_id(first_name, last_name, user_id)
   ),
@@ -155,12 +156,13 @@ async function emailPayer(lines: RefundLine[], context: string): Promise<void> {
         tournamentName,
         refunds: lines.map((line) => ({
           playerName: fullName(line.registration?.participant ?? null, locale),
-          amountCents: line.payment.gross_amount_cents,
+          amountCents: line.amount_cents,
           paymentMethod: describePaymentMethod(
             line.checkout_refund.checkout_attempt.payment_method,
             locale,
           ),
           outcome: line.outcome,
+          partReason: line.note,
         })),
       },
       locale,
@@ -183,13 +185,11 @@ async function emailPayer(lines: RefundLine[], context: string): Promise<void> {
         ? []
         : participants.map((p) => fullName(p, locale)),
       tournamentName,
-      amountCents: lines.reduce(
-        (sum, line) => sum + line.payment.gross_amount_cents,
-        0,
-      ),
+      amountCents: lines.reduce((sum, line) => sum + line.amount_cents, 0),
       paymentMethod: describePaymentMethod(checkout.payment_method, locale),
       completed: lines.every((line) => line.outcome === "completed"),
       duplicate,
+      partReason: lines.length === 1 ? lines[0].note : null,
     },
     locale,
   );

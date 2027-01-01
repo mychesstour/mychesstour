@@ -24,6 +24,7 @@ const row = (
   first_name: "Aina",
   last_name: "Tan",
   gross_amount_cents: 5000,
+  refundable_cents: 5000,
   is_charged_back: false,
   ...over,
 });
@@ -32,12 +33,14 @@ it("makes one form per checkout, with why a player has no choice", async () => {
   mockRpc.mockResolvedValue({
     data: [
       row("a1", "r1"),
-      row("a1", "r2", { gross_amount_cents: 0 }),
+      row("a1", "r2", { gross_amount_cents: 0, refundable_cents: 0 }),
       row("a1", "r3", {
         is_charged_back: true,
         first_name: null,
         last_name: null,
       }),
+      row("a1", "r5", { refundable_cents: 2000 }),
+      row("a1", "r6", { refundable_cents: 0 }),
       row("a2", "r4"),
     ],
     error: null,
@@ -50,21 +53,26 @@ it("makes one form per checkout, with why a player has no choice", async () => {
         {
           registration_id: "r1",
           name: "Aina Tan",
-          gross_amount_cents: 5000,
+          refundable_cents: 5000,
           refund: "available",
         },
         {
           registration_id: "r2",
           name: "Aina Tan",
-          gross_amount_cents: 0,
+          refundable_cents: 0,
           refund: "free",
         },
         {
           registration_id: "r3",
           name: null,
-          gross_amount_cents: 5000,
+          refundable_cents: 5000,
           refund: "charged_back",
         },
+        expect.objectContaining({
+          refundable_cents: 2000,
+          refund: "available",
+        }),
+        expect.objectContaining({ refundable_cents: 0, refund: "refunded" }),
       ],
     ],
     ["a2", [expect.objectContaining({ registration_id: "r4" })]],

@@ -127,7 +127,7 @@ export async function notifyRescheduledPlayers(
   let query = supabaseAdmin
     .from("tournament_reschedule_responses")
     .select(
-      "registration:registrations!inner(id, tournament_id, player_id, payment:payments!current_payment_id(id, gross_amount_cents, checkout_attempt_id, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
+      "registration:registrations!inner(id, tournament_id, player_id, payment:payments!current_payment_id(id, gross_amount_cents, refunds!refunds_payment_id_registration_id_fkey(amount_cents), checkout_attempt_id, ...checkout_attempts!checkout_attempt_id(payer:users!payer_user_id(email, locale, ...players!user_id(first_name)))))",
     )
     .eq("request_id", requestId);
   if (registrationIds) query = query.in("registration_id", registrationIds);

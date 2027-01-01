@@ -2,7 +2,7 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
-import { useState, useMemo } from "react";
+import { Fragment, useState, useMemo } from "react";
 import type { PlayerRegistration, RegistrationStatus } from "../types";
 import type { TournamentFormat, TimeControl } from "@/app/[locale]/tournaments/types";
 import { formatRinggit } from "@/services/payouts/format";
@@ -60,12 +60,12 @@ function StatusBadge({
   );
 }
 
-// Where the refund for a cancelled tournament stands, so the player can follow
+// Where a refund of the entry fee stands, so the player can follow
 // the money the cancellation email promised (#511).
 function RefundLine({
   refund,
 }: {
-  refund: NonNullable<PlayerRegistration["refund"]>;
+  refund: PlayerRegistration["refunds"][number];
 }) {
   const t = useTranslations("MyTournaments");
   const locale = useLocale();
@@ -174,7 +174,16 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
             timeZone={tournament.timezone}
           />
         )}
-        {registration.refund && <RefundLine refund={registration.refund} />}
+        {registration.refunds.map((refund) => (
+          <Fragment key={refund.created_at}>
+            <RefundLine refund={refund} />
+            {refund.note && (
+              <p className="font-lato text-text-muted mt-0.5 text-xs">
+                {t("refundPartOfFee", { note: refund.note })}
+              </p>
+            )}
+          </Fragment>
+        ))}
       </div>
 
       {/* Status badge */}

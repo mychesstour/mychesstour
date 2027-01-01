@@ -47,11 +47,13 @@ const AINA = { first_name: "Aina", last_name: "Rahman", user_id: null };
 function line(
   participant: unknown = FARID,
   reason = "tournament_cancelled",
-  grossCents = 11000,
+  amountCents = 11000,
+  note: string | null = null,
 ) {
   return {
     reason,
-    payment: { gross_amount_cents: grossCents },
+    note,
+    amount_cents: amountCents,
     registration: { participant },
   };
 }
@@ -123,7 +125,22 @@ describe("notifyRefundSettlement", () => {
       paymentMethod: "GrabPay",
       completed: true,
       duplicate: false,
+      partReason: null,
     }, "en");
+  });
+
+  it("gives the reason for a refund of part of the fee (#1281)", async () => {
+    givenRefund({}, [line(FARID, "overcharged", 3000, "Fee set too high")]);
+    await notifyRefundSettlement(REFUND, { newly_settled: true });
+
+    expect(mockSendOutcome).toHaveBeenCalledWith(
+      "farid@example.com",
+      expect.objectContaining({
+        amountCents: 3000,
+        partReason: "Fee set too high",
+      }),
+      "en",
+    );
   });
 
   it("emails a guardian who paid, naming the dependent (#716)", async () => {
@@ -147,7 +164,7 @@ describe("notifyRefundSettlement", () => {
     givenRefund({}, [
       line(FARID, "tournament_cancelled", 5500),
       {
-        ...line(AINA, "tournament_cancelled", 2100),
+        ...line(AINA, "tournament_cancelled", 2100, "Fee set too high"),
         checkout_refund: {
           checkout_attempt: { ...CHECKOUT, payment_method: "fpx" },
         },
@@ -180,12 +197,14 @@ describe("notifyRefundSettlement", () => {
               amountCents: 5500,
               paymentMethod: "GrabPay",
               outcome: "completed",
+              partReason: null,
             },
             {
               playerName: "Aina Rahman",
               amountCents: 2100,
               paymentMethod: expect.any(String),
               outcome: "failed",
+              partReason: "Fee set too high",
             },
           ],
         },
@@ -274,6 +293,7 @@ describe("notifyRefundSettlement", () => {
       paymentMethod: "your original payment method",
       completed: true,
       duplicate: false,
+      partReason: null,
     }, "en");
   });
 

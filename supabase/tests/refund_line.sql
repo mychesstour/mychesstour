@@ -1,11 +1,11 @@
 -- =============================================================================
 -- DB regression test for a refund's line (#1114):
---   L1  a refund names the paid line it returns; its amount is that line's
---       gross (there is no amount of its own)
+--   L1  a refund names the paid line it returns; left without an amount, it is
+--       for that line's whole gross
 --   L2  trg_refunds_line refuses a refund of a line whose attempt isn't
 --       paid, or of a free line (23514, REFUND_LINE_NOT_PAID)
---   L3  the line must be the refunded registration's (23503), and a
---       registration has one refund (23505)
+--   L3  the line must be the refunded registration's (23503), and its refunds
+--       never add up to more than was paid (23514, REFUND_EXCEEDS_PAYMENT)
 --   L4  RLS: the player (or whoever acts for them) and the organizer's staff
 --       with refund.read read it; another player and another organization
 --       read nothing; no client writes one
@@ -124,12 +124,12 @@ BEGIN
   -- ===== L1: pinned to its line =============================================
   INSERT INTO refunds (registration_id, payment_id, reason)
   VALUES (v_reg_a, v_line_a, 'tournament_cancelled') RETURNING id INTO v_refund;
-  IF (SELECT p.gross_amount_cents FROM refunds f JOIN payments p ON p.id = f.payment_id WHERE f.id = v_refund) <> 4500 THEN
+  IF (SELECT amount_cents FROM refunds WHERE id = v_refund) <> 4500 THEN
     RAISE EXCEPTION 'L1 FAIL: the refund''s amount should be its line''s 4500';
   END IF;
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'refunds'
-             AND column_name IN ('refund_amount_cents', 'requested_at', 'status')) THEN
-    RAISE EXCEPTION 'L1 FAIL: refunds should carry no amount, requested_at or status of its own';
+             AND column_name IN ('requested_at', 'status')) THEN
+    RAISE EXCEPTION 'L1 FAIL: refunds should carry no requested_at or status of its own';
   END IF;
   RAISE NOTICE 'L1 PASS — a refund returns its paid line''s gross';
 
@@ -154,9 +154,13 @@ BEGIN
     '23503%refunds_payment_id_registration_id_fkey%');
   PERFORM pg_temp.expect_error('L3 twice',
     pg_temp.error_of(format(
-      'INSERT INTO refunds (registration_id, payment_id, reason) VALUES (%L, %s, ''chip_dashboard'')', v_reg_a, v_line_a)),
-    '23505%uq_refunds_per_payment%');
-  RAISE NOTICE 'L3 PASS — the line is the registration''s own, and a line has one refund';
+      'INSERT INTO refunds (registration_id, payment_id, amount_cents, reason) VALUES (%L, %s, 1, ''chip_dashboard'')', v_reg_a, v_line_a)),
+    '23514%REFUND_EXCEEDS_PAYMENT%');
+  INSERT INTO refunds (registration_id, payment_id, reason) VALUES (v_reg_a, v_line_a, 'chip_dashboard');
+  IF (SELECT count(*) FROM refunds WHERE payment_id = v_line_a) <> 1 THEN
+    RAISE EXCEPTION 'L3 FAIL: with nothing left, a refund of the rest should be skipped';
+  END IF;
+  RAISE NOTICE 'L3 PASS — the line is the registration''s own, and its refunds stop at what was paid';
 
   -- ===== L4: RLS ============================================================
   SET LOCAL ROLE authenticated;

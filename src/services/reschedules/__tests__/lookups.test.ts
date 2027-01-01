@@ -53,7 +53,7 @@ describe("loadManageReschedule", () => {
 
   const answer = (id: string, choice: string | null, cents = 5000) => ({
     choice,
-    registration: { id, payment: { gross_amount_cents: cents } },
+    registration: { id, payment: { gross_amount_cents: cents, refunds: [] } },
   });
 
   it("reports the pending request and counts the latest approved one's answers, leaving out players with no choice to make", async () => {

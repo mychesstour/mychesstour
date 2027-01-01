@@ -254,7 +254,9 @@ function rescheduleChoice(
       t(
         first.refund === "free"
           ? "tournamentRescheduled.freeEntry"
-          : "tournamentRescheduled.chargedBack",
+          : first.refund === "refunded"
+            ? "tournamentRescheduled.alreadyRefunded"
+            : "tournamentRescheduled.chargedBack",
         who,
       ),
     )}</p>`;
@@ -1445,6 +1447,7 @@ export async function sendRefundOutcomeEmail(
     paymentMethod: string;
     completed: boolean;
     duplicate?: boolean;
+    partReason?: string | null;
     aboutPlayers?: string[];
   },
   locale: Locale,
@@ -1466,9 +1469,12 @@ export async function sendRefundOutcomeEmail(
     amount,
     tournament: params.tournamentName,
   };
-  const lead = params.duplicate
-    ? `${t("refund.duplicate", refundValues)} ${t("refund.lead", refundValues)}`
-    : t("refund.lead", refundValues);
+  const why = params.duplicate
+    ? t("refund.duplicate", refundValues)
+    : params.partReason
+      ? t("refund.partOfFee", { ...refundValues, reason: params.partReason })
+      : null;
+  const lead = [why, t("refund.lead", refundValues)].filter(Boolean).join(" ");
 
   const html = loadTemplate(
     params.completed ? "refund-completed.html" : "refund-failed.html", locale
@@ -1504,6 +1510,7 @@ interface SummarisedRefund {
   amountCents: number;
   paymentMethod: string;
   outcome: Enums<"refund_outcome">;
+  partReason: string | null;
 }
 
 function refundsTableHtml(
@@ -1513,10 +1520,14 @@ function refundsTableHtml(
 ): string {
   const rows = refunds
     .map(
-      ({ playerName, amountCents, paymentMethod, outcome }) =>
+      ({ playerName, amountCents, paymentMethod, outcome, partReason }) =>
         `<tr><td>${escapeHtml(playerName)}<br /><span class="outcome">${escapeHtml(
           t("refundSummary.outcome", { outcome, method: paymentMethod }),
-        )}</span></td><td class="fee">${formatRinggit(amountCents, locale)}</td></tr>`,
+        )}${
+          partReason
+            ? `<br />${escapeHtml(t("refundSummary.partOfFee", { reason: partReason }))}`
+            : ""
+        }</span></td><td class="fee">${formatRinggit(amountCents, locale)}</td></tr>`,
     )
     .join("");
   const total = refunds

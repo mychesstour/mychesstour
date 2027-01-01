@@ -32,6 +32,20 @@ vi.mock(
   () => ({ getAdminTournamentManageData: mockGetData }),
 );
 
+const { mockPermission, mockLoadPlayers } = vi.hoisted(() => ({
+  mockPermission: vi.fn(),
+  mockLoadPlayers: vi.fn(),
+}));
+vi.mock("@/services/supabase/permission", () => ({
+  hasGlobalPermission: mockPermission,
+}));
+vi.mock("@/services/refunds/part-of-fee", () => ({
+  loadRefundablePlayers: mockLoadPlayers,
+}));
+vi.mock("../_components/RefundPartForm", () => ({
+  default: vi.fn().mockReturnValue(null),
+}));
+
 import AdminTournamentPage from "../page";
 
 const TOUR_ID = "cccccccc-0000-0000-0000-000000000001";
@@ -93,5 +107,52 @@ describe("AdminTournamentPage", () => {
       viewer: "admin",
       tournament: { id: TOUR_ID },
     });
+  });
+
+  describe("refunding part of the fee", () => {
+    const PLAYERS = [{ registration_id: "r1" }];
+
+    async function formOn(status: string) {
+      mockGetData.mockResolvedValue({
+        ok: true,
+        data: {
+          tournament: { id: TOUR_ID, status, organization: { id: ORG_ID } },
+        },
+      });
+      const page = await renderPage();
+      return (page.props.children as Array<false | { props: object }>)[2];
+    }
+
+    beforeEach(() => {
+      mockPermission.mockResolvedValue(true);
+      mockLoadPlayers.mockResolvedValue({ data: PLAYERS });
+    });
+
+    it("is offered on a published tournament with paid players", async () => {
+      expect(await formOn("published")).toMatchObject({
+        props: { tournamentId: TOUR_ID, players: PLAYERS },
+      });
+      expect(mockPermission).toHaveBeenCalledWith("platform.refund.create");
+    });
+
+    it.each(["draft", "cancelled"])("isn't on a %s one", async (status) => {
+      expect(await formOn(status)).toBe(false);
+      expect(mockLoadPlayers).not.toHaveBeenCalled();
+    });
+
+    it("isn't without the permission", async () => {
+      mockPermission.mockResolvedValue(false);
+      expect(await formOn("published")).toBe(false);
+      expect(mockLoadPlayers).not.toHaveBeenCalled();
+    });
+
+    it.each([[{ data: [] }], [{ error: { message: "db down" } }]])(
+      "isn't when nobody can be loaded (%o)",
+      async (loaded) => {
+        vi.spyOn(console, "error").mockImplementation(() => {});
+        mockLoadPlayers.mockResolvedValue(loaded);
+        expect(await formOn("published")).toBe(false);
+      },
+    );
   });
 });

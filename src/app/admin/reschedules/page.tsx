@@ -61,7 +61,7 @@ export default async function AdminReschedulesPage() {
        tournament:tournaments(id, name, timezone,
          organization:organizations!organization_id(id, name)),
        requester:users!requested_by(...players!user_id(first_name, last_name)),
-       choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents)))`,
+       choices:tournament_reschedule_responses(choice, registration:registrations(id, payment:payments!current_payment_id(gross_amount_cents, refunds!refunds_payment_id_registration_id_fkey(amount_cents))))`,
     )
     .order("requested_at", { ascending: false });
 

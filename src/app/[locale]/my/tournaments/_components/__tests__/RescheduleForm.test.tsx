@@ -21,9 +21,9 @@ const mockFetch = vi.fn();
 const player = (
   id: string,
   name: string | null,
-  gross_amount_cents: number,
+  refundable_cents: number,
   refund: Form["players"][number]["refund"] = "available",
-) => ({ registration_id: id, name, gross_amount_cents, refund });
+) => ({ registration_id: id, name, refundable_cents, refund });
 
 const FORM: Form = {
   checkout_attempt_id: "att-1",
@@ -40,6 +40,7 @@ const FORM: Form = {
     player("r3", "Cal Tan", 4000),
     player("r4", "Free Tan", 0, "free"),
     player("r5", "Dee Tan", 4000, "charged_back"),
+    player("r6", "Eli Tan", 0, "refunded"),
   ],
 };
 

@@ -4,6 +4,8 @@
 -- the other.
 --
 -- Covers:
+--   R0  two refunds of one player at the same time can't add up to more than they
+--       paid (#1281)
 --   R1  two players of one checkout refunded at the same time share one refund
 --   R2  two sweeps claiming the same refund: one may send it, the other waits
 --       and is refused
@@ -46,6 +48,13 @@ DECLARE
     FROM payments p JOIN registrations r ON r.id = p.registration_id
     WHERE p.checkout_attempt_id = %L AND r.player_id = %L
   $q$;
+  v_part    text := $q$
+    INSERT INTO refunds (registration_id, payment_id, amount_cents, reason, note)
+    SELECT p.registration_id, p.id, 6000, 'overcharged', 'Too much'
+    FROM payments p JOIN registrations r ON r.id = p.registration_id
+    WHERE p.checkout_attempt_id = %L AND r.player_id = %L
+  $q$;
+  v_error   text;
   v_cleanup text := $q$
     SET app.append_only_purge = 'on';
     DELETE FROM ledger            WHERE tournament_id = %1$L;
@@ -107,6 +116,29 @@ BEGIN
       $q$UPDATE checkout_attempts SET chip_purchase_id = %L WHERE id = %L$q$, 'refund-race-' || v_tag, v_checkout));
     PERFORM * FROM dblink('race_a', format(
       $q$SELECT settle_checkout_attempt(%L, true, 20000, 'fpx_b2c')::text$q$, v_checkout)) AS r(res text);
+
+    -- ===== R0: two refunds of one player at once =============================
+    PERFORM dblink_exec('race_a', 'BEGIN');
+    PERFORM dblink_exec('race_a', format(v_part, v_checkout, v_player));
+    PERFORM dblink_send_query('race_b', format(v_part, v_checkout, v_player));
+    PERFORM pg_sleep(0.5);
+    IF dblink_is_busy('race_b') = 0 THEN
+      RAISE EXCEPTION 'R0 FAIL: the second refund did not wait for the first';
+    END IF;
+    PERFORM dblink_exec('race_a', 'COMMIT');
+    PERFORM * FROM dblink_get_result('race_b', false) AS r(res text);
+    v_error := dblink_error_message('race_b');
+    PERFORM * FROM dblink_get_result('race_b', false) AS r(res text);
+    SELECT n INTO v_n FROM dblink('race_a', format(
+      $q$SELECT sum(rf.amount_cents)::int FROM refunds rf JOIN payments p ON p.id = rf.payment_id WHERE p.checkout_attempt_id = %L$q$, v_checkout)) AS r(n integer);
+    IF v_n <> 6000 OR v_error NOT LIKE '%REFUND_EXCEEDS_PAYMENT%' THEN
+      RAISE EXCEPTION 'R0 FAIL: % cents queued of a 10000 fee, second session said %', v_n, v_error;
+    END IF;
+    PERFORM dblink_exec('race_a', format(
+      $q$DELETE FROM refunds WHERE payment_id IN (SELECT id FROM payments WHERE checkout_attempt_id = %L)$q$, v_checkout));
+    PERFORM dblink_exec('race_a', format(
+      $q$DELETE FROM checkout_refunds WHERE checkout_attempt_id = %L$q$, v_checkout));
+    RAISE NOTICE 'R0 PASS — refunds queued at once stop at what was paid';
 
     -- ===== R1: two players of one checkout refunded at once ==================
     PERFORM dblink_exec('race_a', 'BEGIN');

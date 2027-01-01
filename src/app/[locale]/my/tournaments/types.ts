@@ -46,12 +46,13 @@ export interface PlayerRegistration {
     refundable: boolean;
     paid_by_me: boolean;
   } | null;
-  /** The refund on this registration, if one has been issued. */
-  refund: {
+  /** The refunds of this entry's fee, oldest first. */
+  refunds: {
     state: RefundState;
     amount_cents: number;
+    note: string | null;
     created_at: string;
     /** When the refund cleared; set exactly when state is "refunded". */
     processed_at: string | null;
-  } | null;
+  }[];
 }

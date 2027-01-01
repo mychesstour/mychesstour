@@ -1,8 +1,13 @@
-export type RefundOption = "available" | "free" | "charged_back";
+import { refundableCents } from "@/lib/refunds/state";
+
+export type RefundOption = "available" | "free" | "refunded" | "charged_back";
 
 interface Entry {
   id: string;
-  payment: { gross_amount_cents: number } | null;
+  payment: {
+    gross_amount_cents: number;
+    refunds: { amount_cents: number }[];
+  } | null;
 }
 
 export function refundOption(
@@ -10,9 +15,8 @@ export function refundOption(
   chargedBackIds: Set<string>,
 ): RefundOption {
   if (chargedBackIds.has(registration.id)) return "charged_back";
-  return (registration.payment?.gross_amount_cents ?? 0) > 0
-    ? "available"
-    : "free";
+  if ((registration.payment?.gross_amount_cents ?? 0) === 0) return "free";
+  return refundableCents(registration.payment) > 0 ? "available" : "refunded";
 }
 
 export function openToChoice<

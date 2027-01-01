@@ -49,7 +49,7 @@ export async function recordOutOfBandRefund(
         tournamentId,
         "out_of_band_refund_unmatched",
         amountCents ?? 0,
-        `CHIP refund ${chipRefundId} on purchase ${purchaseId}. The purchase still had ${formatRinggit(result.refundable_cents ?? 0)} refundable as whole registrations.`,
+        `CHIP refund ${chipRefundId} on purchase ${purchaseId}. The purchase still had ${formatRinggit(result.refundable_cents ?? 0)} left to refund.`,
       ),
     );
   }
