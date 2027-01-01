@@ -14,6 +14,9 @@
 - Update (2026-12-30): [ADR 0045](0045-one-national-rating-id-per-country.md) moves the
   ID to `player_national_rating_ids`, one per country (#1247). The rules here apply to
   each of them.
+- Update (2027-01-01): the starting rank now shows an unconfirmed ID, with the
+  player as unrated (#1310). Left out, the player looked as if they had no ID.
+  The public profile still leaves it out.
 
 ## Context
 

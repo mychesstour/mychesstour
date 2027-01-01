@@ -104,7 +104,8 @@ See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md), [ADR 0040]
 - A FIDE ID that FIDE doesn't list yet (#1193), or a national rating ID that isn't on its federation's list yet (#1192), can be saved as unconfirmed, once the player has checked the number. Nobody else is stopped from adding the same number.
 - The monthly FIDE refresh and national rating import confirm it when it's listed under the player's name. If two players have the same number and a matching name, the one added first gets it.
 - An unconfirmed ID can be corrected or removed, and stays until then. A confirmed one can't be changed.
-- Organizers see which of their participants have an unconfirmed ID. Public pages leave it out, and it never carries a rating or title.
+- Organizers see which of their participants have an unconfirmed ID. The starting rank shows it too, as Unrated (#1310), but the public profile leaves it out. It never carries a rating or title.
+- In the starting rank, a player with an ID but no rating is "Unrated". The ID and rating are blank only for a player with no ID.
 
 **MCT ID (#1260)**
 

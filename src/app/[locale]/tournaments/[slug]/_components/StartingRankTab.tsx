@@ -67,6 +67,23 @@ function GenderIcon({ gender }: { gender: "male" | "female" | null }) {
   return null;
 }
 
+function Rating({ id, rating }: { id: number | null; rating: number | null }) {
+  const t = useTranslations("StartingRank");
+  if (rating != null)
+    return (
+      <span className="font-cinzel font-semibold text-text-primary">
+        {rating}
+      </span>
+    );
+  if (id != null)
+    return (
+      <span className="font-lato text-xs whitespace-nowrap text-text-muted">
+        {t("unrated")}
+      </span>
+    );
+  return <span className="text-text-disabled">—</span>;
+}
+
 export default function StartingRankTab({
   startingRank,
   canViewStartingRank,
@@ -171,7 +188,9 @@ export default function StartingRankTab({
                     </div>
                   </div>
                   <div role="cell" className="text-right">
-                    {player.fide_id != null ? (
+                    {player.fide_id == null ? (
+                      <span className="text-text-disabled">—</span>
+                    ) : player.fide_rating_verified ? (
                       <a
                         href={`https://ratings.fide.com/profile/${player.fide_id}`}
                         target="_blank"
@@ -181,17 +200,13 @@ export default function StartingRankTab({
                         {player.fide_id}
                       </a>
                     ) : (
-                      <span className="text-text-disabled">—</span>
+                      <span className="font-lato text-xs text-text-body">
+                        {player.fide_id}
+                      </span>
                     )}
                   </div>
                   <div role="cell" className="text-right">
-                    {player.fide_rating != null ? (
-                      <span className="font-cinzel font-semibold text-text-primary">
-                        {player.fide_rating}
-                      </span>
-                    ) : (
-                      <span className="text-text-disabled">—</span>
-                    )}
+                    <Rating id={player.fide_id} rating={player.fide_rating} />
                   </div>
                   {isNationalRated && (
                     <>
@@ -205,13 +220,10 @@ export default function StartingRankTab({
                         )}
                       </div>
                       <div role="cell" className="text-right">
-                        {player.national_rating != null ? (
-                          <span className="font-cinzel font-semibold text-text-primary">
-                            {player.national_rating}
-                          </span>
-                        ) : (
-                          <span className="text-text-disabled">—</span>
-                        )}
+                        <Rating
+                          id={player.national_rating_id}
+                          rating={player.national_rating}
+                        />
                       </div>
                     </>
                   )}

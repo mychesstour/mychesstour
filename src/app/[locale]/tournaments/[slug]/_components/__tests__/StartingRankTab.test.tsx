@@ -13,6 +13,7 @@ const samplePlayers: StartingRankPlayer[] = [
     name: "Alice Wong",
     title: "WFM",
     fide_id: 123456,
+    fide_rating_verified: true,
     fide_rating: 2100,
     national_rating: null,
     nationality: "MY",
@@ -25,6 +26,7 @@ const samplePlayers: StartingRankPlayer[] = [
     name: "Bob Lee",
     title: null,
     fide_id: null,
+    fide_rating_verified: false,
     fide_rating: null,
     national_rating: 1500,
     nationality: "SG",
@@ -37,6 +39,7 @@ const samplePlayers: StartingRankPlayer[] = [
     name: "Carol Chan",
     title: null,
     fide_id: null,
+    fide_rating_verified: false,
     fide_rating: null,
     national_rating: null,
     nationality: null,
@@ -280,6 +283,57 @@ describe("player table", () => {
     });
     expect(html).not.toContain("ratings.fide.com");
     expect(html).not.toContain("123456");
+  });
+
+  describe("a player's IDs and ratings", () => {
+    function ratingCells(player: Partial<StartingRankPlayer>): string[] {
+      const html = render({
+        startingRank: [{ ...samplePlayers[2], ...player }],
+        canViewStartingRank: true,
+        tournamentStarted: false,
+        isAuthenticated: true,
+      });
+      return html
+        .split('role="cell"')
+        .slice(4, 8)
+        .map((cell) => cell.replace(/^[^>]*>/, "").match(/>([^<]+)</)![1]);
+    }
+
+    it("shows an unconfirmed FIDE ID without a link, as unrated", () => {
+      const player = { fide_id: 654321, fide_rating_verified: false };
+      expect(ratingCells(player)).toEqual(["654321", "Unrated", "—", "—"]);
+      expect(
+        render({
+          startingRank: [{ ...samplePlayers[2], ...player }],
+          canViewStartingRank: true,
+          tournamentStarted: false,
+          isAuthenticated: true,
+        }),
+      ).not.toContain("ratings.fide.com");
+    });
+
+    it("shows a national rating ID with no rating as unrated", () => {
+      expect(ratingCells({ national_rating_id: 20002 })).toEqual([
+        "—",
+        "—",
+        "20002",
+        "Unrated",
+      ]);
+    });
+
+    it("shows a confirmed FIDE ID with no rating as unrated", () => {
+      expect(
+        ratingCells({ fide_id: 654321, fide_rating_verified: true }),
+      ).toEqual(["654321", "Unrated", "—", "—"]);
+    });
+
+    it("says Tiada rating in Malay", () => {
+      expect(malayTranslator("StartingRank")("unrated")).toBe("Tiada rating");
+    });
+
+    it("leaves everything blank for a player with no ID", () => {
+      expect(ratingCells({})).toEqual(["—", "—", "—", "—"]);
+    });
   });
 
   it("renders national rating ID when present", () => {

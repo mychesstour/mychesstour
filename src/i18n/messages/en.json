@@ -515,6 +515,7 @@
     "fideRating": "FIDE RTG",
     "nationalRatingId": "NAT ID",
     "nationalRating": "NAT RTG",
+    "unrated": "Unrated",
     "registeredCount": "{count, plural, one {# player registered} other {# players registered}}"
   },
   "Register": {
