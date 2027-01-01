@@ -327,6 +327,10 @@ describe("player table", () => {
       ).toEqual(["654321", "Unrated", "—", "—"]);
     });
 
+    it("says Tiada rating in Malay", () => {
+      expect(malayTranslator("StartingRank")("unrated")).toBe("Tiada rating");
+    });
+
     it("leaves everything blank for a player with no ID", () => {
       expect(ratingCells({})).toEqual(["—", "—", "—", "—"]);
     });

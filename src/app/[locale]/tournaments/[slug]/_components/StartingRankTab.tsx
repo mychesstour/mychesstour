@@ -68,7 +68,7 @@ function GenderIcon({ gender }: { gender: "male" | "female" | null }) {
 }
 
 function Rating({ id, rating }: { id: number | null; rating: number | null }) {
-  const t = useTranslations("Chess");
+  const t = useTranslations("StartingRank");
   if (rating != null)
     return (
       <span className="font-cinzel font-semibold text-text-primary">

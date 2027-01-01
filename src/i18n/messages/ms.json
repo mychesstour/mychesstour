@@ -515,6 +515,7 @@
     "fideRating": "RTG FIDE",
     "nationalRatingId": "ID NAT",
     "nationalRating": "RTG NAT",
+    "unrated": "Tiada rating",
     "registeredCount": "{count} pemain berdaftar"
   },
   "Register": {
