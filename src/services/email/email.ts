@@ -16,6 +16,7 @@ import { pageUrl } from "@/i18n/urls";
 import { intlLocale, type Locale } from "@/i18n/locales";
 import { MESSAGES } from "@/i18n/messages";
 import type { RefundOption } from "@/services/reschedules/refund-option";
+import type { Enums } from "@/services/supabase/database";
 
 function emailCopy(locale: Locale) {
   return createTranslator({
@@ -1495,6 +1496,91 @@ export async function sendRefundOutcomeEmail(
   if (error) {
     console.error("Failed to send refund outcome email:", error);
     throw new Error(`Failed to send refund outcome email: ${error.message}`);
+  }
+}
+
+interface SummarisedRefund {
+  playerName: string;
+  amountCents: number;
+  paymentMethod: string;
+  outcome: Enums<"refund_outcome">;
+}
+
+function refundsTableHtml(
+  refunds: SummarisedRefund[],
+  t: ReturnType<typeof emailCopy>,
+  locale: Locale,
+): string {
+  const rows = refunds
+    .map(
+      ({ playerName, amountCents, paymentMethod, outcome }) =>
+        `<tr><td>${escapeHtml(playerName)}<br /><span class="outcome">${escapeHtml(
+          t("refundSummary.outcome", { outcome, method: paymentMethod }),
+        )}</span></td><td class="fee">${formatRinggit(amountCents, locale)}</td></tr>`,
+    )
+    .join("");
+  const total = refunds
+    .filter(({ outcome }) => outcome === "completed")
+    .reduce((sum, { amountCents }) => sum + amountCents, 0);
+  return (
+    `<table class="fees"><thead><tr><th scope="col">${escapeHtml(t("refundSummary.player"))}</th>` +
+    `<th scope="col" class="fee">${escapeHtml(t("refundSummary.refund"))}</th></tr></thead>` +
+    `<tbody>${rows}</tbody><tfoot><tr><th scope="row">${escapeHtml(t("refundSummary.total"))}</th>` +
+    `<td class="fee">${formatRinggit(total, locale)}</td></tr></tfoot></table>`
+  );
+}
+
+export async function sendRefundSummaryEmail(
+  email: string,
+  params: {
+    recipientName: string;
+    tournamentName: string;
+    refunds: SummarisedRefund[];
+  },
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const { refunds } = params;
+  const count = (outcome: SummarisedRefund["outcome"]) =>
+    refunds.filter((refund) => refund.outcome === outcome).length;
+  const failed = count("failed");
+  const processing = count("processing");
+
+  const notes = [
+    count("completed") > 0 ? t("refundSummary.postingTime") : null,
+    failed > 0 ? t("refundSummary.whatToDo", { email: SUPPORT_EMAIL }) : null,
+    processing > 0 ? t("refundSummary.stillProcessing") : null,
+  ]
+    .filter((note) => note !== null)
+    .map((note) => `<p class="message">${escapeHtml(note)}</p>`)
+    .join("");
+  const cta =
+    failed > 0
+      ? `<a href="mailto:${SUPPORT_EMAIL}" class="cta-btn">${escapeHtml(t("refundSummary.contact"))}</a>`
+      : `<a href="${pageUrl("/my", locale)}" class="cta-btn">${escapeHtml(t("refundSummary.view"))}</a>`;
+
+  const html = loadTemplate("refund-summary.html", locale)
+    .replace(/\{\{recipientName\}\}/g, escapeHtml(greeting(params.recipientName, t)))
+    .replace(/\{\{tournamentName\}\}/g, escapeHtml(params.tournamentName))
+    .replace(/\{\{refunds\}\}/g, () => refundsTableHtml(refunds, t, locale))
+    .replace(/\{\{notes\}\}/g, notes)
+    .replace(/\{\{cta\}\}/g, cta)
+    .replace(/\{\{siteUrl\}\}/g, pageUrl("/", locale));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("refundSummary.subject", {
+      result: failed > 0 ? "failed" : processing > 0 ? "processing" : "completed",
+      failed,
+      count: refunds.length,
+      tournament: params.tournamentName,
+    }),
+    html,
+  });
+
+  if (error) {
+    console.error("Failed to send refund summary email:", error);
+    throw new Error(`Failed to send refund summary email: ${error.message}`);
   }
 }
 

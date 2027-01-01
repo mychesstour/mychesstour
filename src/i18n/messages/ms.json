@@ -2555,6 +2555,18 @@
     "profileClaim": {
       "approved": "Profil lama anda kini dipautkan kepada akaun anda",
       "rejected": "Kami tidak dapat meluluskan tuntutan profil anda"
+    },
+    "refundSummary": {
+      "player": "Pemain",
+      "refund": "Bayaran balik",
+      "total": "Jumlah dibayar balik",
+      "outcome": "{outcome, select, completed {Dibayar balik ke {method}} failed {Tidak berjaya: bayaran balik ke {method} tidak dapat diselesaikan} other {Masih diproses, ke {method}}}",
+      "postingTime": "Bayaran balik biasanya diterima dalam masa 5 hingga 14 hari bekerja, bergantung kepada bank atau penyedia pembayaran anda.",
+      "whatToDo": "Bayaran balik yang tidak berjaya masih terhutang kepada anda, dan tiada wang yang hilang. Sila e-mel {email} dengan nama kejohanan, dan kami akan menguruskannya.",
+      "stillProcessing": "Kami akan menghantar e-mel lagi apabila bayaran balik yang masih diproses telah selesai.",
+      "contact": "Hubungi Sokongan",
+      "view": "Kejohanan Saya",
+      "subject": "{result, select, failed {Tindakan diperlukan: {failed} bayaran balik untuk {tournament} tidak berjaya} processing {Perkembangan bayaran balik anda untuk {tournament}} other {{count} bayaran balik anda untuk {tournament} sedang diproses}}"
     }
   },
   "ArchivedTournaments": {

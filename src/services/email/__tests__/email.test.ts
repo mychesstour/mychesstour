@@ -34,6 +34,7 @@ import {
   sendPayoutReviewEmail,
   sendPricingPlanChangedEmail,
   sendRefundOutcomeEmail,
+  sendRefundSummaryEmail,
   sendRegistrationConfirmationEmail,
   sendRescheduleReviewEmail,
   sendTournamentRescheduledEmail,
@@ -1255,6 +1256,99 @@ describe("sendNominationResponseEmail", () => {
     await expect(
       sendNominationResponseEmail("o@example.com", { ...base, accepted: true }, "en"),
     ).rejects.toThrow(/nope/);
+  });
+});
+
+describe("sendRefundSummaryEmail", () => {
+  const refund = (
+    playerName: string,
+    amountCents: number,
+    outcome: "completed" | "failed" | "processing" = "completed",
+    paymentMethod = "GrabPay",
+  ) => ({ playerName, amountCents, outcome, paymentMethod });
+
+  const send = async (
+    refunds: ReturnType<typeof refund>[],
+    locale: "en" | "ms" = "en",
+  ) => {
+    vi.clearAllMocks();
+    mockSend.mockResolvedValue({ error: null });
+    mockLoadTemplate.mockReturnValue(
+      fs.readFileSync(
+        `src/services/email/templates/${locale}/refund-summary.html`,
+        "utf-8",
+      ),
+    );
+    await sendRefundSummaryEmail(
+      "p@example.com",
+      { recipientName: "Farid", tournamentName: "KL Open", refunds },
+      locale,
+    );
+    const mail = mockSend.mock.calls[0][0] as { html: string; subject: string };
+    expect(mail.html).not.toMatch(/\{\{|undefined/);
+    return mail;
+  };
+
+  it("lists each refund with where it went, and the total", async () => {
+    const { subject, html } = await send([
+      refund("Farid Hamzah", 5000),
+      refund("Aina <R>", 4000, "completed", "online banking"),
+      refund("Kai", 4000),
+    ]);
+    expect(subject).toBe("Your 3 refunds for KL Open are on their way");
+    expect(html).toMatch(
+      /Farid Hamzah<br \/><span class="outcome">Refunded to GrabPay<\/span><\/td><td class="fee">RM 50\.00/,
+    );
+    expect(html).toContain("Aina &lt;R&gt;");
+    expect(html).toContain("Refunded to online banking");
+    expect(html).toMatch(/Total refunded<\/th><td class="fee">RM 130\.00/);
+    expect(html).toContain("5 to 14 working days");
+    expect(html).toMatch(/\/en\/my" class="cta-btn">My Tournaments/);
+    expect(html).not.toMatch(/still owed|still processing/i);
+  });
+
+  it("says in the subject that one failed, and leaves it out of the total", async () => {
+    const refunds = [
+      refund("Farid Hamzah", 5000),
+      refund("Aina Rahman", 4000, "failed"),
+      refund("Kai", 4000, "processing"),
+    ];
+    const { subject, html } = await send(refunds);
+    expect(subject).toBe(
+      "Action needed: 1 refund for KL Open was not completed",
+    );
+    expect(html).toContain("Not completed: the refund to GrabPay");
+    expect(html).toContain("Still processing, to GrabPay");
+    expect(html).toMatch(/Total refunded<\/th><td class="fee">RM 50\.00/);
+    expect(html).toContain("still owed to you");
+    expect(html).toContain("email you again when");
+    expect(html).toContain("Contact Support");
+
+    const ms = await send(refunds, "ms");
+    expect(ms.subject).toBe(
+      "Tindakan diperlukan: 1 bayaran balik untuk KL Open tidak berjaya",
+    );
+    expect(ms.html).toContain("Masih diproses, ke GrabPay");
+  });
+
+  it("promises nothing about arrival when none has completed", async () => {
+    const { subject, html } = await send([
+      refund("Farid Hamzah", 5000, "failed"),
+      refund("Aina Rahman", 4000, "failed"),
+    ]);
+    expect(subject).toBe(
+      "Action needed: 2 refunds for KL Open were not completed",
+    );
+    expect(html).toMatch(/Total refunded<\/th><td class="fee">RM 0\.00/);
+    expect(html).not.toContain("working days");
+  });
+
+  it("says it's an update when some are still processing", async () => {
+    const { subject } = await send([
+      refund("Farid Hamzah", 5000),
+      refund("Aina Rahman", 4000, "processing"),
+    ]);
+    expect(subject).toBe("An update on your refunds for KL Open");
   });
 });
 

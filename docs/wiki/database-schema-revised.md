@@ -18,7 +18,7 @@ The `public` schema that `supabase/migrations/` creates. It was designed in the 
 - **Players:** [players](#players), [mct_id_counters](#mct_id_counters), [player_details](#player_details), [player_national_rating_ids](#player_national_rating_ids), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
 - **Organizations:** [organizations](#organizations), [organizer_agreement_acceptances](#organizer_agreement_acceptances), [organization_applications](#organization_applications), [organization_pricing_plans](#organization_pricing_plans), [organization_bank_accounts](#organization_bank_accounts), [organization_documents](#organization_documents), [organization_staff](#organization_staff), [organization_invitations](#organization_invitations)
 - **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_request_reminders](#tournament_request_reminders), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
-- **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [checkout_refunds](#checkout_refunds), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
+- **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [checkout_refunds](#checkout_refunds), [refund_notices](#refund_notices), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
 - **Prizes:** [tournament_prize_categories](#tournament_prize_categories), [tournament_prizes](#tournament_prizes), [winner_entry_reminders](#winner_entry_reminders)
 - **Operations:** [audit_logs](#audit_logs), [bug_reports](#bug_reports)
 - **Migrating to this schema:** [indexes](#indexes), [functions](#functions), [triggers](#triggers), [RLS](#rls), [policies](#policies)
@@ -1294,6 +1294,21 @@ Constraints on `checkout_refunds`:
 - Primary key: `(id)`
 - Foreign key `checkout_attempt_id` → `checkout_attempts(id)`, on delete restrict
 
+### refund_notices
+
+Which outcomes of a CHIP refund its payer has been emailed (#1251), so each is told once. A payer who hears that a refund failed, and later that it completed, has two rows. Written only by `claim_refund_summary`, just before the email is sent. A `duplicate_payment` or `chip_dashboard` refund never has one. Service role only.
+
+| column               | data_type        | required / optional       | usage / purpose                                                  | visibility |
+| -------------------- | ---------------- | ------------------------- | ---------------------------------------------------------------- | --- |
+| `checkout_refund_id` | `integer`        | required                  | The CHIP refund.                                                 | private |
+| `outcome`            | `refund_outcome` | required                  | What the email said about it: `processing`, `completed` or `failed`. | private |
+| `sent_at`            | `timestamptz`    | required, default `now()` | When the notice was recorded.                                    | private |
+
+Constraints on `refund_notices`:
+
+- Primary key: `(checkout_refund_id, outcome)`
+- Foreign key `checkout_refund_id` → `checkout_refunds(id)`, on delete cascade
+
 ### early_payout_requests
 
 An organizer's request to be paid part of a tournament's net revenue before the automatic payout, and the platform admin's review of it. Was the `kind = 'early'` rows of `payouts`, which carried the request and the review on the transfer itself: a rejected request was a `payouts` row that never moved money, and a retry copied the reason, slot and review onto a new row. Now a request is reviewed here, and only an approved one gets a [payouts](#payouts) row, the transfer.
@@ -1585,7 +1600,7 @@ Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots
   - Tournaments: `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses`, `registrations`
   - Money: `checkout_attempts`, `payments`, `refunds`, `checkout_refunds`, `early_payout_requests`, `payouts`, `chargebacks`
   - Prizes: `tournament_prizes`
-- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`, `mct_id_counters`); and `audit_logs` itself.
+- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`refund_notices`, `guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`, `mct_id_counters`); and `audit_logs` itself.
 - **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, masks `token_hash` on `organization_invitations`, `helper_invitations` and `account_handover` the same way, keeps only the file extension of `organization_documents.storage_path` and `original_filename`, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
 - **Kept 1 year, money included.** A daily purge (`prune_audit_logs`) deletes older entries. The money records themselves stay at least 7 years in their own tables.
 - **Deleting an account deletes its history too.** When the account is purged, 30 days after `deleted_at`, `purge_account_audit_logs` deletes the person's entries that aren't about money at once. Their money entries stay until they are 1 year old, with personal data replaced by `[anonymised]`; ids, amounts, states and times survive.
@@ -1673,6 +1688,7 @@ Constraints on `bug_reports`:
 | `player_status`                     | `active`, `inactive`                                                                                                      |
 | `pricing_plan`                      | `standard`, `sports_body`                                                                                                 |
 | `prize_item`                        | `trophy`, `medal`, `certificate`, `other`                                                                                 |
+| `refund_outcome`                    | `processing`, `completed`, `failed` |
 | `refund_reason`                     | `tournament_cancelled`, `tournament_rescheduled`, `chip_dashboard`, `duplicate_payment`                                   |
 | `registration_cancellation_reason`  | `payment_failed`, `payment_expired`, `checkout_superseded` (`payment_failed` added for the old `failed_payment` status; `rescheduled_refund` dropped, `withdrawn` says it) |
 | `registration_status`               | `pending_payment`, `confirmed`, `cancelled`, `withdrawn` (`failed_payment` and `cancelled_payment` merged into `cancelled`) |
@@ -1968,6 +1984,9 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `refunds` | `claim_refund_fire` | `006_payment_functions.sql` | Locks and stamps a refund right before it is sent to CHIP | rewrite | Reads the CHIP purchase and the amount from the refund's own line (`refunds.payment_id`), not through `registrations.current_payment_id`; already-refunded is the sum of `refund` entries on `ledger` for the purchase's lines. Works on `checkout_refunds` since #1258 |
 | `refunds` | `list_stuck_refunds` | `006_payment_functions.sql` | Owed refunds due a re-fire, for the admin page | rewrite | `player_profiles` is now `players` / `player_details`; `payments` loses `user_id` and `status`; `type` moves from `payments` to `ledger`; `refunds` loses `refund_amount_cents` and `requested_at`. Works on `checkout_refunds` since #1258 |
 | `refunds` | `settle_refund` | `006_payment_functions.sql` | Settles a refund from CHIP's answer | rewrite | Books a `refund` entry on `ledger` against the refund's line (`refunds.payment_id`) instead of a `payments` row. Works on `checkout_refunds` since #1258 |
+| `refunds` | `refund_summary_lines` | – | The refund lines whose outcome isn't final to their payer yet | new | Added in #1251; service role only |
+| `refunds` | `list_due_refund_summaries` | – | The payers and tournaments with a refund email to send now (refund cron) | new | Added in #1251; service role only |
+| `refunds` | `claim_refund_summary` | – | Records a payer's due refund email in `refund_notices` and returns its lines | new | Added in #1251; service role only |
 | `refunds` | `record_out_of_band_refund` | `006_payment_functions.sql` | Records a refund made in the CHIP dashboard (#498) | rewrite | Queues each refund with its line (`refunds.payment_id`) and books a `refund` entry on `ledger` against it instead of a `payments` row. Works on `checkout_refunds` since #1258 |
 | `refunds` | `check_refund_line` | – | Constraint trigger (`trg_refunds_line`): a refund's line was paid for and charged something | new | The amount is read from the line, not stored on the refund |
 | `refunds` | `attach_checkout_refund` | – | Trigger (`trg_refunds_attach`): puts a new refund in its checkout's refund that hasn't been sent, or opens one | new | Added in #1258. Locks the checkout, so two refunds queued at once share one |
