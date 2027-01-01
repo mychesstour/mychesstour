@@ -157,6 +157,7 @@ An account on the platform (#1000). The password lives in Supabase Auth; a perso
 | `email`             | `varchar(255)` | required                  | Sign-in and mail address, stored lower-cased.                                                             | private |
 | `email_canonical`   | `varchar(255)` | generated                 | The mailbox the address reaches (lower-cased, `+tag` and Gmail dots dropped); unique across all accounts. | private |
 | `locale`            | `app_locale`   | required, default `'en'`  | Language the person reads the site in; emails go out in it.                                               | private |
+| `profile_claim_requested_at` | `timestamptz` | optional            | When they last asked to claim an old profile, whether or not one matched; cleared once a claim is reviewed (#1263). | private |
 | `verified_at`       | `timestamptz`  | optional                  | When the email address was confirmed.                                                                     | private |
 | `created_at`        | `timestamptz`  | required, default `now()` | When the account was created.                                                                             | private |
 | `updated_at`        | `timestamptz`  | required, default `now()` | Last update.                                                                                              | private |
@@ -523,7 +524,7 @@ Constraints on `account_handover`:
 
 ### profile_claim_requests
 
-An adult with no guardian asks to claim their old profile.
+An adult with no guardian asks to claim their old profile. A row exists only when the details they gave matched one, so the claimant can't read it: that would tell them whether a person has a record here (#1263). They see `users.profile_claim_requested_at`, which every request sets, matching or not.
 
 | column             | data_type         | required / optional                   | usage / purpose                                   | visibility |
 | ------------------ | ----------------- | ------------------------------------- | ------------------------------------------------- | --- |
@@ -547,7 +548,7 @@ Constraints on `profile_claim_requests`:
 - `chk_profile_claim_requests_reviewed_at`: `(status <> 'pending') = (reviewed_at IS NOT NULL)`
 - `chk_profile_claim_requests_reviewed_by`: `(reviewed_by IS NULL) OR (reviewed_at IS NOT NULL)`
 - `chk_profile_claim_requests_reviewed_after_created`: `(reviewed_at IS NULL) OR (reviewed_at >= created_at)`
-- Written only through three functions: `request_profile_claim` adds a request when the name (case and spaces ignored) and the identity document match an adult player with no account and no active guardian, and says nothing when they don't; `approve_profile_claim` moves what the claimant's newer player holds onto the claimed one (a national rating id only for a country the claimed one has none for, #1247), deletes the newer one and links the account, in one transaction; `reject_profile_claim` needs a reason.
+- Written only through three functions: `request_profile_claim` adds a request when the name (case and spaces ignored) and the identity document match an adult player with no account and no active guardian, sets the claimant's `users.profile_claim_requested_at` either way, and returns the new request's id so the server can email the admins once; `approve_profile_claim` moves what the claimant's newer player holds onto the claimed one (a national rating id only for a country the claimed one has none for, #1247), deletes the newer one and links the account, in one transaction; `reject_profile_claim` needs a reason.
 
 
 ### helper_invitations
@@ -2151,6 +2152,7 @@ Constraint triggers (`trg_`) are listed with each table's constraints, not here,
 | `helper_invitations` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `account_handover` | `audit_trail` | `audit_trigger_func` | new | Moves control of a dependent's data |
 | `profile_claim_requests` | `audit_trail` | `audit_trigger_func` | new | An admin decision on who owns a player profile |
+| `profile_claim_requests` | `clear_profile_claim_requested_at` | `clear_profile_claim_requested_at` | new | A review ends the wait shown to the claimant (#1263) |
 | `organizations` | `set_updated_at` | `update_updated_at_column` | keep | Same table; `update_updated_at_column` is kept |
 | `organizations` | `audit_trail` | `audit_trigger_func` | keep | Same table; only `audit_trigger_func` is rewritten |
 | `organizations` | `track_partnership_end` | `track_organization_partnership_end` | drop | `track_organization_partnership_end` is dropped |
@@ -2315,7 +2317,6 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `sensitive_data_consents` | private | Platform admins can view sensitive data consents | SELECT | `platform_admin` (`platform.oku.read`) | rewrite | Checks `platform.manage`, now `platform.oku.read` |
 | `guardianships` | private | Guardian and dependent can view their guardianship | SELECT | the guardian or helper (`guardian_user_id`); the dependent, once they have an account | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
 | `helper_invitations` | private | Players can view their own helper invitations | SELECT | the player who invited (`player_user_id`) | rewrite | Same rule, but calls `app_user_id`, which is dropped, so it compares with `(select auth.uid())` |
-| `profile_claim_requests` | private | Users can view own profile claim requests | SELECT | the account holder who asked | new | `user_id = (select auth.uid())` |
 | `profile_claim_requests` | private | Platform admins can view profile claim requests | SELECT | `platform_admin` (`platform.profile_claim.read`) | new | Checks `platform.profile_claim.read` |
 | `organizations` | public | Public can view approved organizations | SELECT | anyone | rewrite | `organizations` loses `approval_status`. Now needs `deleted_at IS NULL` too: only platform admins see soft-deleted organizations |
 | `organizations` | private | Applicants can view own organization | SELECT | the account holder who applied (`created_by`) | new | An organization under review has no staff yet, and the public can't see it. Needs `deleted_at IS NULL` |

@@ -20,6 +20,7 @@ import {
   type IdentityProblem,
 } from "@/lib/identity/document";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
+import ClaimRequestSent from "./ClaimRequestSent";
 
 const NAME_FIELDS = [
   { key: "firstName", required: "firstNameRequired" },
@@ -42,7 +43,11 @@ const NO_PROBLEMS: Problems = {
   identity: null,
 };
 
-export default function ClaimProfileForm() {
+export default function ClaimProfileForm({
+  requestedAt,
+}: {
+  requestedAt: string | null;
+}) {
   const t = useTranslations("ClaimProfile");
   const tSettings = useTranslations("Settings");
   const [names, setNames] = useState<Record<NameField, string>>({
@@ -136,6 +141,14 @@ export default function ClaimProfileForm() {
 
   return (
     <form ref={formRef} onSubmit={handleSubmit} noValidate className="card p-6">
+      {requestedAt && (
+        <div className="border-border mb-6 border-b">
+          <ClaimRequestSent requestedAt={requestedAt} />
+          <p className="font-lato text-text-secondary mb-4 text-sm">
+            {t("sendAgain")}
+          </p>
+        </div>
+      )}
       {Object.values(problems).some(Boolean) && (
         <div className="error-banner" role="alert">
           <p className="error-text">{t("fixFields")}</p>

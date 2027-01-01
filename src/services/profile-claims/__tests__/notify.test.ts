@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { result, mockSend } = vi.hoisted(() => ({
+const { result, mockSend, mockAlert, mockAdmins } = vi.hoisted(() => ({
+  mockAlert: vi.fn(),
+  mockAdmins: vi.fn(),
   result: { data: null as unknown, error: null as unknown },
   mockSend: vi.fn(),
 }));
@@ -14,9 +16,16 @@ vi.mock("@/services/supabase/admin", () => ({
 }));
 vi.mock("@/services/email/email", () => ({
   sendProfileClaimReviewedEmail: mockSend,
+  sendAdminPayoutAlertEmail: mockAlert,
+}));
+vi.mock("@/services/payouts/recipients", () => ({
+  loadPlatformAdminRecipients: mockAdmins,
 }));
 
-import { notifyProfileClaimReviewed } from "../notify";
+import {
+  notifyAdminsOfProfileClaim,
+  notifyProfileClaimReviewed,
+} from "../notify";
 
 const claimant = {
   email: "ada@example.com",
@@ -29,6 +38,38 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   result.error = null;
+});
+
+describe("notifyAdminsOfProfileClaim", () => {
+  it("emails everyone who can review it, without the player's details", async () => {
+    const admins = ["a@x.my", "b@x.my"].map((email) => ({
+      email,
+      name: "Al",
+      locale: "en",
+    }));
+    mockAdmins.mockResolvedValue(new Map(admins.map((a) => [a.email, a])));
+    await notifyAdminsOfProfileClaim("claim-1");
+    expect(mockAdmins).toHaveBeenCalledWith("platform.profile_claim.review");
+    expect(mockAlert.mock.calls.map(([email]) => email)).toEqual([
+      "a@x.my",
+      "b@x.my",
+    ]);
+    expect(mockAlert.mock.calls[0][1]).toEqual({
+      alert: "profile_claim_requested",
+      recipientName: "Al",
+      detail: "Players are told to contact support after 7 days.",
+      path: "/admin/profile-claims",
+    });
+  });
+
+  it("reports a claim nobody can review", async () => {
+    mockAdmins.mockResolvedValue(new Map());
+    await notifyAdminsOfProfileClaim("claim-1");
+    expect(console.error).toHaveBeenCalledWith(
+      "Admins weren't emailed about profile claim claim-1:",
+      "no platform admin can review it",
+    );
+  });
 });
 
 describe("notifyProfileClaimReviewed", () => {

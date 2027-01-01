@@ -8,9 +8,10 @@
 --   P2  the review CHECKs: a rejection needs a note, a pending request has no
 --       note and no review time, a reviewer needs a review time, the review
 --       comes after the request
---   P3  reads: the requester sees their own requests, another account sees
---       none, an admin holding platform.profile_claim.read sees them all;
---       nobody writes through the table
+--   P3  reads: the requester sees none of their requests, because a row means
+--       the details matched (#1263); an admin holding
+--       platform.profile_claim.read sees them all; nobody writes through the
+--       table
 --   P4  the rows go with the player and with the requesting account; the
 --       reviewer's account going only clears reviewed_by
 --
@@ -108,17 +109,8 @@ BEGIN
   SET LOCAL ROLE authenticated;
   SELECT count(*) INTO v_count FROM profile_claim_requests;
   RESET ROLE;
-  IF v_count <> 2 THEN
-    RAISE EXCEPTION 'P3 FAIL: the requester sees % of their 2 requests', v_count;
-  END IF;
-
-  PERFORM set_config('request.jwt.claims',
-    json_build_object('sub', v_other_auth, 'role', 'authenticated')::text, true);
-  SET LOCAL ROLE authenticated;
-  SELECT count(*) INTO v_count FROM profile_claim_requests WHERE user_id = v_asker;
-  RESET ROLE;
   IF v_count <> 0 THEN
-    RAISE EXCEPTION 'P3 FAIL: another account sees % of the requester''s requests', v_count;
+    RAISE EXCEPTION 'P3 FAIL: the requester sees % requests, which shows they matched', v_count;
   END IF;
 
   PERFORM set_config('request.jwt.claims',
@@ -151,7 +143,7 @@ BEGIN
   END;
   RESET ROLE;
   PERFORM set_config('request.jwt.claims', '{}', true);
-  RAISE NOTICE 'P3 PASS: the requester and admins read, nobody writes';
+  RAISE NOTICE 'P3 PASS: only admins read, nobody writes';
 
   -- ===== P4 ===============================================================
   DELETE FROM auth.users WHERE id = v_admin;

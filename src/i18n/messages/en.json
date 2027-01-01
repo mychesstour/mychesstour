@@ -1161,6 +1161,8 @@
     "nationalityRequired": "Choose the nationality.",
     "firstNameRequired": "Enter your first name.",
     "lastNameRequired": "Enter your last name.",
+    "sentOn": "Request sent on {date}",
+    "sendAgain": "If you made a mistake, send the form again.",
     "receivedTitle": "Request received",
     "receivedBody": "If the details match an old profile, our team will review your request and email you. If you hear nothing within 7 days, contact {email}.",
     "back": "Back to settings"

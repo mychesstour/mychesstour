@@ -1586,14 +1586,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "closed_at": string | null,"created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"updated_at": string,"verified_at": string | null
+                    "closed_at": string | null,"created_at": string,"deleted_at": string | null,"email": string,"email_canonical": string | null,"id": string,"locale": Database["public"]['Enums']["app_locale"],"profile_claim_requested_at": string | null,"updated_at": string,"verified_at": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
+                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email": string,"email_canonical"?: never,"id": string,"locale"?: Database["public"]['Enums']["app_locale"],"profile_claim_requested_at"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Update: {
-                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"updated_at"?: string,"verified_at"?: string | null
+                    "closed_at"?: string | null,"created_at"?: string,"deleted_at"?: string | null,"email"?: string,"email_canonical"?: never,"id"?: string,"locale"?: Database["public"]['Enums']["app_locale"],"profile_claim_requested_at"?: string | null,"updated_at"?: string,"verified_at"?: string | null
                   }
                   Relationships: [
                     
@@ -2220,7 +2220,7 @@ isOneToOne: false
 { Args: { "p_amount_cents": number,"p_reason": string,"p_tournament_id": string,"p_user_id": string }; Returns: number
                            },
 "request_profile_claim":
-{ Args: { "p_first_name": string,"p_id_hash": string,"p_id_type": Database["public"]['Enums']["id_type"],"p_last_name": string,"p_user_id": string }; Returns: undefined
+{ Args: { "p_first_name": string,"p_id_hash": string,"p_id_type": Database["public"]['Enums']["id_type"],"p_last_name": string,"p_user_id": string }; Returns: string
                            },
 "resubmit_organization_application":
 { Args: { "p_agreement_version": string,"p_description"?: string,"p_email": string,"p_entity_type": Database["public"]['Enums']["org_entity_type"],"p_keep_document_ids": (string)[],"p_links"?: Json,"p_name": string,"p_new_documents": Json,"p_org_id": string,"p_past_tournament_refs"?: string,"p_phone"?: string,"p_registered_name": string,"p_registration_number"?: string,"p_user_id": string }; Returns: Json

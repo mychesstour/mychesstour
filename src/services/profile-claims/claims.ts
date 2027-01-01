@@ -12,15 +12,15 @@ export async function requestProfileClaim(params: {
   firstName: string;
   lastName: string;
   identity: IdentityColumns;
-}): Promise<Failure | null> {
-  const { error } = await supabaseAdmin.rpc("request_profile_claim", {
+}): Promise<{ requestId: string | null; error: Failure | null }> {
+  const { data, error } = await supabaseAdmin.rpc("request_profile_claim", {
     p_user_id: params.userId,
     p_first_name: params.firstName,
     p_last_name: params.lastName,
     p_id_type: params.identity.id_type,
     p_id_hash: params.identity.id_hash,
   });
-  return error;
+  return { requestId: data, error };
 }
 
 const REFUSALS = {

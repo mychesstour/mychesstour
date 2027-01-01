@@ -1,12 +1,14 @@
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { mockClaims, mockLimit, mockRequestClaim, player } = vi.hoisted(() => ({
-  mockClaims: vi.fn(),
-  mockLimit: vi.fn(),
-  mockRequestClaim: vi.fn(),
-  player: { data: null as unknown, error: null as unknown },
-}));
+const { mockClaims, mockLimit, mockRequestClaim, mockAlertAdmins, player } =
+  vi.hoisted(() => ({
+    mockAlertAdmins: vi.fn(),
+    mockClaims: vi.fn(),
+    mockLimit: vi.fn(),
+    mockRequestClaim: vi.fn(),
+    player: { data: null as unknown, error: null as unknown },
+  }));
 
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockClaims,
@@ -17,6 +19,9 @@ vi.mock("@/services/rate-limit/limiter", () => ({
 vi.mock("@/services/profile-claims/claims", () => ({
   requestProfileClaim: mockRequestClaim,
 }));
+vi.mock("@/services/profile-claims/notify", () => ({
+  notifyAdminsOfProfileClaim: mockAlertAdmins,
+}));
 vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
 vi.mock("@/services/supabase/server", () => ({
   createClient: async () => ({
@@ -26,6 +31,7 @@ vi.mock("@/services/supabase/server", () => ({
   }),
 }));
 
+import { runAfterCallbacks } from "@/test/after";
 import { POST } from "../route";
 
 const BODY = {
@@ -49,7 +55,7 @@ beforeEach(() => {
   vi.stubEnv("IDENTITY_HASH_KEY", "test-key");
   mockClaims.mockResolvedValue({ id: "user-1" });
   mockLimit.mockResolvedValue(null);
-  mockRequestClaim.mockResolvedValue(null);
+  mockRequestClaim.mockResolvedValue({ requestId: null, error: null });
   player.data = { player_details: { date_of_birth: "1990-01-01" } };
   player.error = null;
 });
@@ -69,6 +75,20 @@ describe("POST /api/v1/me/profile-claims", () => {
         id_last4: "5678",
       },
     });
+  });
+
+  it("emails the admins after answering, and answers the same when nothing matched", async () => {
+    const unmatched = await post(BODY);
+    await runAfterCallbacks();
+    expect(mockAlertAdmins).not.toHaveBeenCalled();
+
+    mockRequestClaim.mockResolvedValue({ requestId: "claim-1", error: null });
+    const matched = await post(BODY);
+    expect(mockAlertAdmins).not.toHaveBeenCalled();
+    expect(matched.status).toBe(unmatched.status);
+    expect(await matched.text()).toBe(await unmatched.text());
+    await runAfterCallbacks();
+    expect(mockAlertAdmins.mock.calls).toEqual([["claim-1"]]);
   });
 
   it("hashes a passport with the country in the form", async () => {
@@ -108,7 +128,10 @@ describe("POST /api/v1/me/profile-claims", () => {
   });
 
   it("500s when the request can't be saved", async () => {
-    mockRequestClaim.mockResolvedValue({ message: "db down" });
+    mockRequestClaim.mockResolvedValue({
+      requestId: null,
+      error: { message: "db down" },
+    });
     expect((await post(BODY)).status).toBe(500);
   });
 });

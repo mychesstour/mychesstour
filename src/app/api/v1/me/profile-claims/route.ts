@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 import { MAX_DEPENDENT_NAME_LENGTH } from "@/lib/guardianship/dependent-options";
+import { afterResponse } from "@/lib/http/after-response";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { normalizeCountryCode } from "@/lib/reference/countries";
 import { readIdentityDocument } from "@/services/profile/identity-document";
 import { requestProfileClaim } from "@/services/profile-claims/claims";
+import { notifyAdminsOfProfileClaim } from "@/services/profile-claims/notify";
 import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -64,13 +66,15 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
   );
   if (!identity.ok) return identity.response;
 
-  const error = await requestProfileClaim({
+  const { requestId, error } = await requestProfileClaim({
     userId: claims.id,
     firstName,
     lastName,
     identity: identity.columns,
   });
   if (error) return internalErrorResponse(CONTEXT, error);
+
+  if (requestId) afterResponse(() => notifyAdminsOfProfileClaim(requestId));
 
   return NextResponse.json({ data: { received: true } }, { status: 202 });
 }

@@ -46,7 +46,7 @@ afterEach(() => {
 describe("ClaimProfileForm", () => {
   it("sends the details and says only that they were received", async () => {
     mockFetch.mockResolvedValue({ ok: true });
-    render(<ClaimProfileForm />);
+    render(<ClaimProfileForm requestedAt={null} />);
     fill();
     send();
     await screen.findByText("Request received");
@@ -63,8 +63,17 @@ describe("ClaimProfileForm", () => {
     expect(window.localStorage.getItem(CLAIM_NUDGE_KEY)).toBe("1");
   });
 
+  it("shows when a request was sent, and still lets the player send another", async () => {
+    mockFetch.mockResolvedValue({ ok: true });
+    render(<ClaimProfileForm requestedAt="2026-12-30T17:00:00Z" />);
+    expect(screen.getByText("Request sent on 31 Dec 2026")).toBeDefined();
+    fill();
+    send();
+    await screen.findByText("Request received");
+  });
+
   it("asks for what is missing and focuses the first field", async () => {
-    render(<ClaimProfileForm />);
+    render(<ClaimProfileForm requestedAt={null} />);
     send();
     expect(screen.getByText("Enter your first name.")).toBeDefined();
     expect(screen.getByText("Enter your last name.")).toBeDefined();
@@ -75,7 +84,7 @@ describe("ClaimProfileForm", () => {
   });
 
   it("asks for the nationality only with a passport", () => {
-    render(<ClaimProfileForm />);
+    render(<ClaimProfileForm requestedAt={null} />);
     fill();
     expect(screen.queryByText("Nationality")).toBeNull();
     fireEvent.change(screen.getByLabelText("Identity document"), {
@@ -94,7 +103,7 @@ describe("ClaimProfileForm", () => {
       ok: false,
       json: async () => ({ error: { message: "Too many claims today." } }),
     });
-    render(<ClaimProfileForm />);
+    render(<ClaimProfileForm requestedAt={null} />);
     fill();
     send();
     expect(await screen.findByText("Too many claims today.")).toBeDefined();
