@@ -28,6 +28,7 @@ export interface StartingRankPlayer {
   name: string;
   title: string | null;
   fide_id: number | null;
+  fide_rating_verified: boolean;
   fide_rating: number | null;
   national_rating: number | null;
   nationality: string | null;

@@ -3,6 +3,11 @@
 - Status: Accepted
 - Date: 2026-12-28
 - Issue: #1193
+- Update (2027-01-01): the starting rank now shows an unconfirmed ID, with the
+  player as unrated (#1310). Left out, the player looked as if they had no ID.
+  The public profile still leaves it out. The ID isn't a link to FIDE's site
+  until it's confirmed, because a mistyped number could open someone else's
+  profile.
 
 ## Context
 

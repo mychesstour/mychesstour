@@ -102,13 +102,12 @@ async function fetchStartingRank(
       player_id: profile.id,
       name: `${profile.first_name} ${profile.last_name}`,
       title: ratings.title,
-      fide_id: profile.fide_rating_verified ? profile.fide_id : null,
+      fide_id: profile.fide_id,
+      fide_rating_verified: profile.fide_rating_verified,
       fide_rating,
       national_rating: national.national_rating,
       nationality: profile?.nationality ?? null,
-      national_rating_id: national.national_rating_verified
-        ? national.national_rating_id
-        : null,
+      national_rating_id: national.national_rating_id,
       gender: profile?.gender ?? null,
     };
   });

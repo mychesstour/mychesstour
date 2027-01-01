@@ -479,6 +479,54 @@ describe("fetchStartingRank coverage", () => {
     ).toMatchObject([{ player_id: "u1", name: "Alice Wong", rank: 1 }]);
   });
 
+  it("passes on unconfirmed IDs, without a rating", async () => {
+    mockCallRoute.mockResolvedValue({
+      ok: true,
+      json: async () =>
+        makeTournamentPayload({
+          start_date: "2020-01-01",
+          end_date: "2020-01-02",
+          venue: { name: "Dewan Bandaraya KL", country: "MY" },
+        }),
+    });
+    sessionRpc.mockImplementation(
+      startingList(
+        { data: [{ player_id: "u1" }], error: null },
+        [{ id: "u1", first_name: "Alice", last_name: "Wong" }],
+        [
+          {
+            player_id: "u1",
+            fide_id: 123456,
+            fide_rating_verified: false,
+            fide: { standard: null, rapid: null, blitz: null },
+            fide_player: { name: null, title: null },
+            national_rating_ids: [
+              {
+                country: "MY",
+                national_rating_id: 9002,
+                verified: false,
+                current: null,
+              },
+            ],
+          },
+        ],
+      ),
+    );
+    const { TournamentDetailData } = await import("../page");
+    const page = await TournamentDetailData({ slug: SLUG });
+    expect(
+      (page.props as { startingRank: unknown[] }).startingRank,
+    ).toMatchObject([
+      {
+        fide_id: 123456,
+        fide_rating_verified: false,
+        fide_rating: null,
+        national_rating_id: 9002,
+        national_rating: null,
+      },
+    ]);
+  });
+
   it("covers rapid format: uses rapid fide_rating field", async () => {
     sessionRpc.mockImplementation(
       startingList(
