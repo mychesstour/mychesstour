@@ -34,7 +34,7 @@
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
 -- the current migrations (the owner and admin roles come from
--- 011_roles_table.sql, their permissions from the role_permissions migrations). Runs inside a transaction that ROLLBACKs, so it
+-- 0002_roles_table.sql, their permissions from the role_permissions migrations). Runs inside a transaction that ROLLBACKs, so it
 -- persists NOTHING. A failing assertion RAISEs; on success it prints
 -- "ALL SCENARIOS PASSED" via NOTICE.
 -- =============================================================================
@@ -72,7 +72,7 @@ BEGIN
   SELECT id INTO v_owner_role  FROM roles WHERE name = 'owner'  AND scope = 'organization';
   SELECT id INTO v_admin_role  FROM roles WHERE name = 'admin'  AND scope = 'organization';
   IF v_owner_role IS NULL OR v_admin_role IS NULL THEN
-    RAISE EXCEPTION 'SETUP FAIL: organization roles missing — apply supabase/migrations/011_roles_table.sql first';
+    RAISE EXCEPTION 'SETUP FAIL: organization roles missing — apply supabase/migrations/0002_roles_table.sql first';
   END IF;
 
   v_owner := test.account('inv-owner@test.local', 'O', 'T');

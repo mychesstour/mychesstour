@@ -6,10 +6,10 @@
 > [authentication-flow.md](./authentication-flow.md) (§7 covers the permission
 > gates) and the SQL source of truth in `supabase/migrations/`.
 >
-> **Source of truth:** roles are inserted by `supabase/migrations/011_roles_table.sql`,
-> permission keys by `021_permissions_table.sql`, and which role holds which key by
-> `031_role_permissions_table.sql`. The check functions live in
-> `053_user_global_roles_functions.sql` (global) and `273_organization_staff_functions.sql`
+> **Source of truth:** roles are inserted by `supabase/migrations/0002_roles_table.sql`,
+> permission keys by `0004_permissions_table.sql`, and which role holds which key by
+> `0006_role_permissions_table.sql`. The check functions live in
+> `0013_user_global_roles_functions.sql` (global) and `0105_organization_staff_functions.sql`
 > (organization); each table's `*_rls.sql` holds the read policies that call them. The
 > permission matrices come from
 > [database-schema-revised.md](./database-schema-revised.md#accounts-and-roles). This doc
@@ -51,7 +51,7 @@ this platform-wide?) or per-org (do you have this *in org X*?).
 
 ## 2. Roles
 
-Inserted by `supabase/migrations/011_roles_table.sql`. There are **3 roles**:
+Inserted by `supabase/migrations/0002_roles_table.sql`. There are **3 roles**:
 
 | Role | Scope | Attached via | Who has it |
 |---|---|---|---|
@@ -66,7 +66,7 @@ organization-scoped and only mean anything inside the org they were granted in.
 
 ## 3. Permissions
 
-**65 permission keys**, inserted by `supabase/migrations/021_permissions_table.sql`:
+**65 permission keys**, inserted by `supabase/migrations/0004_permissions_table.sql`:
 36 `platform.*` keys and 29 organization keys.
 
 A key grants exactly one action: reading and changing a resource are separate keys,
@@ -93,7 +93,7 @@ every `platform.*` key, not because one key implies the rest.
 
 ## 4. Role → permission matrix
 
-Seeded by `supabase/migrations/031_role_permissions_table.sql`.
+Seeded by `supabase/migrations/0006_role_permissions_table.sql`.
 
 ### 4.1 Platform (`platform_admin`)
 
@@ -201,7 +201,7 @@ and there is deliberately **no general staff SELECT** on that table.
 
 ## 5. How a check is evaluated
 
-### 5.1 The DB functions (`053_user_global_roles_functions.sql`, `273_organization_staff_functions.sql`)
+### 5.1 The DB functions (`0013_user_global_roles_functions.sql`, `0105_organization_staff_functions.sql`)
 
 ```
 has_global_permission(permission_key)
@@ -345,7 +345,7 @@ or TRIGGER privilege on any table or view in `public`**, and every RLS policy is
 sets the audit context. Browser code only writes to Storage, under the bucket
 policies in the `*_storage.sql` migrations.
 
-- `010_privileges.sql` revokes the privileges on every
+- `0001_privileges.sql` revokes the privileges on every
   table, and in the default privileges, so a table a later migration creates
   starts without them.
 - Platform-admin policies are SELECT only too: an admin's writes go through the

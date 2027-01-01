@@ -405,7 +405,7 @@ describe("sensitive data consent statements", () => {
     const sql = fs.readFileSync(
       path.join(
         process.cwd(),
-        "supabase/migrations/141_sensitive_data_consents_table.sql",
+        "supabase/migrations/0053_sensitive_data_consents_table.sql",
       ),
       "utf-8",
     );

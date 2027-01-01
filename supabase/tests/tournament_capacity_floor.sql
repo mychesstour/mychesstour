@@ -1,5 +1,5 @@
 -- =============================================================================
--- DB regression test for guard_tournament_seats_taken (003_functions_triggers.sql):
+-- DB regression test for guard_tournament_seats_taken (0118_tournaments_functions.sql):
 -- capacity may not drop below the seats already taken, meaning confirmed
 -- registrations plus pending_payment holds inside the 10-minute window
 -- (count_taken_seats, the same count assert_tournament_capacity uses).

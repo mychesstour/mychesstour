@@ -35,7 +35,7 @@ function problemOf(raw: unknown): string | null {
 describe("MIN_PAID_FEE_CENTS", () => {
   it("matches min_paid_entry_cents() in the database", () => {
     const sql = fs.readFileSync(
-      "supabase/migrations/293_commission_rates_functions.sql",
+      "supabase/migrations/0114_commission_rates_functions.sql",
       "utf-8",
     );
     const value = sql.match(

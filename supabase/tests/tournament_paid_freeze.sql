@@ -1,5 +1,5 @@
 -- =============================================================================
--- DB regression test for guard_tournament_paid_fields (003_functions_triggers.sql):
+-- DB regression test for guard_tournament_paid_fields (0118_tournaments_functions.sql):
 -- what a player paid for stays editable until the first paid registration, then
 -- locks. The column list mirrors the "paid" stage of src/lib/tournaments/edit-policy.ts.
 --

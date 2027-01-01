@@ -4,8 +4,8 @@ import { errorText } from "@/i18n/api-locale";
 
 /**
  * Turns an error from create_ / accept_ / decline_ / revoke_organization_invitation
- * (003) into the response to send. Each refusal is raised with an INVITATION_*
- * sentinel prefix and a stable SQLSTATE.
+ * (0110_organization_invitations_functions.sql) into the response to send.
+ * Each refusal is raised with an INVITATION_* sentinel prefix and a stable SQLSTATE.
  *
  * `action` names what was being attempted, for the log of an unexpected error.
  */

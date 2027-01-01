@@ -2,1117 +2,863 @@
 -- Staging seed data
 -- MY Chess Tour
 --
--- Creates: 1 platform admin · 5 organizers · 50 players (40 with their own
---          account, 10 juniors who are dependents of a parent among them, and
---          one adult helped by another) · 59 tournaments · ~400 registrations,
---          one payment attempt each
+-- Creates 1 platform admin, 7 organizations, 60 players and 61 tournaments,
+-- with registrations, payments, payouts and winners to match.
 --
--- Tournaments:
---   * The 2027 calendar: one published tournament every Saturday of 2027
---     (2 January to 25 December) and a year-end blitz on Friday 31 December,
---     so every week of the year has at least one. Fixed dates.
---   * Six relative to the day the seed runs, for the flows a fixed calendar
---     can't keep current: two that ended within the listing's 30-day "past"
---     window (their winners entered), one ongoing, two drafts, and one
---     upcoming.
+-- Accounts. The admin and the organizers use real inboxes, so the emails the
+-- app sends them can be read:
+--   admin@mychesstour.com     platform admin
+--   the 7 in seed_organizers  each owns one approved organization
+-- Every player with a login has an example.com address, which reaches nobody.
+--
+-- Password for all seed accounts: Abcd!234
+-- This file is public, so on a site other people can open, change the admin's
+-- and the organizers' passwords ("Forgot password") right after seeding.
+--
+-- Tournaments. Every name starts with "Demo", so nobody takes one for a real
+-- event. The list is seed_tournaments below, one row each, and says what every
+-- one is for:
+--   1-10   rated by FIDE, nationally, both or neither x classical, rapid, blitz
+--   11-24  open to all, covering every entry fee tier, early birds and late fees
+--   25-38  restricted: juniors, seniors, women, nationality, rating
+--   39-51  other formats, venues, and states of registration
+--   52-53  ended within the last 30 days
+--   54-61  archived
+-- Dates are relative to the day the seed runs, so it never goes stale.
 --
 -- Run it on a freshly built database (supabase/staging/drop_all.sql, then
--- `supabase db push`): every migration first, since the roles come from
--- 011_roles_table.sql, create_dependent from 153_guardianships_functions.sql
--- and compute_registration_amounts from 403_payments_functions.sql.
--- Password for all seed accounts: Abcd!234
+-- `supabase db push`). It is one transaction: if it fails, nothing is left.
 --
--- Identity note: inserting into auth.users fires on_auth_user_created, which
--- writes the public.users row (id = the auth id) and the account holder's own
--- players row, as signup does. The seed then marks the account
--- verified. Registrations, winners and other person columns take the
+-- Inserting into auth.users fires on_auth_user_created, which writes the
+-- public.users row (id = the auth id) and the account holder's own players row,
+-- as signup does. Registrations, winners and other person columns take the
 -- player's id (players.id), never the account's.
---
--- Ratings (#1005): this month's FIDE and national rows for the player's ids, as
--- the monthly sync leaves them. A FIDE id gets its fide_players row (#1078),
--- named as the player is so the readers' name check passes (#1082), and an
--- national rating id its national_players row (#1080), before a player claims it.
 -- =============================================================================
+
+BEGIN;
 
 -- Tag all audit log entries created during seeding
 SET LOCAL app.audit_context = 'seed';
 
-CREATE FUNCTION pg_temp.seed_fide_player(p_player uuid, p_fide_id integer)
-RETURNS void
-LANGUAGE sql AS $fn$
-  INSERT INTO fide_players (id, name)
-  SELECT p_fide_id, last_name || ', ' || first_name FROM players
-   WHERE id = p_player AND p_fide_id IS NOT NULL
-  ON CONFLICT (id) DO NOTHING;
+-- =============================================================================
+-- The data
+-- =============================================================================
+
+CREATE TEMP TABLE seed_organizers (
+  n           integer PRIMARY KEY,
+  email       text NOT NULL,
+  last_name   text NOT NULL,
+  org_name    text NOT NULL,
+  entity_type org_entity_type NOT NULL,
+  reg_number  text,
+  plan        pricing_plan NOT NULL,
+  bank_code   text NOT NULL,
+  bank_name   text NOT NULL,
+  description text NOT NULL
+) ON COMMIT DROP;
+
+-- One of every entity type. Bank codes must exist in MALAYSIAN_BANKS
+-- (src/lib/reference/malaysian-banks.ts), and a company's number is its
+-- 12-digit SSM one.
+INSERT INTO seed_organizers VALUES
+  (1, 'hafiz@mychesstour.com',   'One',   'Demo National Chess Federation', 'sports_body', 'PJS-001001-14', 'sports_body', 'MBBEMYKL', 'Maybank',          'A sports body, on the sports-body pricing plan.'),
+  (2, 'social@mychesstour.com',  'Two',   'Demo Selangor Chess Academy',    'company',     '201901000002',  'standard',    'CIBBMYKL', 'CIMB Bank',        'A company that runs chess classes and events.'),
+  (3, 'support@mychesstour.com', 'Three', 'Demo Penang Chess Society',      'society',     'PPM-001003-07', 'standard',    'PBBEMYKL', 'Public Bank',      'A registered society.'),
+  (4, 'ops@mychesstour.com',     'Four',  'Demo Johor Chess Club',          'society',     'PPM-001004-01', 'standard',    'RHBBMYKL', 'RHB Bank',         'A registered society.'),
+  (5, 'privacy@mychesstour.com', 'Five',  'Demo School Chess Council',      'institution', NULL,            'standard',    'HLBBMYKL', 'Hong Leong Bank',  'An institution that runs events for juniors.'),
+  (6, 'missingnins58@gmail.com', 'Six',   'Demo Ipoh Chess Weekends',       'independent', NULL,            'standard',    'MBBEMYKL', 'Maybank',          'An independent organizer.'),
+  (7, 'mhafiz9676@gmail.com',    'Seven', 'Demo Borneo Chess Events',       'company',     '202001000007',  'standard',    'CIBBMYKL', 'CIMB Bank',        'A company that runs events in Sabah and Sarawak.');
+
+CREATE TEMP TABLE seed_players (
+  n           integer PRIMARY KEY,
+  first_name  text NOT NULL,
+  last_name   text NOT NULL,
+  gender      gender NOT NULL,
+  age         integer NOT NULL,   -- on the day the seed runs
+  nationality text NOT NULL,
+  title       chess_title,
+  standard    integer,            -- FIDE ratings; all NULL: no FIDE ID
+  rapid       integer,
+  blitz       integer,
+  national    integer,            -- NULL: no national rating ID
+  oku         approval_status,
+  guardian    integer,            -- the player who manages this one
+  user_id     uuid,
+  player_id   uuid,
+  payer_id    uuid
+) ON COMMIT DROP;
+
+-- 1-40 have an account. 41-60 are juniors: under-18s can't hold one (#710), so
+-- each is a dependent of an adult here. None is over 16, so none turns 18 and
+-- sets off the age-out emails (#721) for a year.
+INSERT INTO seed_players (n, first_name, last_name, gender, age, nationality, title, standard, rapid, blitz, national, oku, guardian) VALUES
+  ( 1, 'Farid',     'Rahman',      'male',   34, 'MY', 'GM',  2510, 2480, 2495, 2450, NULL,       NULL),
+  ( 2, 'Mei Ling',  'Tan',         'female', 31, 'MY', 'WGM', 2320, 2290, 2275, 2260, NULL,       NULL),
+  ( 3, 'Arif',      'Ismail',      'male',   28, 'MY', 'IM',  2405, 2390, 2410, 2380, NULL,       NULL),
+  ( 4, 'Priya',     'Nair',        'female', 27, 'MY', 'WIM', 2215, 2180, 2190, 2170, NULL,       NULL),
+  ( 5, 'Jun Kai',   'Wong',        'male',   24, 'SG', 'FM',  2305, 2310, 2330, NULL, NULL,       NULL),
+  ( 6, 'Kumar',     'Pillai',      'male',   45, 'MY', 'FM',  2290, 2250, 2230, 2240, NULL,       NULL),
+  ( 7, 'Aisyah',    'Osman',       'female', 23, 'MY', 'WFM', 2105, 2080, 2070, 2050, NULL,       NULL),
+  ( 8, 'Hassan',    'Daud',        'male',   52, 'MY', 'CM',  2190, 2150, 2120, 2130, NULL,       NULL),
+  ( 9, 'Dewi',      'Santoso',     'female', 29, 'ID', 'WCM', 2010, 1990, 1985, NULL, NULL,       NULL),
+  (10, 'Wei Jian',  'Lim',         'male',   38, 'MY', NULL,  2055, 2010, 1995, 2020, NULL,       NULL),
+  (11, 'Zaid',      'Kamaruddin',  'male',   41, 'MY', NULL,  1985, 1950, 1930, 1960, NULL,       NULL),
+  (12, 'Suresh',    'Gopal',       'male',   36, 'MY', NULL,  1920, 1905, 1890, 1900, 'approved', NULL),
+  (13, 'Hui Xin',   'Ong',         'female', 33, 'MY', NULL,  1870, 1840, 1850, 1860, NULL,       NULL),
+  (14, 'Somchai',   'Srisai',      'male',   44, 'TH', NULL,  1835, 1820, 1810, NULL, NULL,       NULL),
+  (15, 'Nur',       'Hamid',       'female', 39, 'MY', NULL,  1790, 1760, 1745, 1770, NULL,       NULL),
+  (16, 'Rizal',     'Ghani',       'male',   47, 'MY', NULL,  1755, 1740, 1730, 1725, NULL,       NULL),
+  (17, 'Ying',      'Goh',         'female', 26, 'SG', NULL,  1710, 1695, 1680, NULL, NULL,       NULL),
+  (18, 'Ibrahim',   'Salleh',      'male',   68, 'MY', NULL,  1690, 1650, 1620, 1670, NULL,       NULL),
+  (19, 'Ganesan',   'Krishnan',    'male',   71, 'MY', NULL,  1640, 1600, 1580, 1630, NULL,       NULL),
+  (20, 'Siti',      'Yusof',       'female', 66, 'MY', NULL,  1580, 1555, 1540, 1560, NULL,       NULL),
+  (21, 'Chin Hock', 'Lee',         'male',   74, 'MY', NULL,  NULL, NULL, NULL, 1540, NULL,       NULL),
+  (22, 'Budi',      'Wijaya',      'male',   57, 'ID', NULL,  1660, 1630, 1615, NULL, NULL,       NULL),
+  (23, 'Fatimah',   'Zakaria',     'female', 54, 'MY', NULL,  1525, 1500, 1490, 1510, NULL,       NULL),
+  (24, 'Murali',    'Chandran',    'male',   61, 'MY', NULL,  1610, 1575, 1560, 1590, 'approved', NULL),
+  (25, 'Ah Kow',    'Yap',         'male',   58, 'MY', NULL,  NULL, NULL, NULL, 1450, NULL,       NULL),
+  (26, 'Amirul',    'Azman',       'male',   22, 'MY', NULL,  1560, 1590, 1605, 1550, NULL,       NULL),
+  (27, 'Farah',     'Talib',       'female', 25, 'MY', NULL,  1495, 1480, 1470, 1480, 'approved', NULL),
+  (28, 'Danish',    'Mansor',      'male',   20, 'MY', NULL,  1430, 1465, 1490, 1420, NULL,       NULL),
+  (29, 'Xin Hui',   'Chin',        'female', 19, 'MY', NULL,  1385, 1400, 1415, 1370, NULL,       NULL),
+  (30, 'Marcus',    'Teo',         'male',   35, 'SG', NULL,  1450, 1440, 1435, NULL, NULL,       NULL),
+  (31, 'Izzat',     'Abdullah',    'male',   30, 'MY', NULL,  NULL, NULL, NULL, 1320, NULL,       NULL),
+  (32, 'Kavitha',   'Rajan',       'female', 37, 'MY', NULL,  NULL, NULL, NULL, 1275, 'pending',  NULL),
+  (33, 'Khairul',   'Rashid',      'male',   42, 'MY', NULL,  NULL, NULL, NULL, 1210, NULL,       NULL),
+  (34, 'Ploy',      'Chaiyasit',   'female', 32, 'TH', NULL,  1340, 1325, 1310, NULL, NULL,       NULL),
+  (35, 'Daniel',    'Smith',       'male',   40, 'GB', NULL,  1775, 1760, 1750, NULL, NULL,       NULL),
+  (36, 'Anjali',    'Menon',       'female', 43, 'IN', NULL,  1685, 1660, 1645, NULL, NULL,       NULL),
+  (37, 'Syafiq',    'Zainal',      'male',   21, 'MY', NULL,  NULL, NULL, NULL, NULL, NULL,       NULL),
+  (38, 'Amirah',    'Hashim',      'female', 28, 'MY', NULL,  NULL, NULL, NULL, NULL, NULL,       NULL),
+  (39, 'Hao',       'Ng',          'male',   46, 'MY', NULL,  NULL, NULL, NULL, 1390, NULL,       NULL),
+  (40, 'Rosmah',    'Idris',       'female', 51, 'MY', NULL,  1410, 1395, 1380, 1400, NULL,       NULL),
+  (41, 'Adam',      'Kamaruddin',  'male',   16, 'MY', NULL,  1880, 1895, 1910, 1850, NULL,       11),
+  (42, 'Sofia',     'Kamaruddin',  'female', 13, 'MY', NULL,  1620, 1610, 1605, 1600, NULL,       11),
+  (43, 'Rayyan',    'Kamaruddin',  'male',    8, 'MY', NULL,  NULL, NULL, NULL, NULL, NULL,       11),
+  (44, 'Xin Yi',    'Lim',         'female', 15, 'MY', NULL,  1725, 1700, 1690, 1705, NULL,       10),
+  (45, 'Zhi Hao',   'Lim',         'male',   11, 'MY', NULL,  1510, 1535, 1540, 1500, NULL,       10),
+  (46, 'Zhi Wei',   'Lim',         'male',    7, 'MY', NULL,  NULL, NULL, NULL, 1020, NULL,       10),
+  (47, 'Arjun',     'Gopal',       'male',   14, 'MY', NULL,  1560, 1550, 1545, 1530, NULL,       12),
+  (48, 'Kavya',     'Gopal',       'female', 10, 'MY', NULL,  1290, 1300, 1310, 1260, NULL,       12),
+  (49, 'Iman',      'Hamid',       'female', 12, 'MY', NULL,  1355, 1340, 1335, 1330, 'approved', 15),
+  (50, 'Hakim',     'Hamid',       'male',    9, 'MY', NULL,  NULL, NULL, NULL, 1105, NULL,       15),
+  (51, 'Aiman',     'Ghani',       'male',   15, 'MY', NULL,  1665, 1680, 1690, 1640, NULL,       16),
+  (52, 'Alia',      'Ghani',       'female', 16, 'MY', NULL,  1595, 1580, 1570, 1575, NULL,       16),
+  (53, 'Ryan',      'Teo',         'male',   13, 'SG', NULL,  1480, 1475, 1465, NULL, NULL,       30),
+  (54, 'Chloe',     'Teo',         'female', 10, 'SG', NULL,  1245, 1230, 1220, NULL, NULL,       30),
+  (55, 'Ethan',     'Teo',         'male',    7, 'SG', NULL,  NULL, NULL, NULL, NULL, NULL,       30),
+  (56, 'Mei Xuan',  'Ng',          'female', 14, 'MY', NULL,  1420, 1410, 1405, 1400, NULL,       39),
+  (57, 'Jia Jun',   'Ng',          'male',   12, 'MY', NULL,  1315, 1330, 1340, 1290, NULL,       39),
+  (58, 'Batrisyia', 'Rashid',      'female',  9, 'MY', NULL,  NULL, NULL, NULL, 1085, NULL,       33),
+  (59, 'Irfan',     'Rashid',      'male',   16, 'MY', NULL,  1540, 1525, 1515, 1505, NULL,       33),
+  (60, 'Putri',     'Santoso',     'female', 11, 'ID', NULL,  1265, 1250, 1240, NULL, NULL,        9);
+
+CREATE TEMP TABLE seed_venues (
+  code    text PRIMARY KEY,
+  name    text NOT NULL,
+  city    text NOT NULL,
+  state   text NOT NULL,
+  country text NOT NULL,
+  tz      text NOT NULL
+) ON COMMIT DROP;
+
+-- A tournament's dates are calendar dates at its venue, so the time zone has to
+-- be the venue's (VENUE_TIME_ZONES, src/lib/tournaments/datetime.ts). Bangkok
+-- and Jakarta are at UTC+7, where the date can differ from Malaysia's. TH, ID
+-- and SG aren't in SUPPORTED_COUNTRIES (src/lib/tournaments/venues.ts), so
+-- editing one of those tournaments in the form falls back to Malaysia.
+INSERT INTO seed_venues VALUES
+  ('KL',  'Demo City Hall',          'Kuala Lumpur',   'W.P. Kuala Lumpur', 'MY', 'Asia/Kuala_Lumpur'),
+  ('SEL', 'Demo Community Centre',   'Petaling Jaya',  'Selangor',          'MY', 'Asia/Kuala_Lumpur'),
+  ('PNG', 'Demo Heritage Hall',      'George Town',    'Pulau Pinang',      'MY', 'Asia/Kuala_Lumpur'),
+  ('JHR', 'Demo Sports Complex',     'Johor Bahru',    'Johor',             'MY', 'Asia/Kuala_Lumpur'),
+  ('PRK', 'Demo Town Hall',          'Ipoh',           'Perak',             'MY', 'Asia/Kuala_Lumpur'),
+  ('SBH', 'Demo Waterfront Hall',    'Kota Kinabalu',  'Sabah',             'MY', 'Asia/Kuala_Lumpur'),
+  ('SWK', 'Demo Riverside Hall',     'Kuching',        'Sarawak',           'MY', 'Asia/Kuala_Lumpur'),
+  ('MLK', 'Demo Old Town Hall',      'Melaka',         'Melaka',            'MY', 'Asia/Kuala_Lumpur'),
+  ('BKK', 'Demo Bangkok Chess Hall', 'Bangkok',        'Bangkok',           'TH', 'Asia/Bangkok'),
+  ('JKT', 'Demo Jakarta Chess Hall', 'Jakarta',        'Jakarta',           'ID', 'Asia/Jakarta'),
+  ('SIN', 'Demo Singapore Hall',     'Singapore',      'Singapore',         'SG', 'Asia/Singapore');
+
+CREATE TEMP TABLE seed_tournaments (
+  n           integer PRIMARY KEY,
+  name        text NOT NULL,      -- its slug is at most 50 characters
+  about       text NOT NULL,
+  org         integer NOT NULL REFERENCES seed_organizers,
+  venue       text NOT NULL REFERENCES seed_venues,
+  starts_in   integer NOT NULL,   -- days from today; negative: has started
+  days        integer NOT NULL,
+  category    time_control_category NOT NULL,
+  fide        boolean NOT NULL,
+  nat         boolean NOT NULL,
+  fees        jsonb NOT NULL,     -- see seed_fees
+  entrants    integer NOT NULL,   -- how many players to register
+  rules       jsonb NOT NULL DEFAULT '{}',
+  id          uuid
+) ON COMMIT DROP;
+
+-- fees: a list in the app's own shape, except for the two prices that depend on
+-- the dates:
+--   early: [discount in sen, days before the registration deadline it ends]
+--   late:  sen added, from 2 days before the registration deadline
+-- rules: everything that isn't the default, by name:
+--   max_rating, min_age, max_age, age_cutoff, nationality, gender   who can enter
+--   format, rounds, base, increment, delay                          how it's played
+--   cap           player limit (default 100; null for none)
+--   closes        days before the start that registration closes (default 7)
+--   prizes        'none', or 'oku' for an extra prize for OKU players
+--   state         'draft', 'closed', 'paused' or 'cancelled'
+--   all_confirmed every entry is paid, none failed or expired
+INSERT INTO seed_tournaments (n, name, about, org, venue, starts_in, days, category, fide, nat, fees, entrants, rules) VALUES
+  -- ---- what it is rated by, and the time control ------------------------------
+  ( 1, 'Demo FIDE-Rated Classical',       'Rated by FIDE only.',                          1, 'KL',  45, 3, 'classical', true,  false, '[{"tier":"standard","amount_cents":8000}]', 14, '{}'),
+  ( 2, 'Demo FIDE-Rated Rapid',           'Rated by FIDE only.',                          2, 'SEL', 24, 1, 'rapid',     true,  false, '[{"tier":"standard","amount_cents":5000}]', 12, '{}'),
+  ( 3, 'Demo FIDE-Rated Blitz',           'Rated by FIDE only.',                          3, 'PNG', 31, 1, 'blitz',     true,  false, '[{"tier":"standard","amount_cents":3000}]', 12, '{}'),
+  ( 4, 'Demo National-Rated Classical',   'Rated by the national federation only.',       4, 'JHR', 52, 2, 'classical', false, true,  '[{"tier":"standard","amount_cents":6000}]', 12, '{}'),
+  ( 5, 'Demo National-Rated Rapid',       'Rated by the national federation only.',       5, 'KL',  17, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":4000}]', 14, '{}'),
+  ( 6, 'Demo National-Rated Blitz',       'Rated by the national federation only.',       6, 'PRK', 38, 1, 'blitz',     false, true,  '[{"tier":"standard","amount_cents":2500}]', 10, '{}'),
+  ( 7, 'Demo FIDE and National Classical','Rated by both FIDE and the national federation.', 1, 'KL',  66, 4, 'classical', true,  true,  '[{"tier":"standard","amount_cents":10000}]', 14, '{"rounds":9}'),
+  ( 8, 'Demo FIDE and National Rapid',    'Rated by both FIDE and the national federation.', 7, 'SBH', 59, 1, 'rapid',     true,  true,  '[{"tier":"standard","amount_cents":5000}]', 10, '{}'),
+  ( 9, 'Demo FIDE and National Blitz',    'Rated by both FIDE and the national federation.', 7, 'SWK', 73, 1, 'blitz',     true,  true,  '[{"tier":"standard","amount_cents":3000}]', 10, '{}'),
+  (10, 'Demo Unrated Casual Rapid',       'Not rated by anyone.',                         6, 'PRK', 20, 1, 'rapid',     false, false, '[{"tier":"standard","amount_cents":2000}]', 10, '{"prizes":"none"}'),
+
+  -- ---- entry fees, all open to everyone ---------------------------------------
+  (11, 'Demo Open: Standard Fee',         'One price for everyone.',                      2, 'SEL', 26, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":5000}]', 8, '{}'),
+  (12, 'Demo Open: Early Bird',           'RM15 off until the early bird ends.',          2, 'SEL', 48, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":6000,"early":[1500,14]}]', 10, '{}'),
+  (13, 'Demo Open: Early Bird Ended',     'The early bird is over: full price now.',      3, 'PNG', 30, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":6000,"early":[1500,28]}]', 10, '{}'),
+  (14, 'Demo Open: Late Fee Now',         'The late price is on: RM20 more.',             4, 'JHR',  3, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":5000,"late":2000}]', 10, '{"closes":2}'),
+  (15, 'Demo Open: Early Bird and Late',  'An early bird, then the full price, then a late price.', 1, 'KL', 55, 2, 'classical', true, true, '[{"tier":"standard","amount_cents":9000,"early":[2000,21],"late":3000}]', 10, '{}'),
+  (16, 'Demo Open: Titled Players',       'Free for grandmasters and international masters, half price for other titles.', 1, 'KL', 41, 2, 'classical', true, true, '[{"tier":"standard","amount_cents":10000},{"tier":"titled_players","amount_cents":0,"titles":["GM","WGM","IM","WIM"]},{"tier":"titled_players","amount_cents":5000,"titles":["FM","WFM","CM","WCM"]}]', 14, '{}'),
+  (17, 'Demo Open: Rating Bands',         'A price for each rating band: 2000 and over, 1600 to 1999, and under 1600.', 3, 'PNG', 34, 1, 'rapid', true, false, '[{"tier":"standard","amount_cents":8000},{"tier":"rating_based","amount_cents":3000,"min_rating":2000},{"tier":"rating_based","amount_cents":5000,"min_rating":1600,"max_rating":1999},{"tier":"rating_based","amount_cents":6000,"max_rating":1599}]', 14, '{}'),
+  (18, 'Demo Open: Age Groups',           'Cheaper for under 12, 12 to 17, and 60 and over.', 5, 'KL', 27, 1, 'rapid', false, true, '[{"tier":"standard","amount_cents":6000},{"tier":"age_based","amount_cents":2000,"max_age":12},{"tier":"age_based","amount_cents":3500,"min_age":12,"max_age":18},{"tier":"age_based","amount_cents":3000,"min_age":60}]', 16, '{}'),
+  (19, 'Demo Open: Nationality',          'Cheaper for Malaysians and for Singaporeans.', 4, 'JHR', 36, 1, 'rapid', true, false, '[{"tier":"standard","amount_cents":9000},{"tier":"nationality","amount_cents":5000,"nationality":"MY"},{"tier":"nationality","amount_cents":7000,"nationality":"SG"}]', 16, '{}'),
+  (20, 'Demo Open: OKU',                  'Cheaper for players with an approved OKU card, with a prize for them.', 6, 'PRK', 43, 1, 'rapid', false, true, '[{"tier":"standard","amount_cents":5000},{"tier":"oku","amount_cents":1000}]', 14, '{"prizes":"oku"}'),
+  (21, 'Demo Open: Free Entry',           'Nobody pays.',                                 5, 'SEL', 22, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":0}]', 12, '{"prizes":"none"}'),
+  (22, 'Demo Open: Lowest Fee',           'RM5, the least a paid entry can cost.',        6, 'PRK', 29, 1, 'blitz',     false, false, '[{"tier":"standard","amount_cents":500}]', 8, '{"prizes":"none"}'),
+  (23, 'Demo Open: Every Fee Tier',       'Standard, titled, rating, age, nationality and OKU fees together.', 2, 'SEL', 50, 2, 'classical', true, true, '[{"tier":"standard","amount_cents":10000},{"tier":"titled_players","amount_cents":0,"titles":["GM","WGM","IM","WIM","FM","WFM","CM","WCM"]},{"tier":"rating_based","amount_cents":7000,"min_rating":2000},{"tier":"age_based","amount_cents":5000,"max_age":18},{"tier":"age_based","amount_cents":6000,"min_age":60},{"tier":"nationality","amount_cents":8000,"nationality":"MY"},{"tier":"oku","amount_cents":3000}]', 20, '{}'),
+  (24, 'Demo Open: Every Fee, Early and Late', 'Every fee tier, each paid one with its own early bird and late price.', 7, 'SBH', 62, 1, 'rapid', true, true, '[{"tier":"standard","amount_cents":8000,"early":[1500,21],"late":2000},{"tier":"titled_players","amount_cents":2000,"titles":["GM","WGM","IM","WIM","FM","WFM","CM","WCM"],"early":[500,21],"late":500},{"tier":"rating_based","amount_cents":5000,"min_rating":1900,"early":[1000,21],"late":1000},{"tier":"age_based","amount_cents":4000,"max_age":18,"early":[1000,21],"late":1000},{"tier":"age_based","amount_cents":4500,"min_age":60,"early":[1000,21],"late":1000},{"tier":"nationality","amount_cents":6000,"nationality":"MY","early":[1000,21],"late":1500},{"tier":"oku","amount_cents":2500,"early":[500,21],"late":500}]', 20, '{}'),
+
+  -- ---- who can enter ----------------------------------------------------------
+  (25, 'Demo Junior Under-8 Rapid',       'For players under 8.',                         5, 'KL',  28, 1, 'rapid',     false, false, '[{"tier":"standard","amount_cents":1500}]', 2, '{"max_age":8,"rounds":5}'),
+  (26, 'Demo Junior Under-12 Rapid',      'For players under 12.',                        5, 'KL',  28, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":2500}]', 8, '{"max_age":12}'),
+  (27, 'Demo Junior Under-18 Classical',  'For players under 18.',                        5, 'SEL', 40, 2, 'classical', true,  true,  '[{"tier":"standard","amount_cents":5000,"early":[1000,10]}]', 12, '{"max_age":18}'),
+  (28, 'Demo Junior 10 to 15 Blitz',      'For ages 10 to 15, counted on the first day.', 5, 'PNG', 47, 1, 'blitz',     false, true,  '[{"tier":"standard","amount_cents":2000}]', 8, '{"min_age":10,"max_age":16,"age_cutoff":"birthday"}'),
+  (29, 'Demo Senior 50+ Classical',       'For players 50 and over, counted on 31 December as FIDE does.', 3, 'PNG', 57, 3, 'classical', true, true, '[{"tier":"standard","amount_cents":6000}]', 8, '{"min_age":50,"age_cutoff":"december_31"}'),
+  (30, 'Demo Senior 65+ Rapid',           'For players 65 and over, counted on 31 December as FIDE does.', 6, 'PRK', 33, 1, 'rapid', false, true, '[{"tier":"standard","amount_cents":3000}]', 4, '{"min_age":65,"age_cutoff":"december_31"}'),
+  (31, 'Demo Women Classical',            'For women.',                                   1, 'KL',  64, 2, 'classical', true,  true,  '[{"tier":"standard","amount_cents":6000}]', 12, '{"gender":"female"}'),
+  (32, 'Demo Girls Under-16 Rapid',       'For girls under 16.',                          5, 'JHR', 25, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":2500}]', 6, '{"gender":"female","max_age":16}'),
+  (33, 'Demo Malaysians Only Classical',  'For Malaysian players.',                       1, 'KL',  71, 3, 'classical', true,  true,  '[{"tier":"standard","amount_cents":7000}]', 14, '{"nationality":"MY"}'),
+  (34, 'Demo Singaporeans Only Rapid',    'For Singaporean players, held in Singapore.',  4, 'SIN', 46, 1, 'rapid',     true,  false, '[{"tier":"standard","amount_cents":5000}]', 4, '{"nationality":"SG"}'),
+  (35, 'Demo Under-1400 Rapid',           'For ratings up to 1399, by national rating.',  2, 'SEL', 21, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":3000}]', 10, '{"max_rating":1399}'),
+  (36, 'Demo Under-1800 Classical',       'For ratings up to 1799, by FIDE standard rating.', 4, 'JHR', 53, 2, 'classical', true, false, '[{"tier":"standard","amount_cents":6000}]', 12, '{"max_rating":1799}'),
+  (37, 'Demo Under-2000 Blitz',           'For ratings up to 1999, by FIDE blitz rating.', 3, 'PNG', 39, 1, 'blitz',    true,  true,  '[{"tier":"standard","amount_cents":3000}]', 12, '{"max_rating":1999}'),
+  (38, 'Demo Malaysian Girls Under-18',   'Nationality, gender, age and rating limits together.', 5, 'KL', 68, 2, 'classical', true, true, '[{"tier":"standard","amount_cents":4000}]', 5, '{"nationality":"MY","gender":"female","max_age":18,"max_rating":1699}'),
+
+  -- ---- formats, venues and states of registration -----------------------------
+  (39, 'Demo Round Robin Invitational',   'Everyone plays everyone: 10 players.',         1, 'KL',  35, 5, 'classical', true,  true,  '[{"tier":"standard","amount_cents":15000}]', 6, '{"format":"round_robin","rounds":9,"cap":10}'),
+  (40, 'Demo Knockout Blitz',             'A knockout for 16 players.',                   2, 'SEL', 32, 1, 'blitz',     false, false, '[{"tier":"standard","amount_cents":2000}]', 8, '{"format":"knockout","rounds":4,"cap":16}'),
+  (41, 'Demo Delay Clock Rapid',          'A clock with a 5-second delay and no increment.', 6, 'PRK', 44, 1, 'rapid',  false, true,  '[{"tier":"standard","amount_cents":3500}]', 6, '{"base":25,"increment":0,"delay":5}'),
+  (42, 'Demo No Player Limit Rapid',      'As many players as want to come.',             7, 'SWK', 49, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":3000}]', 10, '{"cap":null}'),
+  (43, 'Demo Bangkok Blitz',              'In Bangkok, an hour behind Malaysia.',         1, 'BKK', 37, 1, 'blitz',     true,  false, '[{"tier":"standard","amount_cents":4000}]', 8, '{}'),
+  (44, 'Demo Jakarta Rapid',              'In Jakarta, an hour behind Malaysia.',         7, 'JKT', 54, 1, 'rapid',     true,  false, '[{"tier":"standard","amount_cents":4000}]', 8, '{}'),
+  (45, 'Demo Full Tournament',            'Full: all 12 places are taken.',               3, 'PNG', 19, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":4000}]', 12, '{"cap":12,"all_confirmed":true}'),
+  (46, 'Demo One Place Left',             '11 of 12 places are taken.',                   4, 'JHR', 23, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":4000}]', 11, '{"cap":12,"all_confirmed":true}'),
+  (47, 'Demo Registration Closed',        'The organizer closed registration early.',     2, 'SEL', 16, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":4000}]', 8, '{"state":"closed"}'),
+  (48, 'Demo Registration Paused',        'The organizer asked to cancel, and an admin has to decide.', 4, 'JHR', 42, 1, 'rapid', false, true, '[{"tier":"standard","amount_cents":4000}]', 6, '{"state":"paused"}'),
+  (49, 'Demo Cancelled Tournament',       'Cancelled. Entry was free, so there is nothing to refund.', 6, 'PRK', 51, 1, 'rapid', false, true, '[{"tier":"standard","amount_cents":0}]', 6, '{"state":"cancelled","prizes":"none"}'),
+  (50, 'Demo Draft Tournament',           'A draft that is ready to publish.',            3, 'PNG', 80, 2, 'classical', true,  true,  '[{"tier":"standard","amount_cents":7000}]', 0, '{"state":"draft"}'),
+  (51, 'Demo Ongoing Classical',          'Being played now. Its winners can be entered on the last day.', 1, 'KL', -1, 3, 'classical', true, true, '[{"tier":"standard","amount_cents":8000}]', 16, '{}'),
+
+  -- ---- ended within the last 30 days ------------------------------------------
+  (52, 'Demo Last Week Rapid',            'Ended last week. Its payout is due.',          2, 'SEL',  -6, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":5000}]', 16, '{}'),
+  (53, 'Demo Last Month Blitz',           'Ended within the last 30 days, and paid out.', 3, 'PNG', -20, 1, 'blitz',     true,  true,  '[{"tier":"standard","amount_cents":3000},{"tier":"age_based","amount_cents":1500,"max_age":18}]', 16, '{"prizes":"oku"}'),
+
+  -- ---- archived: ended more than 30 days ago ----------------------------------
+  (54, 'Demo Archived FIDE Classical',    'In the archive.',                              1, 'KL',  -45, 3, 'classical', true,  false, '[{"tier":"standard","amount_cents":9000}]', 14, '{}'),
+  (55, 'Demo Archived National Rapid',    'In the archive.',                              2, 'SEL', -75, 1, 'rapid',     false, true,  '[{"tier":"standard","amount_cents":4000}]', 14, '{}'),
+  (56, 'Demo Archived Blitz',             'In the archive.',                              3, 'PNG', -120, 1, 'blitz',    true,  true,  '[{"tier":"standard","amount_cents":3000}]', 12, '{}'),
+  (57, 'Demo Archived Junior Under-16',   'In the archive.',                              5, 'JHR', -210, 1, 'rapid',    false, true,  '[{"tier":"standard","amount_cents":2500}]', 10, '{"max_age":16}'),
+  (58, 'Demo Archived Women Rapid',       'In the archive.',                              4, 'MLK', -300, 1, 'rapid',    true,  true,  '[{"tier":"standard","amount_cents":4000}]', 10, '{"gender":"female"}'),
+  (59, 'Demo Archived Senior 50+',        'In the archive.',                              6, 'PRK', -400, 2, 'classical', false, true, '[{"tier":"standard","amount_cents":5000}]', 8, '{"min_age":50,"age_cutoff":"december_31"}'),
+  (60, 'Demo Archived Free Rapid',        'In the archive.',                              7, 'SBH', -520, 1, 'rapid',    false, false, '[{"tier":"standard","amount_cents":0}]', 10, '{"prizes":"none"}'),
+  (61, 'Demo Archived Under-1800 Rapid',  'In the archive.',                              7, 'SWK', -700, 1, 'rapid',    false, true,  '[{"tier":"standard","amount_cents":3500}]', 10, '{"max_rating":1799}');
+
+-- Every tier's fee, one row each, with its dates worked out. A player is
+-- registered at the cheapest fee they qualify for.
+CREATE FUNCTION pg_temp.seed_fees(p_fees jsonb, p_deadline timestamptz, p_tz text)
+RETURNS jsonb
+LANGUAGE sql STABLE AS $fn$
+  SELECT jsonb_agg(
+    (fee - 'early' - 'late')
+    -- "On or before this date" holds all of that day at the venue.
+    || CASE WHEN fee ? 'early' THEN jsonb_build_object(
+         'early_bird_discount_cents', fee -> 'early' -> 0,
+         'early_bird_until', ((p_deadline AT TIME ZONE p_tz)::date - (fee -> 'early' ->> 1)::integer
+                              + time '23:59:59') AT TIME ZONE p_tz)
+       ELSE '{}' END
+    || CASE WHEN fee ? 'late' THEN jsonb_build_object(
+         'late_fee_cents', fee -> 'late',
+         'late_from', p_deadline - interval '2 days')
+       ELSE '{}' END
+    ORDER BY ord)
+  FROM jsonb_array_elements(p_fees) WITH ORDINALITY AS f(fee, ord);
 $fn$;
 
-CREATE FUNCTION pg_temp.seed_national_rating_id(p_player uuid, p_country text, p_national_rating_id integer)
-RETURNS void
-LANGUAGE sql AS $fn$
-  INSERT INTO national_players (id, country, name)
-  SELECT p_national_rating_id, p_country, first_name || ' ' || last_name FROM players
-   WHERE id = p_player AND p_national_rating_id IS NOT NULL
-  ON CONFLICT (id, country) DO NOTHING;
-  INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
-  SELECT p_player, p_country, p_national_rating_id, true
-   WHERE p_national_rating_id IS NOT NULL;
+-- The rating a tournament goes by, as resolvePlayerRating
+-- (src/app/[locale]/tournaments/utils.ts) and start_checkout read it: the FIDE
+-- one for its time control, or the national one if it is only rated nationally.
+CREATE FUNCTION pg_temp.seed_rating(p_t tournaments, p_player players)
+RETURNS integer
+LANGUAGE sql STABLE AS $fn$
+  SELECT COALESCE(
+    CASE WHEN p_t.is_fide_rated OR NOT p_t.is_national_rated THEN
+      (SELECT CASE p_t.time_control_category WHEN 'blitz' THEN r.blitz WHEN 'rapid' THEN r.rapid ELSE r.standard END
+       FROM current_fide_rating(p_player) r)
+    END,
+    CASE WHEN NOT p_t.is_fide_rated THEN
+      (SELECT r.rating
+       FROM player_national_rating_ids n, current_national_rating(n) r
+       WHERE n.player_id = p_player.id AND n.country = p_t.venue_country)
+    END);
 $fn$;
 
-CREATE FUNCTION pg_temp.seed_ratings(p_player uuid, p_std integer, p_rpd integer, p_blz integer, p_nat integer)
-RETURNS void
+-- The cheapest fee the player qualifies for, or NULL if they can't enter at all
+-- (checkRestrictions and start_checkout hold the same rules).
+CREATE FUNCTION pg_temp.seed_fee_for(p_t tournaments, p_player players)
+RETURNS smallint
+LANGUAGE sql STABLE AS $fn$
+  SELECT f.id
+  FROM player_details d
+  CROSS JOIN LATERAL (SELECT pg_temp.seed_rating(p_t, p_player) AS rating) r
+  JOIN tournament_entry_fees f ON f.tournament_id = p_t.id
+  WHERE d.player_id = p_player.id
+    AND (NOT p_t.is_fide_rated OR p_player.fide_id IS NOT NULL)
+    AND (p_t.gender IS NULL OR p_t.gender = p_player.gender)
+    AND (p_t.nationality IS NULL OR p_t.nationality = p_player.nationality)
+    AND (p_t.max_rating IS NULL OR r.rating IS NULL OR r.rating <= p_t.max_rating)
+    AND (num_nonnulls(p_t.min_age, p_t.max_age) = 0
+         OR meets_age_rule(d.date_of_birth, p_t.age_cutoff, p_t.start_date, p_t.min_age, p_t.max_age))
+    AND CASE f.tier
+          WHEN 'standard'       THEN true
+          WHEN 'titled_players' THEN EXISTS (SELECT 1 FROM fide_players fp
+                                             WHERE fp.id = p_player.fide_id AND fp.title = ANY (f.titles))
+          WHEN 'rating_based'   THEN (f.min_rating IS NULL OR r.rating >= f.min_rating)
+                                     AND (f.max_rating IS NULL OR r.rating IS NULL OR r.rating <= f.max_rating)
+          WHEN 'age_based'      THEN meets_age_rule(d.date_of_birth, p_t.age_cutoff, p_t.start_date, f.min_age, f.max_age)
+          WHEN 'nationality'    THEN f.nationality = p_player.nationality
+          WHEN 'oku'            THEN oku_verified(p_player)
+        END
+  ORDER BY f.amount_cents, f.id
+  LIMIT 1;
+$fn$;
+
+-- A verified account that can log in, as signup leaves it. Email/password
+-- sign-in resolves through auth.identities, which an insert into auth.users
+-- doesn't create.
+CREATE FUNCTION pg_temp.seed_account(
+  p_email text, p_password_hash text, p_first text, p_last text, p_date_of_birth date, p_created_at timestamptz
+)
+RETURNS uuid
 LANGUAGE plpgsql AS $fn$
 DECLARE
-  v_pp    players;
-  v_month date := date_trunc('month', (now() AT TIME ZONE 'Asia/Kuala_Lumpur'))::date;
+  v_id uuid := gen_random_uuid();
 BEGIN
-  SELECT * INTO v_pp FROM players WHERE id = p_player;
-  IF v_pp.fide_id IS NOT NULL THEN
-    INSERT INTO fide_ratings (id, month, standard, rapid, blitz)
-      VALUES (v_pp.fide_id, v_month, p_std, p_rpd, p_blz);
-  END IF;
-  INSERT INTO national_ratings (id, country, month, rating)
-    SELECT national_rating_id, country, v_month, p_nat
-    FROM player_national_rating_ids WHERE player_id = p_player;
-END;
-$fn$;
-
-DO $$
-DECLARE
-  -- Keep in step with src/lib/reference/legal.ts: TERMS_VERSION (players and
-  -- guardians) and, through current_organizer_agreement_version(), the
-  -- Organizer Agreement. An older version here opens every seeded account
-  -- behind the re-acceptance gate.
-  c_terms_version constant text := '2026-11-24';
-
-  -- Tracked IDs
-  v_admin_id       uuid;
-  org_profile_ids  uuid[] := '{}';
-  org_user_ids     uuid[] := '{}';
-  -- Each player's account (NULL for a junior dependent) and player row.
-  player_user_ids  uuid[] := '{}';
-  player_ids       uuid[] := '{}';
-  -- Who pays for each player's registrations: themselves, or for a junior
-  -- dependent, their parent.
-  payer_user_ids   uuid[] := '{}';
-  tourney_ids      uuid[] := '{}';
-
-  -- RBAC role IDs (look them up)
-  r_owner_id          integer;
-  r_platform_admin_id integer;
-
-  -- Loop / temp vars
-  i            integer;
-  idx          integer;
-  w            integer;
-  reg_idx      integer := 0;
-  new_user_id  uuid;
-  new_player_id uuid;
-  new_org_id   uuid;
-  new_t_id     uuid;
-  new_reg_id   uuid;
-  v_dependent  jsonb;
-  v_guardianship_id uuid;
-  v_org_created timestamptz;
-  v_org_reviewed timestamptz;
-
-  -- Pre-compute bcrypt hash once
-  pwd_hash     text := crypt('Abcd!234', gen_salt('bf'));
-
-  -- Player derivation vars
-  p_first      text;
-  p_last       text;
-  p_email      text;
-  p_gender     varchar(10);
-  p_dob        date;
-  p_fide_std   integer;
-  p_fide_rpd   integer;
-  p_fide_blz   integer;
-  p_nat        integer;
-
-  -- Registration vars
-  reg_status   text;
-  k            integer;
-  n_regs       integer;
-  v_t          tournaments;
-  v_pp         players;
-  v_rating     integer;
-  v_eligible   boolean;
-  v_fee_id     smallint;
-  v_base_cents integer;
-  v_discount   integer;
-  v_amounts    record;
-  v_win_start  timestamptz;
-  v_win_end    timestamptz;
-  v_reg_at     timestamptz;
-  v_settled_at timestamptz;
-  new_pay_id   bigint;
-  new_att_id   uuid;
-  n_confirmed  integer := 0;
-  n_failed     integer := 0;
-  n_expired    integer := 0;
-  scenario_ids  uuid[];
-  cal_restricted_ids uuid[];
-  cal_open_ids  uuid[];
-  cand_ids      uuid[];
-  n_restricted  integer;
-
-  n_winners      integer := 0;
-  v_prize        record;
-  v_winner       uuid;
-
-  -- The tournament plan, one entry per tournament, built before inserting.
-  pl_name     text[] := '{}';
-  pl_start    date[] := '{}';
-  pl_status   tournament_status[] := '{}';
-  pl_org      integer[] := '{}';
-  pl_venue    integer[] := '{}';
-  pl_format   text[] := '{}';
-  pl_restr    integer[] := '{}';
-  s           integer;
-
-  -- Tournament vars
-  t_published_at timestamptz;
-  t_start      date;
-  t_end        date;
-  t_deadline   timestamptz;
-  t_status     tournament_status;
-  t_fee          integer;
-  v_idx          integer;
-  t_early_until  timestamptz;
-
-  -- Name pools
-  malay_first  text[] := ARRAY[
-    'Ahmad','Muhammad','Ali','Ibrahim','Hassan','Aziz','Razif',
-    'Farid','Hafiz','Zaid','Ammar','Faris','Danish','Izzat',
-    'Arif','Syafiq','Rizal','Amirul','Khairul','Siti',
-    'Nur','Farah','Aisyah','Zara','Amirah','Fatimah'
-  ];
-  malay_last   text[] := ARRAY[
-    'Abdullah','Rahman','Ismail','Hassan','Ibrahim','Ahmad',
-    'Kamaruddin','Yusof','Hamid','Ghani','Zainal','Azman',
-    'Rashid','Talib','Osman','Mansor','Salleh','Daud','Zakaria'
-  ];
-  chinese_first text[] := ARRAY[
-    'Wei','Ming','Jian','Hui','Xin','Kai','Jun','Ying','Hao','Ling'
-  ];
-  chinese_last  text[] := ARRAY[
-    'Tan','Lee','Lim','Wong','Ng','Yap','Ong','Chin','Goh'
-  ];
-  indian_first  text[] := ARRAY[
-    'Raj','Vijay','Kumar','Suresh','Priya','Murali','Ganesan'
-  ];
-  indian_last   text[] := ARRAY[
-    'Krishnan','Rajan','Kumar','Chandran','Pillai','Nair','Gopal'
-  ];
-  junior_first  text[] := ARRAY[
-    'Adam','Aiman','Mei','Iman','Arjun','Sofia','Hakim','Xin Yi','Rayyan','Kavya'
-  ];
-
-  org_names   text[] := ARRAY[
-    'Kuala Lumpur Chess Association',
-    'Selangor Chess Federation',
-    'Penang Chess Association',
-    'Johor Chess Association',
-    'Malaysian Chess Federation'
-  ];
-  org_descs   text[] := ARRAY[
-    'Organising premier chess events in Kuala Lumpur and the Klang Valley since 1992.',
-    'The governing body for competitive chess in Selangor, hosting state and national events.',
-    'Promoting chess excellence across Penang through regular tournaments and coaching.',
-    'Dedicated to growing the chess community in Johor through competitive and grassroots events.',
-    'The national governing body for chess in Malaysia, affiliated with FIDE.'
-  ];
-  org_emails  text[] := ARRAY[
-    'organizer1@mct.com','organizer2@mct.com','organizer3@mct.com',
-    'organizer4@mct.com','organizer5@mct.com'
-  ];
-  org_first   text[] := ARRAY['Ahmad','Mohd','Wei','Raj','Siti'];
-  org_last    text[] := ARRAY['Kamaruddin','Yusof','Ming','Krishnan','Rahman'];
-  -- Payout destinations. Seeded as 'verified' because every payout phase from
-  -- #519 onward needs a usable recipient to develop against, and because an
-  -- unverified seed org would open its dashboard behind the bank-account banner.
-  -- SWIFT codes must exist in MALAYSIAN_BANKS (src/lib/reference/malaysian-banks.ts).
-  org_bank_codes   text[] := ARRAY['MBBEMYKL','CIBBMYKL','PBBEMYKL','RHBBMYKL','HLBBMYKL'];
-  org_bank_names   text[] := ARRAY['Maybank','CIMB Bank','Public Bank','RHB Bank','Hong Leong Bank'];
-  -- Venues carry their own state/region and timezone: a tournament's dates are
-  -- calendar dates at its venue, so the two have to agree (tournaments.timezone;
-  -- picklist in VENUE_TIME_ZONES, src/lib/tournaments/datetime.ts).
-  --
-  -- Positions 7–9 are outside Malaysia, two at UTC+7, which is what makes a
-  -- seeded database disagree with Malaysia about what day it is.
-  venue_names text[] := ARRAY[
-    'KL Convention Centre',           'Sunway Pyramid Convention Centre',
-    'Penang Chess Academy',           'Johor Bahru Chess Club',
-    'Ipoh Chess Centre',              'Alor Setar Municipal Hall',
-    'Bangkok Chess Club',             'Jakarta Chess Arena',
-    'Singapore Chess Centre',
-    'Kota Kinabalu Convention Centre','Kuching Chess Federation Hall',
-    'Seremban Chess Hall',            'Kuantan Sports Complex'
-  ];
-  venue_cities text[] := ARRAY[
-    'Kuala Lumpur',   'Petaling Jaya',
-    'George Town',    'Johor Bahru',
-    'Ipoh',           'Alor Setar',
-    'Bangkok',        'Jakarta',
-    'Singapore',
-    'Kota Kinabalu',  'Kuching',
-    'Seremban',       'Kuantan'
-  ];
-  venue_states text[] := ARRAY[
-    'W.P. Kuala Lumpur','Selangor','Pulau Pinang','Johor',
-    'Perak','Kedah',
-    'Bangkok','Jakarta','Singapore',
-    'Sabah','Sarawak',
-    'Negeri Sembilan','Pahang'
-  ];
-  venue_tz text[] := ARRAY[
-    'Asia/Kuala_Lumpur','Asia/Kuala_Lumpur','Asia/Kuala_Lumpur','Asia/Kuala_Lumpur',
-    'Asia/Kuala_Lumpur','Asia/Kuala_Lumpur',
-    'Asia/Bangkok','Asia/Jakarta','Asia/Singapore',
-    'Asia/Kuala_Lumpur','Asia/Kuala_Lumpur',
-    'Asia/Kuala_Lumpur','Asia/Kuala_Lumpur'
-  ];
-  -- ISO 3166-1 alpha-2 of each venue (tournaments.venue_country). Deliberately
-  -- separate from the timezone above: the country decides which payout rails and
-  -- currency the money moves on, the timezone decides how the dates read.
-  --
-  -- TH/ID/SG are NOT in SUPPORTED_COUNTRIES (src/lib/tournaments/venues.ts is
-  -- MY-only today). They exist to exercise cross-country reads; editing one
-  -- through the creation wizard falls back to MY, the accepted cost of seeding
-  -- venues the picklist cannot yet express.
-  venue_countries text[] := ARRAY[
-    'MY','MY','MY','MY',
-    'MY','MY',
-    'TH','ID','SG',
-    'MY','MY',
-    'MY','MY'
-  ];
-
-  -- The 2027 calendar cycles through these series week by week, so each runs
-  -- four times a year, about three months apart. The month goes in the name,
-  -- which keeps names (and so slugs) unique.
-  -- Restriction codes: 0 open, 1 Malaysians only, 2 under 18, 3 women only,
-  -- 4 under 1800, 5 Malaysians under 21.
-  series_names text[] := ARRAY[
-    'KL Open Chess Championship',        'Selangor Rapid Chess Tournament',
-    'Penang International Chess Festival','Johor Chess Open',
-    'Perak State Championship',          'Kedah Open Chess Tournament',
-    'Bangkok Open Chess Championship',   'Jakarta Rapid Chess Open',
-    'Singapore Blitz Chess Open',        'Sabah Rapid Chess Open',
-    'Sarawak Women''s Chess Festival',   'National Age Group Championship',
-    'KL Junior Chess Championship'
-  ];
-  series_venue  integer[] := ARRAY[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 1, 2];
-  series_format text[] := ARRAY[
-    'classical', 'rapid', 'classical', 'rapid', 'classical', 'rapid',
-    'classical', 'rapid', 'blitz', 'rapid', 'classical', 'classical', 'rapid'
-  ];
-  series_restr  integer[] := ARRAY[0, 0, 0, 0, 1, 4, 0, 0, 0, 0, 3, 5, 2];
-
-  fee_opts  integer[] := ARRAY[3000, 4000, 5000, 6000, 8000];
-  max_parts integer[] := ARRAY[64, 80, 100, 128, 150];
-
-BEGIN
-
-  SELECT id INTO r_owner_id FROM roles WHERE name = 'owner';
-  SELECT id INTO r_platform_admin_id FROM roles WHERE name = 'platform_admin';
-
-  -- ===========================================================================
-  -- 0. PLATFORM ADMIN
-  -- A global-scope admin (every platform.* key) — assigned via user_global_roles, not
-  -- an organization membership. Reviews organizer applications, CHIP checks, etc.
-  -- ===========================================================================
-  RAISE NOTICE '[0/5] Seeding platform admin...';
-
-  v_admin_id := gen_random_uuid();
-
   INSERT INTO auth.users (
-    id, instance_id, aud, role,
-    email, encrypted_password,
-    email_confirmed_at,
-    raw_app_meta_data, raw_user_meta_data,
-    created_at, updated_at,
+    id, instance_id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
     confirmation_token, recovery_token, email_change,
     email_change_token_new, email_change_token_current,
     phone_change, phone_change_token, reauthentication_token
   ) VALUES (
-    v_admin_id,
-    '00000000-0000-0000-0000-000000000000',
-    'authenticated', 'authenticated',
-    'review@chip.com', pwd_hash,
-    now(),
+    v_id, '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated',
+    p_email, p_password_hash, p_created_at,
     '{"provider":"email","providers":["email"]}',
-    json_build_object('first_name', 'CHIP', 'last_name', 'Review',
-                      'date_of_birth', '1985-06-01'),
-    now(), now(),
+    jsonb_build_object('first_name', p_first, 'last_name', p_last, 'date_of_birth', p_date_of_birth),
+    p_created_at, p_created_at,
     '', '', '', '', '', '', '', ''
   );
-
-  -- Email/password sign-in resolves through auth.identities; raw inserts into
-  -- auth.users bypass the Auth Admin API, so create the identity explicitly.
   INSERT INTO auth.identities (
-    provider_id, user_id, identity_data, provider,
-    last_sign_in_at, created_at, updated_at
+    provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at
   ) VALUES (
-    v_admin_id::text, v_admin_id,
-    jsonb_build_object('sub', v_admin_id::text, 'email', 'review@chip.com',
-                       'email_verified', true, 'phone_verified', false),
-    'email', now(), now(), now()
+    v_id::text, v_id,
+    jsonb_build_object('sub', v_id, 'email', p_email, 'email_verified', true, 'phone_verified', false),
+    'email', p_created_at, p_created_at, p_created_at
   );
+  UPDATE public.users SET verified_at = now() WHERE id = v_id;
+  RETURN v_id;
+END;
+$fn$;
 
-  -- Mark verified so the account is immediately login-ready.
-  UPDATE public.users SET verified_at = now() WHERE id = v_admin_id;
+-- =============================================================================
+-- Building it
+-- =============================================================================
 
-  INSERT INTO public.user_global_roles (user_id, role_id)
-  VALUES (v_admin_id, r_platform_admin_id);
+DO $$
+DECLARE
+  -- Keep in step with TERMS_VERSION in src/lib/reference/legal.ts: an older
+  -- version opens every seeded account behind the re-acceptance gate.
+  -- The organizers' one comes from current_organizer_agreement_version().
+  c_terms_version  constant text := '2026-12-30';
+  -- SENSITIVE_CONSENT_VERSION's 'health' entry, in the same file.
+  c_health_version constant text := '2026-12-29';
+  -- Before the oldest archived tournament was published.
+  c_since          constant timestamptz := now() - interval '900 days';
+  c_password_hash  constant text := crypt('Abcd!234', gen_salt('bf'));
 
-  RAISE NOTICE '  > 1 platform admin created (review@chip.com)';
+  v_month       date := date_trunc('month', now() AT TIME ZONE 'Asia/Kuala_Lumpur');
+  v_admin_id    uuid;
+  v_owner_role  integer;
+  v_org_ids     uuid[] := '{}';
+  v_owner_ids   uuid[] := '{}';
+  o             seed_organizers;
+  p             seed_players;
+  s             seed_tournaments;
+  v             seed_venues;
+  t             tournaments;
+  v_user_id     uuid;
+  v_org_id      uuid;
+  v_start       date;
+  v_end         date;
+  v_deadline    timestamptz;
+  v_published   timestamptz;
+  v_closed      timestamptz;
+  v_draft       boolean;
+  v_free        boolean;
+  v_prizes      jsonb;
+  v_request_id  integer;
+  v_guardianship_id uuid;
+  v_cart        record;
+  v_line        record;
+  v_outcome     text;
+  v_from        timestamptz;
+  v_at          timestamptz;
+  v_settled_at  timestamptz;
+  v_attempt_id  uuid;
+  v_payment_id  bigint;
+  v_registration_id uuid;
+  v_total       integer;
+  v_amounts     record;
+  v_carts       integer := 0;
+  v_prize       record;
+  v_winner      uuid;
+  v_payout_id   uuid;
+  v_net         integer;
+BEGIN
+  SELECT id INTO v_owner_role FROM roles WHERE name = 'owner';
 
-  -- ===========================================================================
-  -- 1. ORGANIZERS
-  -- Each applied four months ago and was approved by the platform admin the
-  -- next day, as create_organization_application and
-  -- review_organization_application would leave it: the organization, its
-  -- registered name, its application history and its owner membership.
-  -- ===========================================================================
-  RAISE NOTICE '[1/5] Seeding organizers...';
+  -- ---- platform admin ---------------------------------------------------------
+  v_admin_id := pg_temp.seed_account('admin@mychesstour.com', c_password_hash, 'Demo', 'Admin', date '1985-06-01', c_since);
+  INSERT INTO user_global_roles (user_id, role_id)
+  SELECT v_admin_id, id FROM roles WHERE name = 'platform_admin';
 
-  FOR i IN 1..5 LOOP
-    new_user_id := gen_random_uuid();
-    v_org_created  := now() - interval '120 days' + make_interval(hours => i);
-    v_org_reviewed := v_org_created + interval '1 day';
-
-    INSERT INTO auth.users (
-      id, instance_id, aud, role,
-      email, encrypted_password,
-      email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data,
-      created_at, updated_at,
-      confirmation_token, recovery_token, email_change,
-      email_change_token_new, email_change_token_current,
-      phone_change, phone_change_token, reauthentication_token
-    ) VALUES (
-      new_user_id,
-      '00000000-0000-0000-0000-000000000000',
-      'authenticated', 'authenticated',
-      org_emails[i], pwd_hash,
-      now(),
-      '{"provider":"email","providers":["email"]}',
-      json_build_object('first_name', org_first[i], 'last_name', org_last[i],
-                        'date_of_birth', (date '1975-03-01' + i * 400)::text),
-      now(), now(),
-      '', '', '', '', '', '', '', ''
-    );
-
-    INSERT INTO auth.identities (
-      provider_id, user_id, identity_data, provider,
-      last_sign_in_at, created_at, updated_at
-    ) VALUES (
-      new_user_id::text, new_user_id,
-      jsonb_build_object('sub', new_user_id::text, 'email', org_emails[i],
-                         'email_verified', true, 'phone_verified', false),
-      'email', now(), now(), now()
-    );
-
-    -- The trigger already created the row (verified_at NULL); mark seed
-    -- accounts verified so they're immediately login-ready.
-    UPDATE public.users SET verified_at = now() WHERE id = new_user_id;
-
-    -- Adult organizers: the date of birth rode in the metadata, as signup
-    -- sends it (handle_new_user requires one, #1083).
-    UPDATE public.players SET nationality = 'MY' WHERE user_id = new_user_id;
-
-    org_user_ids := array_append(org_user_ids, new_user_id);
-
-    -- An approved organization carries its slug (chk_organizations_approved_slug).
-    -- Its application, and its acceptance of the Organizer Agreement, are
-    -- rows of their own (organization_applications, organizer_agreement_acceptances).
-    INSERT INTO public.organizations (
-      name, slug, description, email, phone,
-      approved_at, created_by, created_at
-    ) VALUES (
-      org_names[i],
-      trim(both '-' from lower(regexp_replace(org_names[i], '[^A-Za-z0-9]+', '-', 'g'))),
-      org_descs[i], org_emails[i],
-      '+601' || (i + 1)::text || (1000000 + i * 123456)::text,
-      v_org_reviewed, new_user_id, v_org_created
-    ) RETURNING id INTO new_org_id;
-
-    org_profile_ids := array_append(org_profile_ids, new_org_id);
-
-    -- The current Organizer Agreement, otherwise every seeded dashboard opens
-    -- behind the re-acceptance gate.
-    INSERT INTO public.organizer_agreement_acceptances (organization_id, version, accepted_by, accepted_at)
-    VALUES (new_org_id, current_organizer_agreement_version(), new_user_id, v_org_created);
-
-    -- The approved application. A society's registered name is the one on
-    -- its ROS registration, which payout holder names are matched against
-    -- (#374). The national federation (the last one) is a sports body
-    -- registered with the Sports Commissioner, on the sports-body plan.
-    INSERT INTO public.organization_applications (
-      organization_id, registered_name, registration_number, entity_type,
-      status, submitted_by, submitted_at, reviewed_by, reviewed_at
-    ) VALUES (
-      new_org_id, upper(org_names[i]),
-      CASE WHEN i = 5 THEN 'PJS-' ELSE 'PPM-' END || lpad((1000 + i)::text, 6, '0') || '-14',
-      CASE WHEN i = 5 THEN 'sports_body' ELSE 'society' END::org_entity_type,
-      'approved', new_user_id, v_org_created, v_admin_id, v_org_reviewed
-    );
-
-    INSERT INTO public.organization_pricing_plans (organization_id, plan, created_at)
-    VALUES (
-      new_org_id,
-      CASE WHEN i = 5 THEN 'sports_body' ELSE 'standard' END::pricing_plan,
-      v_org_reviewed
-    );
-
-    INSERT INTO public.organization_staff (organization_id, user_id, role_id, joined_at)
-    VALUES (new_org_id, new_user_id, r_owner_id, v_org_reviewed);
-
-    -- Inserted directly rather than through set_organization_bank_account,
-    -- which can only ever produce a 'pending' row (CHIP Send is what verifies,
-    -- from #519). A seed needs the end state, not the starting one: the CHIP
-    -- Send recipient id a verified account carries, and the holder name the
-    -- bank returned, which matched. The ids are fake; nothing calls CHIP with
-    -- them until payouts run against a sandbox.
-    INSERT INTO public.organization_bank_accounts (
-      organization_id, bank_name, bank_code, account_holder, account_number,
-      status, gateway_bank_account_id, checked_at, gateway_bank_holder_name, created_by
-    ) VALUES (
-      new_org_id, org_bank_names[i], org_bank_codes[i], org_names[i],
-      '5140' || lpad((1000000 + i * 98765)::text, 8, '0'),
-      'verified', 900000 + i, now(), upper(org_names[i]), new_user_id
-    );
-  END LOOP;
-
-  RAISE NOTICE '  > 5 approved organizers created (each with a verified payout bank account)';
-
-  -- ===========================================================================
-  -- 2. PLAYERS
-  -- Every 5th player is a junior. Under-18s can't hold an account (#710), so a
-  -- junior is a managed dependent of the player before them, created the way
-  -- the app creates one (create_dependent): no login, a 'minor' guardianship
-  -- with their parent, who accepted the Terms for them.
-  -- ===========================================================================
-  RAISE NOTICE '[2/5] Seeding players...';
-
-  FOR i IN 1..50 LOOP
-    IF i % 10 < 7 THEN
-      p_first := malay_first[((i - 1) % array_length(malay_first,  1)) + 1];
-      p_last  := malay_last [((i - 1) % array_length(malay_last,   1)) + 1];
-    ELSIF i % 10 < 9 THEN
-      p_first := chinese_first[((i - 1) % array_length(chinese_first, 1)) + 1];
-      p_last  := chinese_last [((i - 1) % array_length(chinese_last,  1)) + 1];
-    ELSE
-      p_first := indian_first[((i - 1) % array_length(indian_first, 1)) + 1];
-      p_last  := indian_last [((i - 1) % array_length(indian_last,  1)) + 1];
-    END IF;
-
-    p_gender := CASE WHEN i % 4 = 0 THEN 'female' ELSE 'male' END;
-    -- Deterministic but varied ratings
-    p_fide_std := CASE WHEN i % 3 != 0 THEN 1000 + (i * 23) % 1200 ELSE NULL END;
-    p_fide_rpd := CASE WHEN p_fide_std IS NOT NULL THEN p_fide_std - 50 + (i % 100) ELSE NULL END;
-    p_fide_blz := CASE WHEN p_fide_std IS NOT NULL THEN p_fide_std - 100 + (i % 80) ELSE NULL END;
-    p_nat    := 800 + (i * 31) % 1300;
-
-    IF i % 5 = 0 THEN
-      -- Aged 8 to 15 on the day the seed runs, so none turns 18 during 2027
-      -- and sets off the age-out emails (#721).
-      p_dob := (current_date - make_interval(years => 8 + (i / 5) % 8))::date - (i * 13) % 300;
-      v_dependent := create_dependent(
-        p_guardian_user_id => player_user_ids[i - 1],
-        p_first_name       => junior_first[i / 5],
-        -- The parent's surname.
-        p_last_name        => (SELECT last_name FROM players WHERE user_id = player_user_ids[i - 1]),
-        p_date_of_birth    => p_dob,
-        p_relationship     => (CASE WHEN i % 10 = 0 THEN 'legal_guardian' ELSE 'parent' END)::guardianship_relationship,
-        p_basis            => 'minor',
-        p_terms_version    => c_terms_version,
-        -- Not the app's hash, which needs its secret, so adding one of these
-        -- numbers in the app isn't refused.
-        p_id_type          => 'nric',
-        p_id_hash          => encode(sha256(('seed-junior-' || i)::bytea), 'hex'),
-        p_id_last4         => lpad(i::text, 4, '0'),
-        p_gender           => p_gender::gender,
-        p_nationality      => 'MY'
-      );
-      new_player_id := (v_dependent ->> 'dependent_id')::uuid;
-
-      PERFORM pg_temp.seed_fide_player(new_player_id, CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
-      PERFORM pg_temp.seed_national_rating_id(new_player_id, 'MY', 20000 + i);
-      UPDATE public.players SET
-        fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
-        fide_rating_verified    = p_fide_std IS NOT NULL
-      WHERE id = new_player_id;
-      PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
-
-      player_user_ids := array_append(player_user_ids, NULL::uuid);
-      player_ids      := array_append(player_ids, new_player_id);
-      payer_user_ids  := array_append(payer_user_ids, player_user_ids[i - 1]);
-      CONTINUE;
-    END IF;
-
-    new_user_id := gen_random_uuid();
-    p_email  := lower(p_first) || '.' || lower(p_last) || i || '@mct.com';
-    -- Aged 19 to 43 on the day the seed runs.
-    p_dob := (current_date - interval '19 years')::date - (i * 173) % 9000;
-
-    INSERT INTO auth.users (
-      id, instance_id, aud, role,
-      email, encrypted_password,
-      email_confirmed_at,
-      raw_app_meta_data, raw_user_meta_data,
-      created_at, updated_at,
-      confirmation_token, recovery_token, email_change,
-      email_change_token_new, email_change_token_current,
-      phone_change, phone_change_token, reauthentication_token
-    ) VALUES (
-      new_user_id,
-      '00000000-0000-0000-0000-000000000000',
-      'authenticated', 'authenticated',
-      p_email, pwd_hash,
-      now(),
-      '{"provider":"email","providers":["email"]}',
-      -- date_of_birth rides in the metadata as signup sends it (#710).
-      json_build_object('first_name', p_first, 'last_name', p_last,
-                        'date_of_birth', p_dob),
-      now() - (i || ' days')::interval,
-      now() - (i || ' days')::interval,
-      '', '', '', '', '', '', '', ''
-    );
-
-    INSERT INTO auth.identities (
-      provider_id, user_id, identity_data, provider,
-      last_sign_in_at, created_at, updated_at
-    ) VALUES (
-      new_user_id::text, new_user_id,
-      jsonb_build_object('sub', new_user_id::text, 'email', p_email,
-                         'email_verified', true, 'phone_verified', false),
-      'email',
-      now() - (i || ' days')::interval,
-      now() - (i || ' days')::interval,
-      now() - (i || ' days')::interval
-    );
-
-    -- Mark seed accounts verified so they're immediately login-ready.
-    UPDATE public.users SET verified_at = now() WHERE id = new_user_id;
-
-    -- The trigger created the player row from the signup metadata; fill in
-    -- the chess details.
-    PERFORM pg_temp.seed_fide_player((SELECT id FROM public.players WHERE user_id = new_user_id),
-                                     CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END);
-    PERFORM pg_temp.seed_national_rating_id((SELECT id FROM public.players WHERE user_id = new_user_id),
-                                     'MY', CASE WHEN i % 2 = 0 THEN 20000 + i END);
-    UPDATE public.players SET
-      fide_id                 = CASE WHEN p_fide_std IS NOT NULL THEN 10000000 + i * 7 END,
-      fide_rating_verified    = p_fide_std IS NOT NULL,
-      gender               = p_gender::gender,
-      nationality          = 'MY'
-    WHERE user_id = new_user_id
-    RETURNING id INTO new_player_id;
-    PERFORM pg_temp.seed_ratings(new_player_id, p_fide_std, p_fide_rpd, p_fide_blz, p_nat);
-    -- Registering needs an identity document (#1199). Not the app's hash, as
-    -- for the juniors.
-    UPDATE public.player_details SET
-      id_type  = 'passport',
-      id_hash  = encode(sha256(('seed-player-' || i)::bytea), 'hex'),
-      id_last4 = lpad(i::text, 4, '0')
-    WHERE player_id = new_player_id;
-
-    player_user_ids := array_append(player_user_ids, new_user_id);
-    player_ids      := array_append(player_ids, new_player_id);
-    payer_user_ids  := array_append(payer_user_ids, new_user_id);
-  END LOOP;
-
-  -- A helper (#719): player 3 invited player 2 to help with their account, and
-  -- player 2 accepted. The accepted invitation and the 'authorised'
-  -- guardianship it created, as accept_helper_invitation leaves them.
-  INSERT INTO public.guardianships (
-    guardian_user_id, dependent_player_id, relationship, basis,
-    authorisation_method, created_at
-  ) VALUES (
-    player_user_ids[2], player_ids[3], 'carer', 'authorised',
-    'player_invite', now() - interval '9 days'
-  ) RETURNING id INTO v_guardianship_id;
-  -- The helper accepts the Terms for the player they help (#1084).
-  INSERT INTO terms_acceptances (version, accepted_by, accepted_at, on_behalf, on_behalf_basis)
-  VALUES (c_terms_version, player_user_ids[2], now() - interval '9 days', player_ids[3], 'authorised');
-
-  INSERT INTO public.helper_invitations (
-    player_user_id, target_email, relationship, token_hash, status,
-    sent_at, expires_at, responded_at, guardianship_id
-  ) VALUES (
-    player_user_ids[3],
-    (SELECT email FROM users WHERE id = player_user_ids[2]),
-    'carer',
-    encode(sha256(convert_to(gen_random_uuid()::text, 'UTF8')), 'hex'),
-    'accepted',
-    now() - interval '10 days',
-    now() - interval '10 days' + interval '72 hours',
-    now() - interval '9 days', v_guardianship_id
-  );
-
-  RAISE NOTICE '  > 50 players created: 40 accounts, 10 junior dependents, 1 helper';
-
-  -- Every account accepts the current Terms for its own player, as the signup
-  -- route records it (terms_acceptances, #1084). Dependents' rows come from
-  -- create_dependent.
-  INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
-  SELECT c_terms_version, p.user_id, p.id
-  FROM players p
-  WHERE p.user_id IS NOT NULL;
-
-  -- Two OKU cards for the admin review queue (oku_verifications, #1085): one
-  -- approved, one waiting. The card files are not uploaded, so the review
-  -- page shows no preview. Health consent came first (sensitive_data_consents,
-  -- #1086). Player 5 is a junior, so their parent gave it and sent the card;
-  -- player 6 did both from their own account.
-  INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis, created_at)
-  VALUES
-    (player_ids[5], 'health', '2026-11-19', payer_user_ids[5], 'minor', now() - interval '21 days'),
-    (player_ids[6], 'health', '2026-11-19', player_user_ids[6], NULL, now() - interval '3 days');
-  INSERT INTO oku_verifications (
-    player_id, status, document_path, submitted_by, submitted_at,
-    reviewed_by, reviewed_at
-  ) VALUES
-    (player_ids[5], 'approved', 'players/' || player_ids[5] || '/oku/seed-card.png',
-     payer_user_ids[5], now() - interval '20 days', v_admin_id, now() - interval '19 days'),
-    (player_ids[6], 'pending', 'players/' || player_ids[6] || '/oku/seed-card.png',
-     player_user_ids[6], now() - interval '2 days', NULL, NULL);
-
-  -- ===========================================================================
-  -- 3. TOURNAMENTS
-  -- Planned first, then inserted in one loop. The six relative ones come
-  -- first, then the 2027 calendar.
-  --
-  -- Each one leaving draft takes its plan's commission in effect now (the
-  -- schedule's first rows, one per plan, inserted by
-  -- 291_commission_rates_table.sql). Those rows are dated when the migration
-  -- ran, though, after the published_at the seeded tournaments are given, so
-  -- they are moved back a year: then commission_rate_at(plan, published_at)
-  -- agrees with each tournament's terms.
-  -- ===========================================================================
-  RAISE NOTICE '[3/5] Seeding tournaments...';
-
+  -- The commission schedule's first rows (commission_rates_table.sql) are dated
+  -- when the migration ran, after the seeded tournaments were published. Moved
+  -- back, they agree with the terms each tournament gets.
   UPDATE commission_rates
-  SET effective_at = now() - interval '1 year'
+  SET effective_at = c_since
   WHERE created_by IS NULL
     AND cancelled_at IS NULL
     AND effective_at = (SELECT min(effective_at) FROM commission_rates);
 
-  -- Relative to the day the seed runs.
-  pl_name     := ARRAY['Klang Valley Weekend Swiss', 'Penang Heritage Rapid',
-                       'Ipoh Chess Centre Classic', 'Negeri Sembilan Chess Open',
-                       'Pahang Chess Classic', 'Merdeka Prize Chess Open'];
-  pl_start    := ARRAY[current_date - 20, current_date - 6, current_date - 1,
-                       current_date + 80, current_date + 94, current_date + 108];
-  pl_status   := ARRAY['published', 'published', 'published',
-                       'draft', 'draft', 'published']::tournament_status[];
-  pl_org      := ARRAY[1, 2, 3, 4, 5, 5];
-  pl_venue    := ARRAY[1, 3, 5, 12, 13, 1];
-  pl_format   := ARRAY['rapid', 'rapid', 'classical', 'classical', 'classical', 'classical'];
-  pl_restr    := ARRAY[0, 1, 0, 0, 4, 0];
+  -- ---- organizers -------------------------------------------------------------
+  -- Applied, and were approved by the admin the next day, as
+  -- create_organization_application and review_organization_application leave it.
+  FOR o IN SELECT * FROM seed_organizers ORDER BY n LOOP
+    v_user_id := pg_temp.seed_account(o.email, c_password_hash, 'Organizer', o.last_name,
+                                      date '1975-03-01' + o.n * 400, c_since);
+    UPDATE players SET nationality = 'MY' WHERE user_id = v_user_id;
 
-  -- Every Saturday of 2027, then the year-end blitz on Friday 31 December, the
-  -- one week (27–31 December) without a Saturday in 2027.
-  FOR w IN 1..52 LOOP
-    s := ((w - 1) % array_length(series_names, 1)) + 1;
-    pl_name     := pl_name || (series_names[s] || ' (' || to_char(date '2027-01-02' + (w - 1) * 7, 'FMMonth YYYY') || ')');
-    pl_start    := pl_start || (date '2027-01-02' + (w - 1) * 7);
-    pl_status   := pl_status || 'published'::tournament_status;
-    pl_org      := pl_org || ((w - 1) % 5 + 1);
-    pl_venue    := pl_venue || series_venue[s];
-    pl_format   := pl_format || series_format[s];
-    pl_restr    := pl_restr || series_restr[s];
-  END LOOP;
-  pl_name     := pl_name || 'KL Year-End Blitz (December 2027)'::text;
-  pl_start    := pl_start || date '2027-12-31';
-  pl_status   := pl_status || 'published'::tournament_status;
-  pl_org      := pl_org || 5;
-  pl_venue    := pl_venue || 1;
-  pl_format   := pl_format || 'blitz'::text;
-  pl_restr    := pl_restr || 0;
+    INSERT INTO organizations (name, slug, description, email, phone, approved_at, created_by, created_at)
+    VALUES (o.org_name, trim(both '-' from regexp_replace(lower(o.org_name), '[^a-z0-9]+', '-', 'g')),
+            'A demo organization for testing. ' || o.description, o.email,
+            '+6010' || lpad(o.n::text, 7, '0'), c_since + interval '1 day', v_user_id, c_since)
+    RETURNING id INTO v_org_id;
 
-  FOR idx IN 1..array_length(pl_name, 1) LOOP
-    t_start    := pl_start[idx];
-    -- Classical events run over the weekend; rapid and blitz finish in a day.
-    t_end      := t_start + CASE WHEN pl_format[idx] = 'classical' THEN 1 ELSE 0 END;
-    t_deadline := (t_start - 7)::timestamptz;
-    t_status   := pl_status[idx];
-    i          := pl_org[idx];
-    v_idx      := pl_venue[idx];
-
-    -- Published three weeks before the seed ran, or two weeks before the
-    -- start if that is earlier, so it is never in the future and always leaves
-    -- a registration window before the deadline. Satisfies chk_published_at.
-    t_published_at := LEAST((t_start - 14)::timestamptz, now() - interval '21 days');
-
-    t_fee := fee_opts[((idx - 1) % 5) + 1];
-
-    -- The early bird ends when the day a week before the deadline ends at the
-    -- venue: "on or before this date" holds all of that day, and the early
-    -- bird has to end by the deadline (trg_tournament_entry_fees_periods).
-    t_early_until := (((t_deadline - interval '7 days') AT TIME ZONE venue_tz[v_idx])::date
-                      + time '23:59:59') AT TIME ZONE venue_tz[v_idx];
-
-    INSERT INTO public.tournaments (
-      organization_id, name, slug, description,
-      venue_name, venue_state, venue_city, venue_country, timezone,
-      start_date, end_date, registration_deadline,
-      time_control_category, rounds, format,
-      base_minutes, increment_seconds, delay_seconds,
-      is_fide_rated, is_national_rated,
-      max_rating, min_age, max_age, age_cutoff, nationality, gender,
-      max_participants, status,
-      published_at, registration_closed_at
+    INSERT INTO organization_applications (
+      organization_id, registered_name, registration_number, entity_type,
+      status, submitted_by, submitted_at, reviewed_by, reviewed_at
     ) VALUES (
-      org_profile_ids[i],
-      pl_name[idx],
-      -- Published tournaments get a public slug (matches slugify() in
-      -- src/lib/tournaments/slugs.ts); drafts have none. Seed names are unique → no collision.
-      CASE
-        WHEN t_status <> 'draft'::tournament_status
-        THEN regexp_replace(
-               regexp_replace(lower(pl_name[idx]), '[^a-z0-9]+', '-', 'g'),
-               '(^-+|-+$)', '', 'g'
-             )
-        ELSE NULL
-      END,
-      pl_name[idx] || ' — a competitive ' || pl_format[idx] || ' chess event.',
-      venue_names[v_idx],
-      venue_states[v_idx],
-      venue_cities[v_idx],
-      venue_countries[v_idx],
-      venue_tz[v_idx],
-      t_start, t_end, t_deadline,
-      pl_format[idx]::time_control_category,
-      CASE pl_format[idx] WHEN 'classical' THEN 7 WHEN 'rapid' THEN 9 ELSE 11 END,
-      'swiss',
-      CASE pl_format[idx] WHEN 'classical' THEN 90 WHEN 'rapid' THEN 15 ELSE 3 END,
-      CASE pl_format[idx] WHEN 'classical' THEN 30 WHEN 'rapid' THEN 10 ELSE 2 END,
-      0,
-      (pl_format[idx] = 'classical' OR idx % 2 = 0),
-      true,
-      -- Restrictions (pl_restr): 0 open, 1 nationals only, 2 under 18,
-      -- 3 women only, 4 under 1800, 5 nationals and under 21. Ages are counted
-      -- on 1 January of the start year, the wizard's default age_cutoff;
-      -- every tournament has one, for its under-13 fee.
-      CASE WHEN pl_restr[idx] = 4 THEN 1799 END,
-      NULL,
-      CASE pl_restr[idx] WHEN 2 THEN 18 WHEN 5 THEN 21 END,
-      'january_1'::age_cutoff,
-      CASE WHEN pl_restr[idx] IN (1, 5) THEN 'MY' END,
-      CASE WHEN pl_restr[idx] = 3 THEN 'female'::gender END,
-      max_parts[((idx - 1) % 5) + 1],
-      t_status,
-      CASE WHEN t_status <> 'draft'::tournament_status THEN t_published_at ELSE NULL END,
-      -- registration_closed_at defaults to the deadline at publish; drafts NULL.
-      CASE WHEN t_status <> 'draft'::tournament_status THEN t_deadline ELSE NULL END
-    ) RETURNING id INTO new_t_id;
+      v_org_id, upper(o.org_name), o.reg_number, o.entity_type,
+      'approved', v_user_id, c_since, v_admin_id, c_since + interval '1 day'
+    );
+    INSERT INTO organizer_agreement_acceptances (organization_id, version, accepted_by)
+    VALUES (v_org_id, current_organizer_agreement_version(), v_user_id);
+    INSERT INTO organization_pricing_plans (organization_id, plan, created_at)
+    VALUES (v_org_id, o.plan, c_since + interval '1 day');
+    INSERT INTO organization_staff (organization_id, user_id, role_id, joined_at)
+    VALUES (v_org_id, v_user_id, v_owner_role, c_since + interval '1 day');
+    -- Verified, so payouts can be tried. CHIP knows nothing of these made-up ids.
+    INSERT INTO organization_bank_accounts (
+      organization_id, bank_name, bank_code, account_holder, account_number,
+      status, gateway_bank_account_id, checked_at, gateway_bank_holder_name, created_by
+    ) VALUES (
+      v_org_id, o.bank_name, o.bank_code, o.org_name, '5140' || lpad((1000000 + o.n * 98765)::text, 8, '0'),
+      'verified', 900000 + o.n, now(), upper(o.org_name), v_user_id
+    );
 
-    -- Standard, with a 20% early bird, and 40% off for players under 13.
-    INSERT INTO public.tournament_entry_fees (
-      id, tournament_id, tier, amount_cents, max_age,
-      early_bird_until, early_bird_discount_cents
-    ) VALUES
-      (1, new_t_id, 'standard', t_fee, NULL, t_early_until, (t_fee * 0.2)::integer),
-      (2, new_t_id, 'age_based', (t_fee * 0.6)::integer, 13, NULL, NULL);
+    v_org_ids   := v_org_ids || v_org_id;
+    v_owner_ids := v_owner_ids || v_user_id;
+  END LOOP;
 
-    -- The agenda, in wall-clock times at the venue (tournament_schedules):
-    -- check-in, the rounds (a classical event's split over its two days),
-    -- and the prize giving on the last day.
-    INSERT INTO public.tournament_schedules (tournament_id, sort_order, title, starts_at, ends_at)
-    SELECT new_t_id, row_number() OVER (ORDER BY ord) - 1, item.title, item.starts_at, item.ends_at
-    FROM (VALUES
-      (1, 'Registration and check-in', t_start + time '08:00', t_start + time '08:45'),
-      (2, CASE WHEN pl_format[idx] = 'classical' THEN 'Rounds 1–4' ELSE 'All rounds' END,
-       t_start + time '09:00', t_start + time '18:00'),
-      (3, 'Rounds 5–7', t_end + time '09:00', t_end + time '17:00'),
-      (4, 'Prize giving', t_end + time '18:00', t_end + time '18:30')
-    ) AS item(ord, title, starts_at, ends_at)
-    WHERE item.title <> 'Rounds 5–7' OR pl_format[idx] = 'classical';
+  -- ---- players ----------------------------------------------------------------
+  -- The guardians come before their dependents.
+  FOR p IN SELECT * FROM seed_players ORDER BY n LOOP
+    IF p.guardian IS NULL THEN
+      p.user_id := pg_temp.seed_account(
+        regexp_replace(lower(p.first_name || '.' || p.last_name), '\s', '', 'g') || '@example.com',
+        c_password_hash, p.first_name, p.last_name,
+        (current_date - make_interval(years => p.age))::date - (p.n * 13) % 200, c_since);
+      SELECT id INTO p.player_id FROM players WHERE user_id = p.user_id;
+      p.payer_id := p.user_id;
+      -- Not the app's hash, which needs its secret, so adding the same number in
+      -- the app isn't refused.
+      UPDATE player_details
+      SET id_type  = CASE WHEN p.nationality = 'MY' THEN 'nric' ELSE 'passport' END::id_type,
+          id_hash  = encode(sha256(('seed-player-' || p.n)::bytea), 'hex'),
+          id_last4 = lpad(p.n::text, 4, '0')
+      WHERE player_id = p.player_id;
+      INSERT INTO terms_acceptances (version, accepted_by, on_behalf)
+      VALUES (c_terms_version, p.user_id, p.player_id);
+    ELSE
+      SELECT user_id INTO p.payer_id FROM seed_players WHERE n = p.guardian;
+      p.player_id := (create_dependent(
+        p_guardian_user_id => p.payer_id,
+        p_first_name       => p.first_name,
+        p_last_name        => p.last_name,
+        p_date_of_birth    => (current_date - make_interval(years => p.age))::date - (p.n * 13) % 200,
+        p_relationship     => 'parent',
+        p_basis            => 'minor',
+        p_terms_version    => c_terms_version,
+        p_id_type          => CASE WHEN p.nationality = 'MY' THEN 'nric' ELSE 'passport' END::id_type,
+        p_id_hash          => encode(sha256(('seed-player-' || p.n)::bytea), 'hex'),
+        p_id_last4         => lpad(p.n::text, 4, '0'),
+        p_gender           => p.gender,
+        p_nationality      => p.nationality
+      ) ->> 'dependent_id')::uuid;
+    END IF;
+    UPDATE seed_players SET user_id = p.user_id, player_id = p.player_id, payer_id = p.payer_id WHERE n = p.n;
 
-    -- Prizes, saved as the wizard saves them (replace_tournament_prizes, as
-    -- the organizer): the Open placings, cash with a trophy or medal, and two
-    -- special prizes, a special prize being a category with one prize and no
-    -- placement. The organizer pays them; entry fees never fund prizes.
-    PERFORM replace_tournament_prizes(new_t_id, org_user_ids[i], jsonb_build_array(
-      jsonb_build_object('name', 'Open', 'prizes', jsonb_build_array(
-        jsonb_build_object('placement', 1, 'cash_cents', t_fee * 20, 'items', jsonb_build_array('trophy')),
-        jsonb_build_object('placement', 2, 'cash_cents', t_fee * 12, 'items', jsonb_build_array('medal')),
-        jsonb_build_object('placement', 3, 'cash_cents', t_fee * 8, 'items', jsonb_build_array('medal')))),
-      jsonb_build_object('name', 'Best Under-1500', 'prizes', jsonb_build_array(
-        jsonb_build_object('cash_cents', t_fee * 5))),
-      jsonb_build_object('name', 'Best Female Player', 'prizes', jsonb_build_array(
-        jsonb_build_object('cash_cents', t_fee * 5, 'items', jsonb_build_array('trophy'))))));
-
-    -- The insert made the tournament_details row (create_tournament_details)
-    -- and, for a published one, fixed its commission from the organization's
-    -- plan (fix_tournament_commission_rate). The publisher is the owner.
-    IF t_status <> 'draft'::tournament_status THEN
-      UPDATE public.tournament_details
-      SET published_by = org_user_ids[i]
-      WHERE tournament_id = new_t_id;
+    -- This month's rating lists, as the monthly sync leaves them: the lists'
+    -- own player first, named as ours is, then the claim on their ID, then the
+    -- rating. The IDs are far above any real one, so no real player is matched.
+    IF p.standard IS NOT NULL THEN
+      INSERT INTO fide_players (id, name, title)
+      VALUES (990000000 + p.n, p.last_name || ', ' || p.first_name, p.title);
+      INSERT INTO fide_ratings (id, month, standard, rapid, blitz)
+      VALUES (990000000 + p.n, v_month, p.standard, p.rapid, p.blitz);
+    END IF;
+    UPDATE players
+    SET gender               = p.gender,
+        nationality          = p.nationality,
+        fide_id              = CASE WHEN p.standard IS NOT NULL THEN 990000000 + p.n END,
+        fide_rating_verified = p.standard IS NOT NULL
+    WHERE id = p.player_id;
+    IF p.national IS NOT NULL THEN
+      INSERT INTO national_players (id, country, name)
+      VALUES (990000000 + p.n, 'MY', p.first_name || ' ' || p.last_name);
+      INSERT INTO player_national_rating_ids (player_id, country, national_rating_id, verified)
+      VALUES (p.player_id, 'MY', 990000000 + p.n, true);
+      INSERT INTO national_ratings (id, country, month, rating)
+      VALUES (990000000 + p.n, 'MY', v_month, p.national);
     END IF;
 
-    tourney_ids := array_append(tourney_ids, new_t_id);
+    -- OKU cards, with the consent that has to come first. The files aren't
+    -- uploaded, so the review page shows no preview.
+    IF p.oku IS NOT NULL THEN
+      INSERT INTO sensitive_data_consents (player_id, category, version, granted_by, on_behalf_basis, created_at)
+      VALUES (p.player_id, 'health', c_health_version, p.payer_id,
+              CASE WHEN p.guardian IS NOT NULL THEN 'minor' END::guardianship_basis, now() - interval '3 days');
+      INSERT INTO oku_verifications (
+        player_id, status, document_path, submitted_by, submitted_at, reviewed_by, reviewed_at
+      ) VALUES (
+        p.player_id, p.oku, 'players/' || p.player_id || '/oku/seed-card.png', p.payer_id, now() - interval '2 days',
+        CASE WHEN p.oku <> 'pending' THEN v_admin_id END,
+        CASE WHEN p.oku <> 'pending' THEN now() - interval '1 day' END
+      );
+    END IF;
   END LOOP;
 
-  RAISE NOTICE '  > % tournaments created: 53 on the 2027 calendar, 2 recently ended, 1 ongoing, 1 upcoming, 2 drafts',
-    array_length(tourney_ids, 1);
+  -- A helper (#719): player 3 invited player 2 to help with their account, and
+  -- player 2 accepted, as accept_helper_invitation leaves it.
+  INSERT INTO guardianships (guardian_user_id, dependent_player_id, relationship, basis, authorisation_method, created_at)
+  SELECT helper.user_id, helped.player_id, 'carer', 'authorised', 'player_invite', now() - interval '9 days'
+  FROM seed_players helper, seed_players helped
+  WHERE helper.n = 2 AND helped.n = 3
+  RETURNING id INTO v_guardianship_id;
+  INSERT INTO terms_acceptances (version, accepted_by, accepted_at, on_behalf, on_behalf_basis)
+  SELECT c_terms_version, guardian_user_id, created_at, dependent_player_id, 'authorised'
+  FROM guardianships WHERE id = v_guardianship_id;
+  INSERT INTO helper_invitations (
+    player_user_id, target_email, relationship, token_hash, status, sent_at, expires_at, responded_at, guardianship_id
+  )
+  SELECT helped.user_id, u.email, 'carer', encode(sha256(gen_random_uuid()::text::bytea), 'hex'), 'accepted',
+         now() - interval '10 days', now() - interval '7 days', now() - interval '9 days', v_guardianship_id
+  FROM seed_players helped, seed_players helper
+  JOIN users u ON u.id = helper.user_id
+  WHERE helper.n = 2 AND helped.n = 3;
 
-  -- ===========================================================================
-  -- 4. REGISTRATIONS & PAYMENTS
-  --
-  -- Shaped like what start_checkout and settle_checkout_attempt produce, not
-  -- hand-rolled:
-  --   * every registration has one checkout attempt with one line (payments)
-  --     and points at the line through registrations.current_payment_id;
-  --   * the payer is kept apart from the participant (#708): a junior's
-  --     registration is the junior's (registrations.player_id), made and paid
-  --     for by their parent (checkout_attempts.payer_user_id);
-  --   * amounts come from compute_registration_amounts on the standard fee,
-  --     less the early bird when it applied, at the tournament's fixed terms
-  --     (tournament_details);
-  --   * end states only, because a pending_payment row whose attempt is past
-  --     its due_at is something the expiry sweep would immediately cancel:
-  --       confirmed                    attempt 'paid', booked as one checkout
-  --                                    entry on the ledger when not free
-  --                                    (settle_checkout_attempt, paid)
-  --       cancelled, payment_failed    attempt 'failed' (settle_checkout_attempt, declined)
-  --       cancelled, payment_expired   attempt left 'pending'
-  --                                    (expire_stale_pending_payments; the pending row
-  --                                    is what lets a late `paid` webhook still rescue it).
-  -- Players only register for published tournaments they are eligible for, and
-  -- only inside the registration window (published_at .. deadline, never in the
-  -- future). Inserted directly rather than through the functions because those
-  -- stamp now() and the seed needs back-dated history.
-  --
-  -- Each player tries two of the three ended / ongoing tournaments (so the
-  -- payout flows have plenty of paid entries), then up to three restricted 2027
-  -- events they're eligible for (so the junior, women's and rating-capped
-  -- events have entrants), then the open ones, each list starting from the
-  -- player's own week, until they have eight registrations.
-  -- ===========================================================================
-  RAISE NOTICE '[4/5] Seeding registrations and payments...';
+  -- ---- tournaments ------------------------------------------------------------
+  FOR s IN SELECT * FROM seed_tournaments ORDER BY n LOOP
+    SELECT * INTO v FROM seed_venues WHERE code = s.venue;
+    v_draft     := COALESCE(s.rules ->> 'state', '') = 'draft';
+    v_start     := (now() AT TIME ZONE v.tz)::date + s.starts_in;
+    v_end       := v_start + s.days - 1;
+    v_deadline  := (v_start - COALESCE((s.rules ->> 'closes')::integer, 7) + time '18:00') AT TIME ZONE v.tz;
+    -- Always at least 3 weeks ago, so each has had time to take entries.
+    v_published := LEAST(v_start::timestamp AT TIME ZONE v.tz - interval '60 days', now() - interval '21 days');
 
-  scenario_ids := tourney_ids[1:3];
-  SELECT array_agg(id ORDER BY start_date) FILTER (WHERE num_nonnulls(max_rating, min_age, max_age, nationality, gender) > 0),
-         array_agg(id ORDER BY start_date) FILTER (WHERE num_nonnulls(max_rating, min_age, max_age, nationality, gender) = 0)
-    INTO cal_restricted_ids, cal_open_ids
-    FROM tournaments
-    WHERE id = ANY(tourney_ids[7:]);
+    INSERT INTO tournaments (
+      organization_id, name, slug, description,
+      venue_name, venue_city, venue_state, venue_country, timezone,
+      start_date, end_date, registration_deadline, registration_closed_at,
+      time_control_category, format, rounds, base_minutes, increment_seconds, delay_seconds,
+      is_fide_rated, is_national_rated,
+      max_rating, min_age, max_age, age_cutoff, nationality, gender, max_participants,
+      status, published_at, created_at
+    ) VALUES (
+      v_org_ids[s.org], s.name,
+      -- As slugify() makes it (src/lib/tournaments/slugs.ts). A draft has none.
+      CASE WHEN NOT v_draft THEN trim(both '-' from regexp_replace(lower(s.name), '[^a-z0-9]+', '-', 'g')) END,
+      'This is a demo tournament for testing. It isn''t a real event, so please don''t plan to go. ' || s.about,
+      v.name, v.city, v.state, v.country, v.tz,
+      v_start, v_end, v_deadline, CASE WHEN NOT v_draft THEN v_deadline END,
+      s.category,
+      COALESCE(s.rules ->> 'format', 'swiss')::tournament_format,
+      COALESCE((s.rules ->> 'rounds')::integer, 7),
+      COALESCE((s.rules ->> 'base')::integer,
+               CASE s.category WHEN 'classical' THEN 90 WHEN 'rapid' THEN 15 ELSE 3 END),
+      COALESCE((s.rules ->> 'increment')::integer,
+               CASE s.category WHEN 'classical' THEN 30 WHEN 'rapid' THEN 10 ELSE 2 END),
+      COALESCE((s.rules ->> 'delay')::integer, 0),
+      s.fide, s.nat,
+      (s.rules ->> 'max_rating')::integer, (s.rules ->> 'min_age')::integer, (s.rules ->> 'max_age')::integer,
+      -- 1 January is the form's default.
+      CASE WHEN s.rules ?| ARRAY['min_age', 'max_age'] OR s.fees @> '[{"tier":"age_based"}]'
+           THEN COALESCE(s.rules ->> 'age_cutoff', 'january_1') END::age_cutoff,
+      s.rules ->> 'nationality', (s.rules ->> 'gender')::gender,
+      CASE WHEN s.rules ? 'cap' THEN (s.rules ->> 'cap')::integer ELSE 100 END,
+      CASE WHEN v_draft THEN 'draft' ELSE 'published' END::tournament_status,
+      CASE WHEN NOT v_draft THEN v_published END,
+      v_published - interval '1 day'
+    ) RETURNING * INTO t;
+    UPDATE seed_tournaments SET id = t.id WHERE n = s.n;
 
-  FOR i IN 1..50 LOOP
-    SELECT * INTO v_pp FROM players WHERE id = player_ids[i];
-    n_regs := 0;
-    n_restricted := 0;
+    -- Publishing fixed the commission from the organization's plan
+    -- (fix_tournament_commission_rate). The publisher is the owner.
+    IF NOT v_draft THEN
+      UPDATE tournament_details SET published_by = v_owner_ids[s.org] WHERE tournament_id = t.id;
+    END IF;
 
-    cand_ids := '{}';
-    FOR k IN 0..2 LOOP
-      IF (i + k) % 3 <> 0 THEN
-        cand_ids := cand_ids || scenario_ids[k + 1];
+    PERFORM replace_tournament_entry_fees(t.id, v_owner_ids[s.org], pg_temp.seed_fees(s.fees, v_deadline, v.tz));
+
+    -- Wall-clock times at the venue.
+    INSERT INTO tournament_schedules (tournament_id, sort_order, title, starts_at, ends_at)
+    SELECT t.id, row_number() OVER (ORDER BY item.starts_at) - 1, item.title, item.starts_at, item.ends_at
+    FROM (
+      SELECT 'Registration and check-in' AS title, v_start + time '08:00' AS starts_at, v_start + time '08:45' AS ends_at
+      UNION ALL
+      SELECT CASE WHEN s.days = 1 THEN 'All rounds' ELSE 'Rounds, day ' || (day + 1) END,
+             v_start + day + time '09:00', v_start + day + time '17:30'
+      FROM generate_series(0, s.days - 1) AS day
+      UNION ALL
+      SELECT 'Prize giving', v_end + time '18:00', v_end + time '18:30'
+    ) AS item;
+
+    -- The organizer pays the prizes: entry fees never fund them.
+    IF COALESCE(s.rules ->> 'prizes', '') <> 'none' THEN
+      v_prizes := jsonb_build_array(jsonb_build_object('name', 'Open', 'prizes', jsonb_build_array(
+        jsonb_build_object('placement', 1, 'cash_cents', 50000, 'items', jsonb_build_array('trophy')),
+        jsonb_build_object('placement', 2, 'cash_cents', 30000, 'items', jsonb_build_array('medal')),
+        jsonb_build_object('placement', 3, 'cash_cents', 20000, 'items', jsonb_build_array('medal')))));
+      IF t.gender IS NULL THEN
+        v_prizes := v_prizes || jsonb_build_object('name', 'Best Female Player', 'prizes', jsonb_build_array(
+          jsonb_build_object('cash_cents', 10000, 'items', jsonb_build_array('trophy'))));
       END IF;
-    END LOOP;
-    cand_ids := cand_ids
-      -- Age- and gender-restricted events first: the fewest players can enter.
-      || (SELECT array_agg(c.id ORDER BY
-                   num_nonnulls(t.max_age, t.gender) = 0,
-                   (c.ord + (i - 1) * 7) % array_length(cal_restricted_ids, 1))
-            FROM unnest(cal_restricted_ids) WITH ORDINALITY AS c(id, ord)
-            JOIN tournaments t ON t.id = c.id)
-      || (SELECT array_agg(c.id ORDER BY (c.ord + (i - 1) * 7) % array_length(cal_open_ids, 1))
-            FROM unnest(cal_open_ids) WITH ORDINALITY AS c(id, ord));
-
-    FOREACH new_t_id IN ARRAY cand_ids LOOP
-      EXIT WHEN n_regs = 8;
-      SELECT * INTO v_t FROM tournaments WHERE id = new_t_id;
-      CONTINUE WHEN num_nonnulls(v_t.max_rating, v_t.min_age, v_t.max_age, v_t.nationality, v_t.gender) > 0
-                AND NOT (v_t.id = ANY(scenario_ids))
-                AND n_restricted = 3;
-
-      -- Eligibility, mirroring checkRestrictions / resolvePlayerRating
-      -- (src/app/api/v1/tournaments/[slug]/registrations/validators.ts,
-      -- src/app/tournaments/utils.ts) for the restriction kinds seeded above.
-      -- Ages are judged by age_cutoff, max_age exclusive (under 18 =
-      -- not yet 18 on the cutoff). An unrated player passes a max rating.
-      v_eligible := (v_t.gender IS NULL OR v_pp.gender = v_t.gender)
-        AND (v_t.nationality IS NULL OR v_pp.nationality = v_t.nationality)
-        AND (v_t.max_age IS NULL
-             OR meets_age_rule((SELECT d.date_of_birth FROM player_details d WHERE d.player_id = v_pp.id),
-                               v_t.age_cutoff, v_t.start_date, NULL, v_t.max_age));
-      IF v_eligible AND v_t.max_rating IS NOT NULL THEN
-        -- FIDE-rated: the FIDE list for the time control. Otherwise national-rated
-        -- (all seeded tournaments are): the national rating.
-        v_rating := CASE
-          WHEN v_t.is_fide_rated THEN
-            (SELECT CASE v_t.time_control_category
-                      WHEN 'blitz' THEN f.blitz
-                      WHEN 'rapid' THEN f.rapid
-                      ELSE f.standard
-                    END
-             FROM current_fide_rating(v_pp) f)
-          ELSE (SELECT m.rating FROM player_national_rating_ids n, current_national_rating(n) m
-                 WHERE n.player_id = v_pp.id AND n.country = v_t.venue_country)
-        END;
-        v_eligible := v_rating IS NULL OR v_rating <= v_t.max_rating;
+      IF s.rules ->> 'prizes' = 'oku' THEN
+        v_prizes := v_prizes || jsonb_build_object('name', 'Best OKU Player', 'is_oku', true, 'prizes', jsonb_build_array(
+          jsonb_build_object('cash_cents', 10000, 'items', jsonb_build_array('trophy'))));
       END IF;
-      CONTINUE WHEN NOT v_eligible;
-      IF num_nonnulls(v_t.max_rating, v_t.min_age, v_t.max_age, v_t.nationality, v_t.gender) > 0
-         AND NOT (v_t.id = ANY(scenario_ids)) THEN
-        n_restricted := n_restricted + 1;
-      END IF;
+      PERFORM replace_tournament_prizes(t.id, v_owner_ids[s.org], v_prizes);
+    END IF;
+  END LOOP;
 
-      reg_status := CASE
-        WHEN reg_idx % 10 < 8 THEN 'confirmed'
-        WHEN reg_idx % 10 = 8 THEN 'payment_failed'
-        ELSE                       'payment_expired'
+  -- ---- registrations and payments ---------------------------------------------
+  -- Shaped as start_checkout and settle_checkout_attempt leave them, but written
+  -- directly, because those stamp now() and the seed needs a history:
+  --   * a checkout is one payer's, for themselves and the players they manage,
+  --     with one payments line per player;
+  --   * amounts come from compute_registration_amounts, on the price on that day
+  --     and the tournament's own commission;
+  --   * only end states, because the expiry sweep would cancel anything waiting:
+  --       confirmed                   attempt 'paid', booked on the ledger unless free
+  --       cancelled, payment_failed   attempt 'failed'
+  --       cancelled, payment_expired  attempt still 'pending', so that a late
+  --                                   payment can rescue it.
+  -- The players are taken in turn from everyone who can enter, one from each fee
+  -- at a time, so every fee that someone qualifies for gets used.
+  FOR s IN SELECT * FROM seed_tournaments WHERE entrants > 0 ORDER BY n LOOP
+    SELECT * INTO t FROM tournaments WHERE id = s.id;
+    v_closed := LEAST(now(), t.registration_closed_at);
+
+    FOR v_cart IN
+      SELECT e.payer_id, array_agg(e.player_id ORDER BY e.n) AS player_ids, array_agg(e.fee_id ORDER BY e.n) AS fee_ids,
+             min(e.turn) AS turn, count(*) OVER () AS carts
+      FROM (
+        SELECT q.*, row_number() OVER (ORDER BY q.fee_turn, q.shuffle) AS turn
+        FROM (
+          SELECT sp.n, sp.payer_id, sp.player_id, fee.id AS fee_id, md5(s.n || '-' || sp.n) AS shuffle,
+                 row_number() OVER (PARTITION BY fee.id ORDER BY md5(s.n || '-' || sp.n)) AS fee_turn
+          FROM seed_players sp
+          JOIN players pl ON pl.id = sp.player_id
+          CROSS JOIN LATERAL (SELECT pg_temp.seed_fee_for(t, pl) AS id) fee
+          WHERE fee.id IS NOT NULL
+            -- Whoever had an account was 18 by then.
+            AND (sp.guardian IS NOT NULL
+                 OR (SELECT eighteenth_birthday(d.date_of_birth) FROM player_details d
+                     WHERE d.player_id = pl.id) <= t.published_at::date)
+        ) q
+      ) e
+      WHERE e.turn <= s.entrants
+      GROUP BY e.payer_id
+      ORDER BY min(e.turn)
+    LOOP
+      v_carts := v_carts + 1;
+      v_free := (SELECT bool_and(f.amount_cents = 0) FROM tournament_entry_fees f
+                 WHERE f.tournament_id = t.id AND f.id = ANY (v_cart.fee_ids));
+      v_outcome := CASE
+        WHEN v_free OR s.rules ? 'all_confirmed' OR v_carts % 10 NOT IN (4, 9) THEN 'confirmed'
+        WHEN v_carts % 10 = 4 THEN 'payment_failed'
+        ELSE 'payment_expired'
       END;
 
-      -- Somewhere in the registration window, deterministically spread.
-      v_win_start := v_t.published_at + interval '1 hour';
-      v_win_end   := LEAST(now(), v_t.registration_deadline) - interval '1 hour';
-      v_reg_at    := v_win_start + (v_win_end - v_win_start) * (((reg_idx * 37) % 97) / 97.0);
-      v_settled_at := v_reg_at + make_interval(mins => 2 + reg_idx % 7);
+      -- Spread over the time registration has been open.
+      v_from       := t.published_at + interval '1 hour';
+      v_at         := v_from + (v_closed - interval '1 hour' - v_from) * (v_cart.turn::double precision / (s.entrants + 1));
+      v_settled_at := v_at + make_interval(mins => 2 + v_carts % 7);
 
-      -- The early bird only for a registration before it ended, so either
-      -- price is one the player could genuinely have been charged.
-      SELECT f.id, f.amount_cents,
-             CASE WHEN reg_idx % 3 <> 0 AND v_reg_at <= f.early_bird_until
-                  THEN f.early_bird_discount_cents ELSE 0 END
-        INTO v_fee_id, v_base_cents, v_discount
-        FROM public.tournament_entry_fees f
-       WHERE f.tournament_id = v_t.id AND f.tier = 'standard';
-      v_base_cents := v_base_cents - v_discount;
-      SELECT a.* INTO v_amounts
-        FROM public.tournament_details d,
-             compute_registration_amounts(v_base_cents, d.commission_rate, d.commission_min_cents) a
-       WHERE d.tournament_id = v_t.id;
-
-      INSERT INTO public.registrations (
-        player_id, tournament_id, entry_fee_id, status,
-        created_at, confirmed_at, cancelled_at, cancellation_reason
-      ) VALUES (
-        player_ids[i], v_t.id, v_fee_id,
-        CASE WHEN reg_status = 'confirmed' THEN 'confirmed' ELSE 'cancelled' END::registration_status,
-        v_reg_at,
-        CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
-        CASE WHEN reg_status = 'payment_failed' THEN v_settled_at
-             WHEN reg_status = 'payment_expired' THEN v_reg_at + interval '10 minutes' END,
-        CASE WHEN reg_status <> 'confirmed' THEN reg_status::public.registration_cancellation_reason END
-      ) RETURNING id INTO new_reg_id;
-
-      -- One checkout attempt per registration (#506): the CHIP purchase, its
-      -- link and its status live there, and the payment row is its line item.
-      INSERT INTO public.checkout_attempts (
-        tournament_id, payer_user_id, status, total_gross_cents, currency,
+      INSERT INTO checkout_attempts (
+        tournament_id, payer_user_id, status, total_gross_cents,
         gateway_transaction_id, payment_method, due_at, paid_at, created_at
       ) VALUES (
-        v_t.id, payer_user_ids[i],
-        CASE reg_status
-          WHEN 'confirmed'      THEN 'paid'::payment_status
-          WHEN 'payment_failed' THEN 'failed'::payment_status
-          ELSE                       'pending'::payment_status
-        END,
-        v_amounts.gross_amount_cents,
-        'MYR',
-        -- Every attempt had a CHIP purchase created for it, paid or not.
-        'SEED-' || upper(substring(md5(new_reg_id::text), 1, 12)),
-        -- CHIP's transaction_data.payment_method values, as the webhook records them.
-        CASE WHEN reg_status = 'confirmed'
-          THEN (ARRAY['fpx_b2c','visa','mastercard','dnqr','fpx_b2c'])[(reg_idx % 5) + 1]
-        END,
-        v_reg_at + interval '10 minutes',
-        CASE WHEN reg_status = 'confirmed' THEN v_settled_at END,
-        v_reg_at
-      ) RETURNING id INTO new_att_id;
+        t.id, v_cart.payer_id,
+        CASE v_outcome WHEN 'confirmed' THEN 'paid' WHEN 'payment_failed' THEN 'failed' ELSE 'pending' END::payment_status,
+        0,
+        CASE WHEN NOT v_free THEN 'SEED-' || lpad(v_carts::text, 6, '0') END,
+        -- CHIP's names for FPX and DuitNow QR, as the webhook records them.
+        CASE WHEN v_outcome = 'confirmed' AND NOT v_free THEN (ARRAY['fpx_b2c', 'dnqr'])[v_carts % 2 + 1] END,
+        v_at + interval '10 minutes',
+        CASE WHEN v_outcome = 'confirmed' THEN v_settled_at END,
+        v_at
+      ) RETURNING id INTO v_attempt_id;
+      v_total := 0;
 
-      INSERT INTO public.payments (
-        checkout_attempt_id, registration_id, tournament_id, entry_fee_id,
-        gross_amount_cents, platform_fee_cents, net_amount_cents
-      ) VALUES (
-        new_att_id, new_reg_id, v_t.id, v_fee_id,
-        v_amounts.gross_amount_cents, v_amounts.platform_fee_cents,
-        v_amounts.net_amount_cents
-      ) RETURNING id INTO new_pay_id;
+      FOR v_line IN
+        SELECT c.player_id, c.fee_id, d.commission_rate, d.commission_min_cents,
+               f.amount_cents
+               - CASE WHEN v_at <  f.early_bird_until THEN f.early_bird_discount_cents ELSE 0 END
+               + CASE WHEN v_at >= f.late_from        THEN f.late_fee_cents            ELSE 0 END AS price
+        FROM unnest(v_cart.player_ids, v_cart.fee_ids) AS c(player_id, fee_id)
+        JOIN tournament_entry_fees f ON f.tournament_id = t.id AND f.id = c.fee_id
+        JOIN tournament_details d ON d.tournament_id = t.id
+      LOOP
+        SELECT * INTO v_amounts
+        FROM compute_registration_amounts(v_line.price, v_line.commission_rate, v_line.commission_min_cents);
 
-      UPDATE public.registrations SET current_payment_id = new_pay_id WHERE id = new_reg_id;
-
-      IF reg_status = 'confirmed' AND v_amounts.gross_amount_cents > 0 THEN
-        INSERT INTO public.ledger (
-          type, amount_cents, tournament_id, organization_id, checkout_attempt_id, created_at
+        INSERT INTO registrations (
+          player_id, tournament_id, entry_fee_id, status, created_at, confirmed_at, cancelled_at, cancellation_reason
         ) VALUES (
-          'checkout', v_amounts.gross_amount_cents, v_t.id, v_t.organization_id, new_att_id, v_settled_at
-        );
+          v_line.player_id, t.id, v_line.fee_id,
+          CASE WHEN v_outcome = 'confirmed' THEN 'confirmed' ELSE 'cancelled' END::registration_status,
+          v_at,
+          CASE WHEN v_outcome = 'confirmed' THEN v_settled_at END,
+          CASE v_outcome WHEN 'payment_failed'  THEN v_settled_at
+                         WHEN 'payment_expired' THEN v_at + interval '10 minutes' END,
+          CASE WHEN v_outcome <> 'confirmed' THEN v_outcome END::registration_cancellation_reason
+        ) RETURNING id INTO v_registration_id;
+
+        INSERT INTO payments (
+          checkout_attempt_id, registration_id, tournament_id, entry_fee_id,
+          gross_amount_cents, platform_fee_cents, net_amount_cents
+        ) VALUES (
+          v_attempt_id, v_registration_id, t.id, v_line.fee_id,
+          v_amounts.gross_amount_cents, v_amounts.platform_fee_cents, v_amounts.net_amount_cents
+        ) RETURNING id INTO v_payment_id;
+        UPDATE registrations SET current_payment_id = v_payment_id WHERE id = v_registration_id;
+        v_total := v_total + v_amounts.gross_amount_cents;
+      END LOOP;
+
+      UPDATE checkout_attempts SET total_gross_cents = v_total WHERE id = v_attempt_id;
+      IF v_outcome = 'confirmed' AND v_total > 0 THEN
+        INSERT INTO ledger (type, amount_cents, tournament_id, organization_id, checkout_attempt_id, created_at)
+        VALUES ('checkout', v_total, t.id, t.organization_id, v_attempt_id, v_settled_at);
       END IF;
-
-      CASE reg_status
-        WHEN 'confirmed'      THEN n_confirmed := n_confirmed + 1;
-        WHEN 'payment_failed' THEN n_failed    := n_failed + 1;
-        ELSE                       n_expired   := n_expired + 1;
-      END CASE;
-
-      n_regs  := n_regs + 1;
-      reg_idx := reg_idx + 1;
     END LOOP;
-  END LOOP;
 
-  RAISE NOTICE '  > % registrations, each with one payment attempt (% confirmed/paid, % failed, % expired)',
-    reg_idx, n_confirmed, n_failed, n_expired;
+    -- ---- what happened next ---------------------------------------------------
+    IF s.rules ->> 'state' = 'closed' THEN
+      UPDATE tournaments SET registration_closed_at = now() WHERE id = t.id;
+    ELSIF s.rules ->> 'state' IN ('paused', 'cancelled') THEN
+      INSERT INTO tournament_cancellation_requests (tournament_id, requested_by, reason)
+      VALUES (t.id, v_owner_ids[s.org], 'The venue is no longer available.')
+      RETURNING id INTO v_request_id;
+      IF s.rules ->> 'state' = 'cancelled' THEN
+        PERFORM review_tournament_cancellation(v_request_id, v_admin_id, 'approve', NULL);
+      END IF;
+    END IF;
 
-  -- ===========================================================================
-  -- 5. WINNERS
-  --
-  -- The two tournaments that ended within the past list's window have their
-  -- winners entered, as record_tournament_winner stores them: one confirmed
-  -- player per prize, a player winning one prize per tournament, entered by
-  -- the owner on the evening of the last day. Written directly because the
-  -- function refuses once the results are final (results_final_on). The
-  -- ongoing one is left for its organizer to enter.
-  --   Open 1st–3rd        the first three confirmed players
-  --   Best Female Player  the first confirmed woman not already a winner
-  --   Best Under-1500     the next confirmed player not already a winner
-  -- ===========================================================================
-  RAISE NOTICE '[5/5] Seeding winners...';
+    CONTINUE WHEN s.starts_in + s.days > 0;
 
-  FOR v_t IN SELECT * FROM tournaments WHERE id = ANY(tourney_ids[1:2]) LOOP
+    -- Winners, as record_tournament_winner stores them: each a confirmed player,
+    -- strongest first, one prize a player. The special prizes go first, so
+    -- that the placings don't take their only candidates.
     FOR v_prize IN
-      SELECT p.id, c.name AS category, p.placement
-      FROM tournament_prizes p
-      JOIN tournament_prize_categories c ON c.id = p.category_id
-      WHERE p.tournament_id = v_t.id
-      ORDER BY c.name = 'Best Under-1500', c.sort_order, p.placement
+      SELECT z.id, c.name, c.is_oku
+      FROM tournament_prizes z
+      JOIN tournament_prize_categories c ON c.id = z.category_id
+      WHERE z.tournament_id = t.id
+      ORDER BY c.name = 'Open', c.is_oku DESC, z.placement
     LOOP
       SELECT r.player_id INTO v_winner
       FROM registrations r
-      JOIN players pl ON pl.id = r.player_id
-      WHERE r.tournament_id = v_t.id
+      JOIN seed_players sp ON sp.player_id = r.player_id
+      WHERE r.tournament_id = t.id
         AND r.status = 'confirmed'
-        AND (v_prize.category <> 'Best Female Player' OR pl.gender = 'female')
-        AND NOT EXISTS (SELECT 1 FROM tournament_prizes w
-                        WHERE w.tournament_id = v_t.id AND w.winner = r.player_id)
-      ORDER BY r.confirmed_at, r.id
+        AND (v_prize.name <> 'Best Female Player' OR sp.gender = 'female')
+        AND (NOT v_prize.is_oku OR sp.oku = 'approved')
+        AND NOT EXISTS (SELECT 1 FROM tournament_prizes w WHERE w.tournament_id = t.id AND w.winner = r.player_id)
+      ORDER BY GREATEST(sp.standard, sp.national) DESC NULLS LAST, sp.n
       LIMIT 1;
       CONTINUE WHEN NOT FOUND;
-
-      UPDATE public.tournament_prizes
+      UPDATE tournament_prizes
       SET winner            = v_winner,
-          winner_entered_by = (SELECT owner.user_id FROM organization_staff owner
-                               WHERE owner.organization_id = v_t.organization_id
-                                 AND owner.role_id = r_owner_id),
-          winner_entered_at = (v_t.end_date + time '19:00') AT TIME ZONE v_t.timezone
+          winner_entered_by = v_owner_ids[s.org],
+          winner_entered_at = (t.end_date + time '19:00') AT TIME ZONE t.timezone
       WHERE id = v_prize.id;
     END LOOP;
-    n_winners := n_winners + (SELECT count(*) FROM tournament_prizes
-                              WHERE tournament_id = v_t.id AND winner IS NOT NULL);
+
+    -- The organizer's payout, sent 3 days after the end. Last week's is left
+    -- for the next payout run.
+    v_net := available_payout_cents(t.id);
+    IF s.starts_in + s.days < -14 AND v_net > 0 THEN
+      v_at := (t.end_date + 3 + time '10:00') AT TIME ZONE t.timezone;
+      INSERT INTO payouts (
+        tournament_id, recipient_org_id, recipient_org_bank_acc_id, amount_cents, status,
+        gateway_payout_id, sent_at, processed_at, created_at
+      )
+      SELECT t.id, t.organization_id, b.id, v_net, 'paid', 900000 + s.n, v_at, v_at + interval '1 hour', v_at
+      FROM organization_bank_accounts b
+      WHERE b.organization_id = t.organization_id
+      RETURNING id INTO v_payout_id;
+      INSERT INTO ledger (type, amount_cents, tournament_id, organization_id, payout_id, created_at)
+      VALUES ('payout', -v_net, t.id, t.organization_id, v_payout_id, v_at + interval '1 hour');
+    END IF;
   END LOOP;
 
-  RAISE NOTICE '  > % winners entered on the 2 recently ended tournaments', n_winners;
-  RAISE NOTICE '';
-  RAISE NOTICE '=== Seed complete ===';
-  RAISE NOTICE 'All accounts are verified and login-ready. Password: Abcd!234';
-
+  RAISE NOTICE '1 admin, % organizations, % players, % tournaments, % registrations',
+    (SELECT count(*) FROM organizations), (SELECT count(*) FROM seed_players),
+    (SELECT count(*) FROM tournaments), (SELECT count(*) FROM registrations);
+  RAISE NOTICE 'Every account is verified and can log in. Password: Abcd!234';
 END;
 $$;
 
-RESET app.audit_context;
+COMMIT;

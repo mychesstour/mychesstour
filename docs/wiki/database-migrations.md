@@ -6,8 +6,8 @@ How schema changes reach staging and production (#631). The Supabase CLI applies
 
 | Path                                    | What                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `supabase/migrations/010`–`495`         | The schema, rebuilt one table at a time in #1072 ([database-schema-revised.md](database-schema-revised.md#migrating-to-this-schema)). `010_privileges.sql` comes first, then each table in dependency order as `<NN><S>_<table>_<step>.sql`: S is 1 table (with its constraints and the enums it first uses), 2 indexes, 3 functions with their grants, 4 triggers, 5 RLS and policies, 6 storage, 7 views. A step with nothing in it has no file. |
-| `supabase/migrations/501`…`999`         | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                                                                                                                                                                                                                                     |
+| `supabase/migrations/0001`–`0203` | The schema, built one table at a time ([database-schema-revised.md](database-schema-revised.md#migrating-to-this-schema)). `0001_privileges.sql` comes first, then each table in dependency order as `<NNNN>_<table>_<step>.sql`. The steps are `table` (with its constraints, indexes and the enums it first uses), `functions` with their grants, `triggers`, `rls` (RLS and policies), `storage` and `views`. A step with nothing in it has no file. |
+| `supabase/migrations/0204`… | Every change since the last flatten, one file each, applied in filename order.                                                                                                                                                                                                                                                                                                                                                                     |
 | `supabase/staging/`                     | Staging-only scripts, run by hand: `seed.sql` (test data), `drop_all.sql` (local teardown), and the QA access scripts ([staging-db-access.md](staging-db-access.md)). Never run on production.                                                                                                                                                                                                                                                     |
 | `supabase/tests/`                       | SQL regression suites, run by CI on every PR ([Tests](#tests)). Each prints `ALL SCENARIOS PASSED`.                                                                                                                                                                                                                                                                                                                                                |
 
@@ -17,12 +17,12 @@ How schema changes reach staging and production (#631). The Supabase CLI applies
 
 ## Writing a migration
 
-Name it with the next free three-digit number after the highest one in the folder, starting at `501`, such as `501_short_description.sql`.
+Name it with the next free four-digit number after the highest one in the folder, starting at `0204`, such as `0204_short_description.sql`.
 
-- **Never a timestamp,** which is what `npx supabase migration new` writes. The CLI applies files in text order, so on a fresh database `20261227…` would run between `201_…` and `203_…`, before most tables exist (#966).
+- **Never a timestamp,** which is what `npx supabase migration new` writes. The CLI applies files in text order, so a later `0205_…` would run before `20261227…` on a fresh database, though it was written after it (#966). For the same reason, keep all four digits: `205_…` would run after `0206_…`.
 - **If another PR merges the same number first,** renumber yours. Two files can't share a version.
 
-- **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in the table's `<NN>1_<table>_table.sql`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines. When only an attribute changes, `ALTER FUNCTION … SECURITY DEFINER` is enough.
+- **Write it against the current schema:** `ALTER TABLE … ADD COLUMN`, not an edit to the `CREATE TABLE` in the table's `<NNNN>_<table>_table.sql`. To change a function, copy its whole current definition into the new file as `CREATE OR REPLACE FUNCTION` and change it there, with its `REVOKE`/`GRANT` lines. When only an attribute changes, `ALTER FUNCTION … SECURITY DEFINER` is enough.
 - **No `BEGIN`, `COMMIT` or `ROLLBACK`.** The CLI runs each file in its own transaction. A file that ends it early is no longer all-or-nothing. (So no `CREATE INDEX CONCURRENTLY` either.)
 - **No psql meta-commands** (`\i`, `\set`, …). The CLI isn't psql.
 - **Guards fail loudly.** A check that must pass first is a `DO` block that `RAISE EXCEPTION`s, which fails the file.
@@ -128,8 +128,8 @@ To migrate by hand (Actions is down, or the job must be bypassed), run the same 
 
 Until its first push, production's database holds only the coming-soon site's `waitlist` table and `waitlist_user_type` enum, created outside the CLI, with no migration history. No migration creates them: the waitlist exists only in production, so the migrations stopped creating it when the schema fixes of #861 were folded into `001`–`007`. `db push` leaves both in place, apart from the client grants in step 2.
 
-1. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `010`.
-2. In the production SQL editor, give the client roles back their INSERT on the waitlist. `010_privileges.sql` revokes every client write privilege on every table in `public`, and that includes the INSERT master's coming-soon form relies on (it inserts with the publishable key, #949). RLS and the "Anyone can join the waitlist" INSERT policy are untouched, so this restores the table as #949 left it: clients can add a sign-up and nothing else.
+1. Push by hand from the repo root, as above (`--dry-run` first, then without). It applies every migration from `0001`.
+2. In the production SQL editor, give the client roles back their INSERT on the waitlist. `0001_privileges.sql` revokes every client write privilege on every table in `public`, and that includes the INSERT master's coming-soon form relies on (it inserts with the publishable key, #949). RLS and the "Anyone can join the waitlist" INSERT policy are untouched, so this restores the table as #949 left it: clients can add a sign-up and nothing else.
 
    ```sql
    GRANT INSERT ON public.waitlist TO anon, authenticated;
@@ -141,7 +141,7 @@ The first full release afterwards then finds nothing to apply, or only what's ne
 
 ## Resetting a database
 
-Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`, and #1072, which replaced `001`–`007` with the per-table files, and #966, which was folded into them. A database that recorded the old files has to be rebuilt:
+Only when the migration history itself is rewritten, as in #696, #851, after the #861 schema fixes (#951–#968), after the second schema review (#988–#992) and after the third (#1000–#1005), each of which folded every timestamped migration into `001`–`007`, #1072, which replaced `001`–`007` with per-table files `010`–`495`, #966, which was folded into those, and the flatten for the smoke test (#673), which folded `501`–`534` into them and renumbered everything from `0001`. A database that recorded the old files has to be rebuilt:
 
 - **If a file it recorded is gone,** `db push` refuses to run.
 - **If the recorded files were only edited,** as in #966, `db push` succeeds, applies nothing and leaves the database without the change. Nothing warns you, so reset before deploying.

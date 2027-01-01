@@ -57,7 +57,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
 // profile, then the withdrawal record: a withdrawal is never recorded while the
 // card still exists, and until the profile is reset the player still sees the
 // withdraw button and can try again. The service role removes the files
-// because clients have no DELETE policy on the bucket (005_bucket_policies.sql).
+// because clients have no DELETE policy on the bucket (0061_guardianships_storage.sql).
 async function handleDelete(): Promise<NextResponse> {
   const claims = await getAuthClaims();
   const playerId = claims ? await getAppPlayerId() : null;

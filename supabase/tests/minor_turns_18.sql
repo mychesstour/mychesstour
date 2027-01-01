@@ -1,6 +1,7 @@
 -- =============================================================================
 -- Regression test: a minor dependent turns 18 (#721: the age-out functions in
--- 003, assert_payer_acts_for in 006).
+-- 0058_guardianships_functions.sql, assert_payer_acts_for in
+-- 0155_checkout_attempts_functions.sql).
 --
 -- Covers:
 --   A1  minor_guardianship_aged_out: true from the 18th birthday, only on the

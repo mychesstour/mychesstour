@@ -78,7 +78,7 @@ function invalid(message: string): { error: NextResponse } {
  *
  * User-scoped rather than org-scoped because the organization does not exist
  * until this request creates it — see the bucket comment in
- * 005_bucket_policies.sql.
+ * 0103_organization_documents_storage.sql.
  */
 function orgDocumentPrefix(appUserId: string): string {
   return `users/${appUserId}/org-kyb/`;

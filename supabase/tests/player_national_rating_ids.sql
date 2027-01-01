@@ -1,6 +1,6 @@
 -- =============================================================================
 -- DB regression test: one national rating ID per country (#1247,
--- 525_national_rating_ids_per_country.sql)
+-- 0040_player_national_rating_ids_table.sql)
 --
 --   I1  a player can have a Malaysian and a Singapore ID, but not two from one
 --       country; the same number can belong to two players in two countries

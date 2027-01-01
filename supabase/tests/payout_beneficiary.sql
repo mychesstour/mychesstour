@@ -2,7 +2,7 @@
 -- DB regression test for payout beneficiary nomination (#520):
 --   * nominate_payout_beneficiary / accept_payout_nomination /
 --     decline_payout_nomination
---     (003_functions_triggers.sql)
+--     (0122_tournament_details_functions.sql)
 --   * the paid-registration freeze and the client-session guard on the beneficiary
 --     columns of tournament_details (guard_tournament_beneficiary_columns)
 --
@@ -22,7 +22,7 @@
 --       nomination; clearing it by hand is still refused
 --
 -- HOW TO RUN: paste into the Supabase SQL editor (service role) AFTER applying
--- the current migrations (the owner/admin roles come from 011_roles_table.sql). Runs
+-- the current migrations (the owner/admin roles come from 0002_roles_table.sql). Runs
 -- inside a transaction that ROLLBACKs, so it persists NOTHING. A failing assertion
 -- RAISEs; on success it prints "ALL SCENARIOS PASSED" via NOTICE.
 -- =============================================================================

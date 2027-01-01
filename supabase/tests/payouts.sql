@@ -177,6 +177,7 @@ DECLARE
   v_pay2   uuid;
   v_auto   uuid;
   v_n      integer;
+  v_all    integer;
   v_bank   uuid;
 BEGIN
   v_org  := pg_temp.payable_org('PO ORG', v_owner);
@@ -292,6 +293,7 @@ BEGIN
   RAISE NOTICE 'PO4 PASS — automatic payout after the end, to the beneficiary, one live at a time';
 
   -- ===== PO7: RLS ===========================================================
+  SELECT count(*) INTO v_all FROM payouts;
   SET LOCAL ROLE authenticated;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_owner, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO v_n FROM payouts;
@@ -308,7 +310,7 @@ BEGIN
   IF v_n <> 0 THEN RESET ROLE; RAISE EXCEPTION 'PO7 FAIL: another organization read % payouts', v_n; END IF;
   PERFORM set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
   SELECT count(*) INTO v_n FROM payouts;
-  IF v_n <> 3 THEN RESET ROLE; RAISE EXCEPTION 'PO7 FAIL: a platform admin should read every payout, read %', v_n; END IF;
+  IF v_n <> v_all THEN RESET ROLE; RAISE EXCEPTION 'PO7 FAIL: a platform admin should read all % payouts, read %', v_all, v_n; END IF;
   RESET ROLE;
   IF (SELECT amount_cents FROM payouts WHERE id = v_auto) = 1 THEN
     RAISE EXCEPTION 'PO7 FAIL: a client update went through';

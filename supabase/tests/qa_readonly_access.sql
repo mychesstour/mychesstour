@@ -111,7 +111,7 @@ BEGIN
       AND p.proname <> ALL (v_client_callable)
       AND has_function_privilege('qa_readonly', p.oid, 'EXECUTE');
   IF v_bad IS NOT NULL THEN
-    RAISE EXCEPTION 'Q4 FAIL: qa_readonly can execute SECURITY DEFINER functions %. Revoke EXECUTE FROM PUBLIC (see 003 EXECUTE PRIVILEGES).', v_bad;
+    RAISE EXCEPTION 'Q4 FAIL: qa_readonly can execute SECURITY DEFINER functions %. Revoke EXECUTE FROM PUBLIC right after creating them.', v_bad;
   END IF;
   RAISE NOTICE 'Q4 PASS — no server-only SECURITY DEFINER function is executable by qa_readonly';
 

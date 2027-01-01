@@ -131,7 +131,7 @@ async function handlePatch(
     }
     if (error.code === "22023") {
       // Only review_payout_request's own RAISEs use 22023 (bad action, missing
-      // review note; 463_payouts_functions.sql), and their text is written
+      // review note; 0187_payouts_functions.sql), and their text is written
       // for the reviewer.
       // eslint-disable-next-line no-restricted-syntax
       return errorResponse("VALIDATION_ERROR", error.message, 400);

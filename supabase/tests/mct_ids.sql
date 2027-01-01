@@ -1,5 +1,5 @@
 -- =============================================================================
--- DB regression test: MCT IDs (#1260, 524_mct_id.sql)
+-- DB regression test: MCT IDs (#1260, 0032_players_functions.sql)
 --
 --   M1  no nationality, no ID; saving one gives the next number of that
 --       country, to account holders and dependents alike
