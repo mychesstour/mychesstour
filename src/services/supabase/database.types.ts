@@ -2139,7 +2139,7 @@ isOneToOne: false
 { Args: { "p_last_fired_at": string,"p_min_age": string }; Returns: boolean
                            },
 "refund_part_of_fee":
-{ Args: { "p_admin_id": string,"p_amount_cents": number,"p_note": string,"p_registration_ids": string[],"p_tournament_id": string }; Returns: Json
+{ Args: { "p_admin_id": string,"p_amount_cents": number,"p_note": string,"p_registration_ids": (string)[],"p_tournament_id": string }; Returns: Json
                            },
 "refund_summary_lines":
 { Args: Record<PropertyKey, never>; Returns: {
