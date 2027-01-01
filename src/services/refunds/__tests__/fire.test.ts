@@ -76,6 +76,7 @@ describe("fireRefund", () => {
       p_checkout_refund_id: 1,
       p_chip_refund_id: "refund-pay-1",
       p_paid: true,
+      p_gateway_fee_cents: null,
     });
     await runAfterCallbacks();
     expect(mockNotify).toHaveBeenCalledWith(1, SETTLED);
@@ -89,6 +90,7 @@ describe("fireRefund", () => {
       p_checkout_refund_id: 1,
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
+      p_gateway_fee_cents: 100,
     });
   });
 
@@ -171,6 +173,7 @@ describe("fireRefund with reconcile (the ops re-fire)", () => {
       p_checkout_refund_id: 1,
       p_chip_refund_id: "refund-pay-9",
       p_paid: true,
+      p_gateway_fee_cents: null,
     });
     await runAfterCallbacks();
     expect(mockNotify).toHaveBeenCalledWith(1, SETTLED);

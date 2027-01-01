@@ -87,6 +87,7 @@ describe("settleCheckoutAttempt", () => {
         paid: true,
         amountCents: 5500,
         paymentMethod: "visa",
+        gatewayFeeCents: 100,
       }),
     ).resolves.toEqual({
       result: {
@@ -107,6 +108,7 @@ describe("settleCheckoutAttempt", () => {
       p_paid: true,
       p_amount_cents: 5500,
       p_payment_method: "visa",
+      p_gateway_fee_cents: 100,
     });
     expect(countMetric).toHaveBeenCalledWith("checkout.settlement", {
       paid: true,

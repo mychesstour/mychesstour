@@ -166,6 +166,7 @@ describe("resolvePaymentState", () => {
       status: "paid",
       purchase: { total: 5500 },
       transaction_data: { payment_method: "fpx_b2c" },
+      payment: { fee_amount: 100 },
     });
     settledWith({});
 
@@ -177,6 +178,7 @@ describe("resolvePaymentState", () => {
       p_paid: true,
       p_amount_cents: 5500,
       p_payment_method: "fpx_b2c",
+      p_gateway_fee_cents: 100,
     });
     expect(result.state).toBe("confirmed");
     expect(result.registration?.status).toBe("confirmed");

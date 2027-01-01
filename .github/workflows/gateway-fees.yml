@@ -1,0 +1,27 @@
+name: Gateway fees
+
+# Adds the CHIP fees that weren't known when a payment, refund, payout or bank
+# account verification went through (src/app/api/v1/cron/gateway-fees/route.ts,
+# #1283). Daily at 02:00 UTC (10:00 MYT), an hour after the payout run, whose
+# transfer fees CHIP lists separately. Also runnable on demand from the Actions
+# tab; a fee is never booked twice.
+on:
+  schedule:
+    - cron: "0 2 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: gateway-fees
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    name: Book the gateway fees that were missing
+    uses: ./.github/workflows/cron-call.yml
+    secrets: inherit
+    with:
+      route: gateway-fees
+      max-calls: 10
+      timeout-minutes: 15

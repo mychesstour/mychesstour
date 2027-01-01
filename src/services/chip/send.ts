@@ -185,13 +185,18 @@ export function toChipSendInstructionAmount(amountCents: number): string {
   return `${ringgit}.${sen}`;
 }
 
-export function chipSendAmountToCents(amount: unknown): number | null {
-  const text = typeof amount === "number" ? String(amount) : amount;
+export function chipSendFeeToCents(fee: unknown): number | null {
+  const text = typeof fee === "number" ? String(fee) : fee;
   if (typeof text !== "string") return null;
   const match = /^(\d+)(?:\.(\d{1,2}))?$/.exec(text.trim());
   if (!match) return null;
   const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
-  return Number.isSafeInteger(cents) && cents > 0 ? cents : null;
+  return Number.isSafeInteger(cents) ? cents : null;
+}
+
+export function chipSendAmountToCents(amount: unknown): number | null {
+  const cents = chipSendFeeToCents(amount);
+  return cents !== null && cents > 0 ? cents : null;
 }
 
 export async function getChipSendAccounts(): Promise<
@@ -207,6 +212,12 @@ export async function increaseChipSendLimit(
     amount: toChipSendLimitAmount(amountCents),
   };
   return chipSendRequest("POST", "/send/send_limits", body);
+}
+
+export async function listChipSendLimits(
+  page: number,
+): Promise<ChipSendList<ChipSendLimit>> {
+  return chipSendRequest("GET", `/send/send_limits?page=${page}`);
 }
 
 export async function getChipSendLimit(id: number): Promise<ChipSendLimit> {

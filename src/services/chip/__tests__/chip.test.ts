@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   chipChargebackEvent,
+  chipFeeCents,
   chipOutcome,
   chipRefundOutcome,
   cancelChipPurchase,
@@ -13,6 +14,19 @@ import { isPendingRefund } from "../interfaces/refund-response";
 import { sandboxRefundPayment } from "@/test/chip-refund";
 
 const CHIP_API_URL = "https://gate.chip-in.asia/api/v1";
+
+describe("chipFeeCents", () => {
+  it("reads the fee off a Payment, 0 included", () => {
+    expect(chipFeeCents(sandboxRefundPayment().payment)).toBe(100);
+    expect(chipFeeCents({ fee_amount: 0 })).toBe(0);
+  });
+
+  it("is null when CHIP names no fee, or something that isn't one", () => {
+    for (const payment of [null, undefined, {}, { fee_amount: null }, { fee_amount: "100" }, { fee_amount: 1.5 }, { fee_amount: -1 }]) {
+      expect(chipFeeCents(payment)).toBeNull();
+    }
+  });
+});
 
 describe("chipOutcome", () => {
   it("maps paid, by status or by event", () => {

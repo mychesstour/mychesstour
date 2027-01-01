@@ -60,12 +60,18 @@ describe("recordOutOfBandRefund", () => {
       error: null,
     });
 
-    const result = await recordOutOfBandRefund("purchase-1", "refund-1", 11000);
+    const result = await recordOutOfBandRefund(
+      "purchase-1",
+      "refund-1",
+      11000,
+      100,
+    );
 
     expect(mockRpc).toHaveBeenCalledWith("record_out_of_band_refund", {
       p_chip_purchase_id: "purchase-1",
       p_chip_refund_id: "refund-1",
       p_amount_cents: 11000,
+      p_gateway_fee_cents: 100,
     });
     expect(result).toMatchObject({ recorded: true });
     expect(mockSendAlert).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ export interface ChipSendLimit {
   amount: number;
   fee: number;
   net_amount: number;
+  send_instruction_id?: number | null;
   from_settlement: string;
   status: ChipSendLimitStatus;
   expiry_reason: string | null;

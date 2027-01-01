@@ -151,7 +151,7 @@ describe("POST /api/v1/webhooks/chip", () => {
     expect(mockSettleAttempt).not.toHaveBeenCalled();
   });
 
-  it("settles the checkout attempt and forwards the charged amount + payment method", async () => {
+  it("settles the checkout attempt and forwards the charged amount, payment method and fee", async () => {
     const res = await POST(
       makeRequest({
         id: "chip-1",
@@ -160,6 +160,7 @@ describe("POST /api/v1/webhooks/chip", () => {
         event_type: "purchase.paid",
         purchase: { total: 5500 },
         transaction_data: { payment_method: "fpx_b2c" },
+        payment: { amount: 5500, fee_amount: 100 },
       }),
     );
 
@@ -170,6 +171,7 @@ describe("POST /api/v1/webhooks/chip", () => {
       paid: true,
       amountCents: 5500,
       paymentMethod: "fpx_b2c",
+      gatewayFeeCents: 100,
     });
     expect(revalidateTag).toHaveBeenCalledWith("tournament:kl-open", expect.anything());
   });
@@ -252,6 +254,7 @@ describe("POST /api/v1/webhooks/chip", () => {
       p_checkout_refund_id: 1,
       p_chip_refund_id: "refund-pay-1",
       p_paid: true,
+      p_gateway_fee_cents: null,
     });
     expect(mockSettleAttempt).not.toHaveBeenCalled();
   });
@@ -265,6 +268,7 @@ describe("POST /api/v1/webhooks/chip", () => {
       p_checkout_refund_id: 1,
       p_chip_refund_id: SANDBOX_REFUND_PAYMENT_ID,
       p_paid: true,
+      p_gateway_fee_cents: 100,
     });
   });
 
@@ -309,6 +313,7 @@ describe("POST /api/v1/webhooks/chip", () => {
       p_checkout_refund_id: 1,
       p_chip_refund_id: null,
       p_paid: false,
+      p_gateway_fee_cents: null,
     });
   });
 
@@ -351,7 +356,7 @@ describe("POST /api/v1/webhooks/chip", () => {
       const res = await POST(makeRequest(refunded));
 
       expect(res.status).toBe(200);
-      expect(mockRecordOutOfBand).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 5500);
+      expect(mockRecordOutOfBand).toHaveBeenCalledWith("chip-orig-1", "refund-pay-1", 5500, null);
       expect(mockRpc).not.toHaveBeenCalled();
     });
 

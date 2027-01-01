@@ -69,3 +69,4 @@ old one `Superseded by NNNN`, and link both ways.
 | 0044 | [One CHIP refund per checkout](0044-one-chip-refund-per-checkout.md) | Accepted           |
 | 0045 | [One national rating ID per country](0045-one-national-rating-id-per-country.md) | Accepted           |
 | 0046 | [A refund can be for part of a fee](0046-refund-part-of-a-fee.md) | Accepted           |
+| 0047 | [CHIP's fees are booked in the ledger](0047-gateway-fees-in-the-ledger.md) | Accepted           |

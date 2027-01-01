@@ -5,6 +5,7 @@ import {
   chipBankAccountOutcome,
   chipSendAmountToCents,
   chipSendChecksum,
+  chipSendFeeToCents,
   chipSendHeaders,
   chipSendNonce,
   chipSendOutcome,
@@ -13,6 +14,7 @@ import {
   getChipSendInstruction,
   getChipSendLimit,
   increaseChipSendLimit,
+  listChipSendLimits,
   getChipBankAccount,
   registerChipBankAccount,
   resendChipSendLimitApproval,
@@ -506,6 +508,13 @@ describe("CHIP Send HTTP calls", () => {
     expect(init.method).toBe("GET");
   });
 
+  it("listChipSendLimits fetches a page", async () => {
+    await listChipSendLimits(3);
+    const { url, init } = lastCall();
+    expect(url).toBe(`${STAGING_URL}/send/send_limits?page=3`);
+    expect(init.method).toBe("GET");
+  });
+
   it("getChipSendLimit fetches by id", async () => {
     await getChipSendLimit(5);
     const { url, init } = lastCall();
@@ -581,6 +590,16 @@ describe("chipSendAmountToCents", () => {
     for (const bad of [undefined, null, "", "abc", "-5", "1.234", "0", 0, {}]) {
       expect(chipSendAmountToCents(bad)).toBeNull();
     }
+  });
+});
+
+describe("chipSendFeeToCents", () => {
+  it("allows a fee of 0, unlike an amount", () => {
+    expect(chipSendFeeToCents(0)).toBe(0);
+    expect(chipSendFeeToCents(1)).toBe(100);
+    expect(chipSendFeeToCents("0.50")).toBe(50);
+    expect(chipSendFeeToCents(null)).toBeNull();
+    expect(chipSendFeeToCents(-1)).toBeNull();
   });
 });
 

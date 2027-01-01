@@ -18,7 +18,7 @@ The `public` schema that `supabase/migrations/` creates. It was designed in the 
 - **Players:** [players](#players), [mct_id_counters](#mct_id_counters), [player_details](#player_details), [player_national_rating_ids](#player_national_rating_ids), [oku_verifications](#oku_verifications), [fide_players](#fide_players), [fide_ratings](#fide_ratings), [national_players](#national_players), [national_ratings](#national_ratings), [guardianships](#guardianships), [guardianship_age_out_notices](#guardianship_age_out_notices), [account_handover](#account_handover), [profile_claim_requests](#profile_claim_requests), [helper_invitations](#helper_invitations), [sensitive_data_consents](#sensitive_data_consents)
 - **Organizations:** [organizations](#organizations), [organizer_agreement_acceptances](#organizer_agreement_acceptances), [organization_applications](#organization_applications), [organization_pricing_plans](#organization_pricing_plans), [organization_bank_accounts](#organization_bank_accounts), [organization_documents](#organization_documents), [organization_staff](#organization_staff), [organization_invitations](#organization_invitations)
 - **Tournaments:** [commission_rates](#commission_rates), [tournaments](#tournaments), [tournament_details](#tournament_details), [tournament_entry_fees](#tournament_entry_fees), [tournament_schedules](#tournament_schedules), [tournament_cancellation_requests](#tournament_cancellation_requests), [tournament_reschedule_requests](#tournament_reschedule_requests), [tournament_request_reminders](#tournament_request_reminders), [tournament_reschedule_responses](#tournament_reschedule_responses), [registrations](#registrations)
-- **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [checkout_refunds](#checkout_refunds), [refund_notices](#refund_notices), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger)
+- **Money:** [checkout_attempts](#checkout_attempts), [payments](#payments), [refunds](#refunds), [checkout_refunds](#checkout_refunds), [refund_notices](#refund_notices), [early_payout_requests](#early_payout_requests), [payouts](#payouts), [send_budget_requests](#send_budget_requests), [chargebacks](#chargebacks), [ledger](#ledger), [pending_gateway_fees](#pending_gateway_fees)
 - **Prizes:** [tournament_prize_categories](#tournament_prize_categories), [tournament_prizes](#tournament_prizes), [winner_entry_reminders](#winner_entry_reminders)
 - **Operations:** [audit_logs](#audit_logs), [bug_reports](#bug_reports)
 - **Migrating to this schema:** [indexes](#indexes), [functions](#functions), [triggers](#triggers), [RLS](#rls), [policies](#policies)
@@ -710,7 +710,7 @@ Constraints on `organization_pricing_plans`:
 
 ### organization_bank_accounts
 
-Where an organization's payouts go. Its holder name is matched against the `registered_name` on the organization's approved [organization_applications](#organization_applications) row (#374); a mismatch waits for admin review. Appended, never overwritten: each submission is a new row and deactivates the previous one, so `payouts.recipient_org_bank_acc_id` always shows which details a payout was sent to. Full account numbers are kept only for the current account. When a row is replaced it is deleted if no payout points at it, and otherwise masked (`redacted_at`).
+Where an organization's payouts go. Its holder name is matched against the `registered_name` on the organization's approved [organization_applications](#organization_applications) row (#374); a mismatch waits for admin review. Appended, never overwritten: each submission is a new row and deactivates the previous one, so `payouts.recipient_org_bank_acc_id` always shows which details a payout was sent to. Full account numbers are kept only for the current account. When a row is replaced it is deleted if no payout and no CHIP verification fee ([ledger](#ledger), [pending_gateway_fees](#pending_gateway_fees)) points at it, and otherwise masked (`redacted_at`).
 
 | column                  | data_type             | required / optional                   | usage / purpose                                                                                    | visibility |
 | ----------------------- | --------------------- | ------------------------------------- | -------------------------------------------------------------------------------------------------- | --- |
@@ -1470,9 +1470,9 @@ Every movement of money into or out of the platform's CHIP account, one row per 
 
 - **Append-only.** A row records money that has already moved. It is never updated or deleted, and a correction is a new row, so there is no status: a refund or payout is booked when it settles. A won chargeback dispute adds `chargeback_reversal` rows instead of undoing the `chargeback` rows (today `record_chargeback_reversal` flips them to `failed`).
 - **Signed amounts:** positive into the account, negative out of it.
-- **Each row points at what it books**, one source per type. A `checkout` row is a paid checkout attempt's whole purchase (`total_gross_cents`). A `refund`, `chargeback` or `chargeback_reversal` row books one entry-fee line (`payment_id`; for a `refund`, the refund's own `refunds.payment_id`) for the amount refunded or charged back, and `platform_fee_cents` is the commission that goes back with it. A `payout` row is what CHIP says left for a paid payout (its webhook or instruction `amount`, else the payout's `amount_cents`); it is the only record of the settled amount. A `gateway_fee` row is what CHIP charged for one purchase, refund, payout or dispute, and points at that one source.
+- **Each row points at what it books**, one source per type. A `checkout` row is a paid checkout attempt's whole purchase (`total_gross_cents`). A `refund`, `chargeback` or `chargeback_reversal` row books one entry-fee line (`payment_id`; for a `refund`, the refund's own `refunds.payment_id`) for the amount refunded or charged back, and `platform_fee_cents` is the commission that goes back with it. A `payout` row is what CHIP says left for a paid payout (its webhook or instruction `amount`, else the payout's `amount_cents`); it is the only record of the settled amount. A `gateway_fee` row is what CHIP charged for one purchase, refund, payout, dispute or bank account verification, and points at that one source (#1283).
 - **CHIP's fees are the platform's cost.** `gateway_fee` entries never count toward what an organizer is owed or owes back (`tournament_payout_summary` leaves them out); they're there so the ledger matches the real CHIP balance.
-- **Written only by** `settle_checkout_attempt` (`checkout`), `settle_refund` and `record_out_of_band_refund` (`refund`), `settle_payout` (`payout`), `record_chargeback` and `record_chargeback_reversal` (`chargeback`, `chargeback_reversal`) and `record_payout_adjustment` (`adjustment`), each in the same transaction as the change it books. A `gateway_fee` entry is booked by the function that books its source, or later when CHIP reports the fee.
+- **Written only by** `settle_checkout_attempt` (`checkout`), `settle_refund` and `record_out_of_band_refund` (`refund`), `settle_payout` (`payout`), `record_chargeback` and `record_chargeback_reversal` (`chargeback`, `chargeback_reversal`) and `record_payout_adjustment` (`adjustment`), each in the same transaction as the change it books. A `gateway_fee` entry is booked by `record_gateway_fee`, called by the function that settles its source, or later when CHIP reports the fee ([pending_gateway_fees](#pending_gateway_fees)).
 
 | column                | data_type           | required / optional       | usage / purpose                                                                 | visibility |
 | --------------------- | ------------------- | ------------------------- | ------------------------------------------------------------------------------- | --- |
@@ -1480,13 +1480,16 @@ Every movement of money into or out of the platform's CHIP account, one row per 
 | `type`                | `ledger_entry_type` | required                  | `checkout`, `refund`, `payout`, `chargeback`, `chargeback_reversal`, `adjustment` or `gateway_fee`. | private |
 | `amount_cents`        | `integer`           | required                  | Signed amount in sen: positive into the account, negative out.                  | private |
 | `currency`            | `char(3)`           | required, default `'MYR'` | ISO 4217 currency code.                                                         | private |
-| `tournament_id`       | `uuid`              | required                  | Tournament the money belongs to.                                                | private |
+| `tournament_id`       | `uuid`              | optional                  | Tournament the money belongs to. Null only for the fee of a bank account verification (#1283). | private |
 | `organization_id`     | `uuid`              | required                  | The organizing organization, always (even when a beneficiary is paid).          | private |
 | `checkout_attempt_id` | `uuid`              | optional                  | `checkout`: the paid purchase. `gateway_fee`: the purchase CHIP charged for.     | private |
 | `payment_id`          | `bigint`            | optional                  | `refund`, `chargeback`, `chargeback_reversal`: the entry-fee line refunded or charged back (for a `refund`, the same line as `refunds.payment_id`). | private |
-| `refund_id`           | `integer`           | optional                  | `refund`: the refund that settled. `gateway_fee`: the refund CHIP charged for.  | private |
+| `refund_id`           | `integer`           | optional                  | `refund`: the refund that settled.                                              | private |
+| `checkout_refund_id`  | `integer`           | optional                  | `gateway_fee`: the CHIP refund it charged for, which can cover several players (#1283). | private |
 | `payout_id`           | `uuid`              | optional                  | `payout`: the payout that was paid. `gateway_fee`: the payout CHIP charged for. | private |
 | `chargeback_id`       | `integer`           | optional                  | `chargeback`, `chargeback_reversal`: the dispute. `gateway_fee`: the dispute CHIP charged for. | private |
+| `organization_bank_account_id` | `uuid`     | optional                  | `gateway_fee`: the bank account CHIP charged to verify (#1283).                 | private |
+| `gateway_bank_account_id` | `bigint`        | optional                  | `gateway_fee`: CHIP's id for that account, so registering it again under a new id is another fee. | private |
 | `platform_fee_cents`  | `integer`           | optional                  | `refund`, `chargeback`, `chargeback_reversal`: how much of the amount is our commission, with the same sign (#1281). | private |
 | `manual_reference`    | `text`              | optional                  | `adjustment`: bank/transfer reference for money the organizer paid back.        | private |
 | `created_at`          | `timestamptz`       | required, default `now()` | When the money moved (was `payments.paid_at` on these rows).                    | private |
@@ -1496,6 +1499,8 @@ Constraints on `ledger`:
 - Primary key: `(id)`
 - Foreign key `chargeback_id` → `chargebacks(id)`, on delete restrict
 - Foreign key `checkout_attempt_id` → `checkout_attempts(id)`, on delete restrict
+- Foreign key `checkout_refund_id` → `checkout_refunds(id)`, on delete restrict
+- Foreign key `(organization_bank_account_id, organization_id)` → `organization_bank_accounts(id, organization_id)`, on delete restrict: the account is the organization's own, and one with a fee is masked, never deleted
 - Foreign key `organization_id` → `organizations(id)`, on delete restrict
 - Foreign key `payment_id` → `payments(id)`, on delete restrict
 - Foreign key `payout_id` → `payouts(id)`, on delete restrict
@@ -1505,19 +1510,48 @@ Constraints on `ledger`:
 - Unique `(refund_id)` where `type = 'refund'` (index `uq_ledger_refund`): a refund is booked once
 - Unique `(payout_id)` where `type = 'payout'` (index `uq_ledger_payout`): a payout is booked once
 - Unique `(chargeback_id, payment_id, type)` where `type IN ('chargeback', 'chargeback_reversal')` (index `uq_ledger_chargeback_line`): within a dispute, a line is charged back once and reversed at most once
-- Unique `(checkout_attempt_id, refund_id, payout_id, chargeback_id)` `NULLS NOT DISTINCT` where `type = 'gateway_fee'` (index `uq_ledger_gateway_fee`): one fee per source
+- Unique `(checkout_attempt_id, checkout_refund_id, payout_id, chargeback_id, organization_bank_account_id, gateway_bank_account_id)` `NULLS NOT DISTINCT` where `type = 'gateway_fee'` (index `uq_ledger_gateway_fee`): one fee per source, and per registration of a bank account
 - `chk_ledger_amount_sign`: `(amount_cents <> 0) AND ((type IN ('checkout', 'chargeback_reversal', 'adjustment')) = (amount_cents > 0))`
 - `chk_ledger_currency`: `currency ~ '^[A-Z]{3}$'`
 - `chk_ledger_checkout`: `((type <> 'checkout') OR (checkout_attempt_id IS NOT NULL)) AND ((checkout_attempt_id IS NULL) OR (type IN ('checkout', 'gateway_fee')))`
 - `chk_ledger_platform_fee`: set exactly on `refund`, `chargeback` and `chargeback_reversal` entries, with the sign of `amount_cents` and never more than it
 - `chk_ledger_payment`: `(type IN ('refund', 'chargeback', 'chargeback_reversal')) = (payment_id IS NOT NULL)`
-- `chk_ledger_refund`: `((type <> 'refund') OR (refund_id IS NOT NULL)) AND ((refund_id IS NULL) OR (type IN ('refund', 'gateway_fee')))`
+- `chk_ledger_refund`: `(type = 'refund') = (refund_id IS NOT NULL)`
+- `chk_ledger_checkout_refund`: `(checkout_refund_id IS NULL) OR (type = 'gateway_fee')`
+- `chk_ledger_organization_bank_account`: `((organization_bank_account_id IS NULL) OR (type = 'gateway_fee')) AND ((organization_bank_account_id IS NULL) = (gateway_bank_account_id IS NULL))`
+- `chk_ledger_tournament`: `(tournament_id IS NULL) = (organization_bank_account_id IS NOT NULL)`
 - `chk_ledger_payout`: `((type <> 'payout') OR (payout_id IS NOT NULL)) AND ((payout_id IS NULL) OR (type IN ('payout', 'gateway_fee')))`
 - `chk_ledger_chargeback`: `((type NOT IN ('chargeback', 'chargeback_reversal')) OR (chargeback_id IS NOT NULL)) AND ((chargeback_id IS NULL) OR (type IN ('chargeback', 'chargeback_reversal', 'gateway_fee')))`
-- `chk_ledger_gateway_fee`: `(type <> 'gateway_fee') OR (num_nonnulls(checkout_attempt_id, refund_id, payout_id, chargeback_id) = 1)`: a fee has exactly one source
+- `chk_ledger_gateway_fee`: `(type <> 'gateway_fee') OR (num_nonnulls(checkout_attempt_id, checkout_refund_id, payout_id, chargeback_id, organization_bank_account_id) = 1)`: a fee has exactly one source
 - `chk_ledger_manual_reference`: `(type = 'adjustment') = (manual_reference IS NOT NULL)`
 - `chk_ledger_manual_reference_not_blank`: `(manual_reference IS NULL) OR (btrim(manual_reference) <> '')`
 - Append-only trigger: no UPDATE or DELETE, except a retention purge's deletes
+
+### pending_gateway_fees
+
+Every settled payment, refund and payout, and every bank account registered with CHIP, whose fee isn't known yet (#1283). A work list for the daily job (`/api/v1/cron/gateway-fees`), not a record: a row goes when its fee is booked, or when CHIP is taken to have charged nothing. So a source with no row here and no `gateway_fee` entry cost nothing. Written only by `record_gateway_fee`.
+
+| column | data_type | required / optional | usage / purpose | visibility |
+| --- | --- | --- | --- | --- |
+| `id` | `bigint` | generated (identity) | Row id (server-only identity). | private |
+| `checkout_attempt_id` | `uuid` | optional | The paid purchase. | private |
+| `checkout_refund_id` | `integer` | optional | The CHIP refund. | private |
+| `payout_id` | `uuid` | optional | The payout that was paid. | private |
+| `organization_bank_account_id` | `uuid` | optional | The bank account that was registered. | private |
+| `gateway_bank_account_id` | `bigint` | optional | CHIP's id for that registration. | private |
+| `last_answer_cents` | `integer` | optional | CHIP's last answer: `0`, or null when it named no fee or hasn't been asked. A 0 is believed 7 days after the source settled. | private |
+| `last_asked_at` | `timestamptz` | optional | When CHIP was last asked, or last answered. Asked again after 20 hours. | private |
+| `created_at` | `timestamptz` | required, default `now()` | When the source settled. After 30 days the job stops asking. | private |
+
+Constraints on `pending_gateway_fees`:
+
+- Primary key: `(id)`
+- Foreign keys `checkout_attempt_id` → `checkout_attempts(id)`, `checkout_refund_id` → `checkout_refunds(id)` and `payout_id` → `payouts(id)`, on delete cascade
+- Foreign key `organization_bank_account_id` → `organization_bank_accounts(id)`, on delete restrict: a replaced account whose fee isn't booked yet is masked, not deleted
+- Unique `(checkout_attempt_id, checkout_refund_id, payout_id, organization_bank_account_id, gateway_bank_account_id)` `NULLS NOT DISTINCT` (`uq_pending_gateway_fees_source`)
+- `chk_pending_gateway_fees_source`: `num_nonnulls(checkout_attempt_id, checkout_refund_id, payout_id, organization_bank_account_id) = 1`
+- `chk_pending_gateway_fees_organization_bank_account`: `(organization_bank_account_id IS NULL) = (gateway_bank_account_id IS NULL)`
+- `chk_pending_gateway_fees_last_answer`: `(last_answer_cents IS NULL) OR (last_answer_cents = 0 AND last_asked_at IS NOT NULL)`
 
 ## Prizes
 
@@ -1609,7 +1643,7 @@ Trigger-based audit trail of regulated tables (PDPA): before/after row snapshots
   - Tournaments: `commission_rates`, `tournaments`, `tournament_details`, `tournament_entry_fees`, `tournament_cancellation_requests`, `tournament_reschedule_requests`, `tournament_reschedule_responses`, `registrations`
   - Money: `checkout_attempts`, `payments`, `refunds`, `checkout_refunds`, `early_payout_requests`, `payouts`, `chargebacks`
   - Prizes: `tournament_prizes`
-- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`); housekeeping (`refund_notices`, `guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`, `mct_id_counters`); and `audit_logs` itself.
+- **Not audited:** tables whose rows are never edited, which are their own history (`ledger`, `terms_acceptances`, `organizer_agreement_acceptances`, `sensitive_data_consents`); reference data changed only by migrations, whose history is git (`roles`, `permissions`, `role_permissions`); imported public ratings (`fide_players`, `fide_ratings`, `national_players`, `national_ratings`); public detail with nothing riding on its changes (`tournament_schedules`, `tournament_prize_categories`); rows only the system stamps, which CHIP also records (`send_budget_requests`, `pending_gateway_fees`); housekeeping (`refund_notices`, `guardianship_age_out_notices`, `winner_entry_reminders`, `tournament_request_reminders`, `bug_reports`, `mct_id_counters`); and `audit_logs` itself.
 - **Sensitive columns are masked in the snapshots.** `audit_trigger_func` writes `organization_bank_accounts.account_number` as `****` and its last four digits, as the row's own redaction does, masks `token_hash` on `organization_invitations`, `helper_invitations` and `account_handover` the same way, keeps only the file extension of `organization_documents.storage_path` and `original_filename`, and leaves out `oku_verifications.document_path`; otherwise masking a replaced account, or deleting an account, would leave the full value in `old_data` for good.
 - **Kept 1 year, money included.** A daily purge (`prune_audit_logs`) deletes older entries. The money records themselves stay at least 7 years in their own tables.
 - **Deleting an account deletes its history too.** When the account is purged, 30 days after `deleted_at`, `purge_account_audit_logs` deletes the person's entries that aren't about money at once. Their money entries stay until they are 1 year old, with personal data replaced by `[anonymised]`; ids, amounts, states and times survive.
@@ -1901,7 +1935,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `organization_applications` | `guard_organization_application_review` | – | Trigger: refuses DELETE, and any UPDATE except a pending application's review columns | new | One row per submission, so a reviewed one is evidence. Foreign key actions still pass |
 | `organization_pricing_plans` | `set_organization_pricing_plan` | — | Changes an approved organization's pricing plan, to correct a review or to grant or withdraw the sports-body plan | new | Appends an `organization_pricing_plans` row with the reason, which is required (#1063); checks `platform.org_pricing_plan.update` on the acting admin (`assert_global_permission`) |
 | `organization_bank_accounts` | `set_organization_bank_account` | `003_functions_triggers.sql` | The only write path for an organization's payout account: supersedes the active row, forcing a new check | rewrite | `organization_bank_accounts` loses `verified_at`; checks `bank_account.manage`, now `bank_account.replace` |
-| `organization_bank_accounts` | `settle_bank_account_verification` | `006_payment_functions.sql` | Records CHIP Send's verdict on a registered payout account | rewrite | `player_bank_accounts` is removed |
+| `organization_bank_accounts` | `settle_bank_account_verification` | `006_payment_functions.sql` | Records CHIP Send's verdict on a registered payout account | rewrite | `player_bank_accounts` is removed. Lists the fee of a registration we hadn't recorded since #1283 |
+| `organization_bank_accounts` | `record_bank_account_registration` | `533_gateway_fees.sql` | Saves CHIP's id for an account and lists its verification fee as pending | new | Added in #1283. Server-only |
 | `organization_bank_accounts` | `review_bank_account_name` | `006_payment_functions.sql` | An admin confirms or rejects a bank account whose holder name mismatched (#374) | rewrite | `player_bank_accounts` is removed; checks `platform.manage`, now `platform.bank_account.review`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `organization_bank_accounts` | `organization_bank_account_status` | – | The status and rejection reason of an organization's active account, for any of its staff | new | Added in #966: the dashboard warns every member that payouts can't land, but the account itself needs `bank_account.read` |
 | `organization_documents` | `assert_org_entity_documents` | `003_functions_triggers.sql` | Checks an application's documents match its entity type | rewrite | Enum values `'authorization_letter'`, `'identity_document'`, `'ros'` and `'ssm'` are gone |
@@ -1979,7 +2014,7 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `checkout_attempts` | `assert_payer_acts_for` | `006_payment_functions.sql` | Raises unless the payer is the participant or acts for them | rewrite | `player_profiles` is now `players` / `player_details` |
 | `checkout_attempts` | `start_checkout` | `006_payment_functions.sql` | Creates a checkout attempt with one line per participant and holds their seats | rewrite | Prices each participant from `tournament_entry_fees` and checks the tier's conditions; refuses a total above the one the payer was shown (`PRICE_CHANGED`). Judges a national-rated tournament on the rating of its `venue_country` (#1247) |
 | `checkout_attempts` | `guard_registration_paused` | – | Trigger: refuses a new attempt while a cancellation request is pending | new | Added in #1186. Fires while `start_checkout` holds the tournament's lock |
-| `checkout_attempts` | `settle_checkout_attempt` | `006_payment_functions.sql` | Settles a checkout attempt from CHIP's answer, confirming or cancelling its registrations | rewrite | Books the paid purchase as one `checkout` entry on `ledger`; on a cancelled tournament, queues each refund with its line (`refunds.payment_id`) instead of an amount |
+| `checkout_attempts` | `settle_checkout_attempt` | `006_payment_functions.sql` | Settles a checkout attempt from CHIP's answer, confirming or cancelling its registrations | rewrite | Books the paid purchase as one `checkout` entry on `ledger`; on a cancelled tournament, queues each refund with its line (`refunds.payment_id`) instead of an amount. Takes CHIP's fee since #1283 |
 | `checkout_attempts` | `expire_stale_pending_payments` | `006_payment_functions.sql` | Cancels pending registrations whose checkout hold has lapsed | keep | Reads `registrations` (`id`, `player_id`, `tournament_id`, `status`, `cancelled_at`, `cancellation_reason`, `current_payment_id`), `checkout_attempts` (`id`, `due_at`) and `payments` (`id`, `registration_id`, `checkout_attempt_id`), and every column it uses stays |
 | `payments` | `compute_registration_amounts` | `006_payment_functions.sql` | An entry's gross, commission and organizer share | rewrite | Commission is `max(min_cents, floor(amount × rate / 100))`, and a free entry pays nothing |
 | `chargebacks` | `record_chargeback` | `006_payment_functions.sql` | Records a CHIP chargeback (#916) | rewrite | Books a `chargeback` entry on `ledger` per line covered, instead of `payments` rows |
@@ -1993,11 +2028,11 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `refunds` | `refund_fire_due` | `006_payment_functions.sql` | Whether an unsettled refund may be sent to CHIP again | keep | Compares its arguments with the clock; the re-fire rule stays |
 | `refunds` | `claim_refund_fire` | `006_payment_functions.sql` | Locks and stamps a refund right before it is sent to CHIP | rewrite | Reads the CHIP purchase and the amount from the refund's own line (`refunds.payment_id`), not through `registrations.current_payment_id`; already-refunded is the sum of `refund` entries on `ledger` for the purchase's lines. Works on `checkout_refunds` since #1258 |
 | `refunds` | `list_stuck_refunds` | `006_payment_functions.sql` | Owed refunds due a re-fire, for the admin page | rewrite | `player_profiles` is now `players` / `player_details`; `payments` loses `user_id` and `status`; `type` moves from `payments` to `ledger`; `refunds` loses `refund_amount_cents` and `requested_at`. Works on `checkout_refunds` since #1258 |
-| `refunds` | `settle_refund` | `006_payment_functions.sql` | Settles a refund from CHIP's answer | rewrite | Books a `refund` entry on `ledger` against the refund's line (`refunds.payment_id`) instead of a `payments` row. Works on `checkout_refunds` since #1258 |
+| `refunds` | `settle_refund` | `006_payment_functions.sql` | Settles a refund from CHIP's answer | rewrite | Books a `refund` entry on `ledger` against the refund's line (`refunds.payment_id`) instead of a `payments` row. Works on `checkout_refunds` since #1258, and takes CHIP's fee since #1283 |
 | `refunds` | `refund_summary_lines` | – | The refund lines whose outcome isn't final to their payer yet | new | Added in #1251; service role only |
 | `refunds` | `list_due_refund_summaries` | – | The payers and tournaments with a refund email to send now (refund cron) | new | Added in #1251; service role only |
 | `refunds` | `claim_refund_summary` | – | Records a payer's due refund email in `refund_notices` and returns its lines | new | Added in #1251; service role only |
-| `refunds` | `record_out_of_band_refund` | `006_payment_functions.sql` | Records a refund made in the CHIP dashboard (#498) | rewrite | Queues each refund with its line (`refunds.payment_id`) and books a `refund` entry on `ledger` against it instead of a `payments` row. Works on `checkout_refunds` since #1258 |
+| `refunds` | `record_out_of_band_refund` | `006_payment_functions.sql` | Records a refund made in the CHIP dashboard (#498) | rewrite | Queues each refund with its line (`refunds.payment_id`) and books a `refund` entry on `ledger` against it instead of a `payments` row. Works on `checkout_refunds` since #1258, and takes CHIP's fee since #1283 |
 | `refunds` | `check_refund_line` | – | Constraint trigger (`trg_refunds_line`): a refund's line was paid for and charged something | new | |
 | `refunds` | `refundable_cents` | – | What is left of a paid line to refund | new | Added in #1281; service role only |
 | `refunds` | `check_refund_amount` | – | Trigger (`trg_refunds_amount`): fills in and caps a refund's amount | new | Added in #1281. Locks the checkout |
@@ -2018,7 +2053,8 @@ Every index in `002_indexes.sql`, in file order, and what happens to it:
 | `payouts` | `check_payout_early_request` | – | Constraint trigger (`trg_payouts_early_request`): an early payout's request is approved, and the transfer is no more than the amount requested | new | The rule spans `payouts` and `early_payout_requests` |
 | `payouts` | `queue_payout` | `006_payment_functions.sql` | Creates the payout row that reserves the money before it is sent | rewrite | Queues the automatic payout (`early_payout_request_id` NULL), or the retry of a failed early payout under its request (re-running `early_payout_problem` and the cap, at most the request's amount); checks `platform.manage`, now `platform.payout.queue`; calls `assert_global_permission`, the new name of `assert_platform_permission` |
 | `payouts` | `claim_payout_send` | `006_payment_functions.sql` | Re-checks the blocks and marks a payout processing right before it is sent | rewrite | `payouts` loses `approval` |
-| `payouts` | `settle_payout` | `006_payment_functions.sql` | Settles a payout from CHIP Send's answer | rewrite | Books a `payout` entry on `ledger` for CHIP's settled amount instead of an `organizer_payout` `payments` row and `settled_amount_cents` |
+| `payouts` | `settle_payout` | `006_payment_functions.sql` | Settles a payout from CHIP Send's answer | rewrite | Books a `payout` entry on `ledger` for CHIP's settled amount instead of an `organizer_payout` `payments` row and `settled_amount_cents`. Lists CHIP's fee as pending since #1283 |
+| `ledger` | `record_gateway_fee` | `533_gateway_fees.sql` | Books CHIP's fee for one source once, or keeps it in `pending_gateway_fees` until it is known | new | Added in #1283. Server-only |
 | `payouts` | `list_organization_payout_overview` | `006_payment_functions.sql` | Each tournament's payout position for one organization | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payouts` loses `recipient_organization_id`, `kind` and `approval`; `request_seq` moves from `payouts` to `early_payout_requests`; enum value `'early'` is gone |
 | `payouts` | `list_admin_payout_candidates` | `006_payment_functions.sql` | Tournaments an admin could pay out by hand, with what is in the way | rewrite | `beneficiary_organization_id` and `beneficiary_accepted_at` move from `tournaments` to `tournament_details`; `payouts` loses `recipient_organization_id` and `kind`; enum value `'automatic'` is gone |
 | `payouts` | `payout_failures_in_a_row` | – | How many automatic payouts of a tournament have failed in a row at one bank account | new | – |
@@ -2209,6 +2245,7 @@ Row level security is enabled on every table. Tables that are kept or renamed ge
 | `chargebacks` | keep | The table stays |
 | `refunds` | keep | The table stays |
 | `checkout_refunds` | new | Added in #1258 |
+| `pending_gateway_fees` | new | Added in #1283 |
 | `tournament_reschedule_choices` → `tournament_reschedule_responses` | rewrite | Enabled on `tournament_reschedule_responses` |
 | `send_budget_requests` | new | New table |
 | `payouts` → `payouts` / `early_payout_requests` | keep | The table stays; `early_payout_requests` is a new table and gets it too |
@@ -2324,6 +2361,7 @@ Every policy once the rewrite is done, by table in table order, with what happen
 | `refunds` | private | Org refund managers can view tournament refunds | SELECT | `owner`, `admin` (`refund.read`) | rewrite | Checks `refund.manage`, now `refund.read` |
 | `refunds` | private | Platform admins can view refunds | SELECT | `platform_admin` (`platform.refund.read`) | rewrite | Checks `platform.manage`, now `platform.refund.read` |
 | `checkout_refunds` | private | Viewers of a refund can view its checkout refund | SELECT | whoever can read one of its `refunds` | new | Added in #1258 |
+| `pending_gateway_fees` | private | Platform admins can view the fees not known yet | SELECT | `platform_admin` (`platform.payment.read`) | new | Added in #1283 |
 | `tournament_reschedule_responses` | private | Players can view reschedule choices of own registrations | SELECT | the player, guardian or helper (`can_act_for`) | rewrite | `tournament_reschedule_choices` is now `tournament_reschedule_responses` |
 | `tournament_reschedule_responses` | private | Platform admins can view reschedule choices | SELECT | `platform_admin` (`platform.tournament_reschedule.read`) | rewrite | `tournament_reschedule_choices` is now `tournament_reschedule_responses`; checks `platform.manage`, now `platform.tournament_reschedule.read` |
 | `tournament_reschedule_responses` | private | Org members can view reschedule choices | SELECT | `owner`, `admin` (`registration.read`) | new | Added in #966: the manage page counts the answers |

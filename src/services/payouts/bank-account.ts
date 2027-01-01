@@ -10,6 +10,7 @@ import {
   recipientLocale,
   type EmailRecipient,
 } from "@/services/email/recipients";
+import { recordVerificationFee } from "@/services/gateway-fees/record";
 import { afterResponse } from "@/lib/http/after-response";
 import { BANK_REGISTRATION_GRACE_MINUTES, PAYOUT_CONCURRENCY } from "./constants";
 import { holderNamesMatch } from "./holder-name";
@@ -356,15 +357,17 @@ async function registerBankAccount(
     }
 
     if (chipAccount.id !== row.chip_bank_account_id) {
-      const { error: updateError } = await supabaseAdmin
-        .from(table)
-        .update({ chip_bank_account_id: chipAccount.id })
-        .eq("id", row.id);
-      if (updateError) {
+      const { error: recordError } = await supabaseAdmin.rpc(
+        "record_bank_account_registration",
+        { p_bank_account_id: row.id, p_chip_bank_account_id: chipAccount.id },
+      );
+      if (recordError) {
         console.error(
           `Bank account ${bankAccountId}: failed to persist chip_bank_account_id ${chipAccount.id}`,
-          updateError.message,
+          recordError.message,
         );
+      } else {
+        await recordVerificationFee(row.id, chipAccount.id);
       }
     }
 

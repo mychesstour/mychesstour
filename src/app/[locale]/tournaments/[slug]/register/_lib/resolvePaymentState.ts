@@ -1,5 +1,9 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
-import { chipOutcome, getChipPurchase } from "@/services/chip/chip";
+import {
+  chipFeeCents,
+  chipOutcome,
+  getChipPurchase,
+} from "@/services/chip/chip";
 import type { RegistrationRow } from "../types";
 import { followUpCheckoutSettlement } from "@/services/checkout/follow-up";
 import { runWithAuditContext } from "@/services/supabase/audit-context";
@@ -59,6 +63,7 @@ async function reconcileAttempt(
       paid: true,
       amountCents,
       paymentMethod: purchase.transaction_data?.payment_method ?? null,
+      gatewayFeeCents: chipFeeCents(purchase.payment),
     });
     if ("error" in settled || settled.result.amount_mismatch) {
       return "unsettled";

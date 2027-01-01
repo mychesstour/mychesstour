@@ -455,7 +455,13 @@ describe("checkout — one player", () => {
     expect(res.status).toBe(201);
     expect(mockCreateChipPurchase).not.toHaveBeenCalled();
     expect(rpcCalls("settle_checkout_attempt")).toEqual([
-      { p_checkout_attempt_id: ATTEMPT_ID, p_paid: true, p_amount_cents: 0, p_payment_method: "free" },
+      {
+        p_checkout_attempt_id: ATTEMPT_ID,
+        p_paid: true,
+        p_amount_cents: 0,
+        p_payment_method: "free",
+        p_gateway_fee_cents: null,
+      },
     ]);
     expect(json.data.redirect_url).toBe(`/en/tournaments/${SLUG}/register/success?checkout=${ATTEMPT_ID}`);
     expect(mockNotifyConfirmed.mock.calls).toEqual([[[`reg-${ME}`]]]);

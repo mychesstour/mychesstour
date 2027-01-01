@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import { normalizePublicKey } from "@/services/chip/public-key";
 import {
+  chipFeeCents,
   chipOutcome,
   chipRefundOutcome,
   isChipRefundEvent,
@@ -44,7 +45,7 @@ interface ChipCallbackPayload {
   // recorded on the payment at settlement.
   transaction_data?: { payment_method?: string };
   related_to?: unknown;
-  payment?: { amount?: number } | null;
+  payment?: { amount?: number; fee_amount?: number } | null;
 }
 
 function extractRelatedPurchaseId(relatedTo: unknown): string | null {
@@ -81,6 +82,7 @@ async function handleOutOfBandRefund(
     originalPurchaseId,
     chipRefundId,
     payload.payment?.amount ?? null,
+    chipFeeCents(payload.payment),
   );
   if ("error" in result) {
     return internalErrorResponse(
@@ -221,6 +223,7 @@ async function handleRefundEvent(
     p_checkout_refund_id: checkoutRefundId,
     p_chip_refund_id: chipRefundId,
     p_paid: paid,
+    p_gateway_fee_cents: paid ? chipFeeCents(payload.payment) : null,
   });
   if (rpcErr) {
     return internalErrorResponse(
@@ -348,6 +351,7 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
     paid,
     amountCents: payload.purchase?.total ?? null,
     paymentMethod: payload.transaction_data?.payment_method ?? null,
+    gatewayFeeCents: chipFeeCents(payload.payment),
   });
   if ("error" in settled) {
     return internalErrorResponse(

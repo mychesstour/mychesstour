@@ -339,14 +339,14 @@ isOneToOne: false
                   ]
                 },"ledger": {
                   Row: {
-                    "amount_cents": number,"chargeback_id": number | null,"checkout_attempt_id": string | null,"created_at": string,"currency": string,"id": number,"manual_reference": string | null,"organization_id": string,"payment_id": number | null,"payout_id": string | null,"platform_fee_cents": number | null,"refund_id": number | null,"tournament_id": string,"type": Database["public"]['Enums']["ledger_entry_type"]
+                    "amount_cents": number,"chargeback_id": number | null,"checkout_attempt_id": string | null,"checkout_refund_id": number | null,"created_at": string,"currency": string,"gateway_bank_account_id": number | null,"id": number,"manual_reference": string | null,"organization_bank_account_id": string | null,"organization_id": string,"payment_id": number | null,"payout_id": string | null,"platform_fee_cents": number | null,"refund_id": number | null,"tournament_id": string | null,"type": Database["public"]['Enums']["ledger_entry_type"]
                   }
                   ComputedFields: never
                   Insert: {
-                    "amount_cents": number,"chargeback_id"?: number | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"id"?: never,"manual_reference"?: string | null,"organization_id": string,"payment_id"?: number | null,"payout_id"?: string | null,"platform_fee_cents"?: number | null,"refund_id"?: number | null,"tournament_id": string,"type": Database["public"]['Enums']["ledger_entry_type"]
+                    "amount_cents": number,"chargeback_id"?: number | null,"checkout_attempt_id"?: string | null,"checkout_refund_id"?: number | null,"created_at"?: string,"currency"?: string,"gateway_bank_account_id"?: number | null,"id"?: never,"manual_reference"?: string | null,"organization_bank_account_id"?: string | null,"organization_id": string,"payment_id"?: number | null,"payout_id"?: string | null,"platform_fee_cents"?: number | null,"refund_id"?: number | null,"tournament_id"?: string | null,"type": Database["public"]['Enums']["ledger_entry_type"]
                   }
                   Update: {
-                    "amount_cents"?: number,"chargeback_id"?: number | null,"checkout_attempt_id"?: string | null,"created_at"?: string,"currency"?: string,"id"?: never,"manual_reference"?: string | null,"organization_id"?: string,"payment_id"?: number | null,"payout_id"?: string | null,"platform_fee_cents"?: number | null,"refund_id"?: number | null,"tournament_id"?: string,"type"?: Database["public"]['Enums']["ledger_entry_type"]
+                    "amount_cents"?: number,"chargeback_id"?: number | null,"checkout_attempt_id"?: string | null,"checkout_refund_id"?: number | null,"created_at"?: string,"currency"?: string,"gateway_bank_account_id"?: number | null,"id"?: never,"manual_reference"?: string | null,"organization_bank_account_id"?: string | null,"organization_id"?: string,"payment_id"?: number | null,"payout_id"?: string | null,"platform_fee_cents"?: number | null,"refund_id"?: number | null,"tournament_id"?: string | null,"type"?: Database["public"]['Enums']["ledger_entry_type"]
                   }
                   Relationships: [
                     {
@@ -361,6 +361,18 @@ isOneToOne: false
 isOneToOne: false
       referencedRelation: "checkout_attempts"
       referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ledger_checkout_refund_id_fkey"
+      columns: ["checkout_refund_id"]
+isOneToOne: false
+      referencedRelation: "checkout_refunds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ledger_organization_bank_account_id_organization_id_fkey"
+      columns: ["organization_bank_account_id","organization_id"]
+isOneToOne: false
+      referencedRelation: "organization_bank_accounts"
+      referencedColumns: ["id","organization_id"]
     },{
       foreignKeyName: "ledger_organization_id_fkey"
       columns: ["organization_id"]
@@ -814,6 +826,44 @@ isOneToOne: false
       columns: ["tournament_id"]
 isOneToOne: false
       referencedRelation: "tournaments"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"pending_gateway_fees": {
+                  Row: {
+                    "checkout_attempt_id": string | null,"checkout_refund_id": number | null,"created_at": string,"gateway_bank_account_id": number | null,"id": number,"last_answer_cents": number | null,"last_asked_at": string | null,"organization_bank_account_id": string | null,"payout_id": string | null
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "checkout_attempt_id"?: string | null,"checkout_refund_id"?: number | null,"created_at"?: string,"gateway_bank_account_id"?: number | null,"id"?: never,"last_answer_cents"?: number | null,"last_asked_at"?: string | null,"organization_bank_account_id"?: string | null,"payout_id"?: string | null
+                  }
+                  Update: {
+                    "checkout_attempt_id"?: string | null,"checkout_refund_id"?: number | null,"created_at"?: string,"gateway_bank_account_id"?: number | null,"id"?: never,"last_answer_cents"?: number | null,"last_asked_at"?: string | null,"organization_bank_account_id"?: string | null,"payout_id"?: string | null
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "pending_gateway_fees_checkout_attempt_id_fkey"
+      columns: ["checkout_attempt_id"]
+isOneToOne: false
+      referencedRelation: "checkout_attempts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pending_gateway_fees_checkout_refund_id_fkey"
+      columns: ["checkout_refund_id"]
+isOneToOne: false
+      referencedRelation: "checkout_refunds"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pending_gateway_fees_organization_bank_account_id_fkey"
+      columns: ["organization_bank_account_id"]
+isOneToOne: false
+      referencedRelation: "organization_bank_accounts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "pending_gateway_fees_payout_id_fkey"
+      columns: ["payout_id"]
+isOneToOne: false
+      referencedRelation: "payouts"
       referencedColumns: ["id"]
     }
                   ]
@@ -2052,14 +2102,20 @@ isOneToOne: false
 "queue_payout":
 { Args: { "p_amount_cents": number,"p_early_payout_request_id"?: number,"p_requested_by": string,"p_tournament_id": string }; Returns: string
                            },
+"record_bank_account_registration":
+{ Args: { "p_bank_account_id": string,"p_chip_bank_account_id": number }; Returns: undefined
+                           },
 "record_chargeback":
 { Args: { "p_amount_cents": number,"p_chip_payment_id": string,"p_chip_purchase_id": string,"p_payment_method"?: string }; Returns: Json
                            },
 "record_chargeback_reversal":
 { Args: { "p_chip_payment_id": string,"p_chip_purchase_id": string }; Returns: Json
                            },
+"record_gateway_fee":
+{ Args: { "p_checkout_attempt_id"?: string,"p_checkout_refund_id"?: number,"p_fee_cents": number,"p_final"?: boolean,"p_gateway_bank_account_id"?: number,"p_organization_bank_account_id"?: string,"p_payout_id"?: string }; Returns: string
+                           },
 "record_out_of_band_refund":
-{ Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string }; Returns: Json
+{ Args: { "p_amount_cents": number,"p_chip_purchase_id": string,"p_chip_refund_id": string,"p_gateway_fee_cents"?: number }; Returns: Json
                            },
 "record_payout_adjustment":
 { Args: { "p_admin_id": string,"p_amount_cents": number,"p_reference": string,"p_tournament_id": string }; Returns: Json
@@ -2083,7 +2139,7 @@ isOneToOne: false
 { Args: { "p_last_fired_at": string,"p_min_age": string }; Returns: boolean
                            },
 "refund_part_of_fee":
-{ Args: { "p_admin_id": string,"p_amount_cents": number,"p_note": string,"p_registration_ids": string[],"p_tournament_id": string }; Returns: Json
+{ Args: { "p_admin_id": string,"p_amount_cents": number,"p_note": string,"p_registration_ids": (string)[],"p_tournament_id": string }; Returns: Json
                            },
 "refund_summary_lines":
 { Args: Record<PropertyKey, never>; Returns: {
@@ -2210,13 +2266,13 @@ isOneToOne: false
 { Args: { "p_bank_account_id": string,"p_bank_holder_name"?: string,"p_chip_bank_account_id": number,"p_name_matched"?: boolean,"p_reason"?: string,"p_verified": boolean }; Returns: Json
                            },
 "settle_checkout_attempt":
-{ Args: { "p_amount_cents"?: number,"p_checkout_attempt_id": string,"p_paid": boolean,"p_payment_method"?: string }; Returns: Json
+{ Args: { "p_amount_cents"?: number,"p_checkout_attempt_id": string,"p_gateway_fee_cents"?: number,"p_paid": boolean,"p_payment_method"?: string }; Returns: Json
                            },
 "settle_payout":
 { Args: { "p_amount_cents"?: number,"p_chip_send_instruction_id": number,"p_failure_reason"?: string,"p_paid": boolean,"p_payout_id": string,"p_receipt_url"?: string }; Returns: Json
                            },
 "settle_refund":
-{ Args: { "p_checkout_refund_id": number,"p_chip_refund_id": string,"p_paid": boolean }; Returns: Json
+{ Args: { "p_checkout_refund_id": number,"p_chip_refund_id": string,"p_gateway_fee_cents"?: number,"p_paid": boolean }; Returns: Json
                            },
 "start_account_handover":
 { Args: { "p_dependent_player_id": string,"p_email": string,"p_guardian_user_id": string,"p_token_hash": string }; Returns: Json
