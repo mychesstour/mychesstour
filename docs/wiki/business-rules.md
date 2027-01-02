@@ -107,6 +107,7 @@ See [ADR 0028](../adr/0028-a-fide-id-must-carry-the-players-name.md), [ADR 0040]
 - An unconfirmed ID can be corrected or removed, and stays until then. A confirmed one can't be changed.
 - Organizers see which of their participants have an unconfirmed ID. The starting rank shows it too, as Unrated (#1310), but the public profile leaves it out. It never carries a rating or title.
 - In the starting rank, a player with an ID but no rating is "Unrated". The ID and rating are blank only for a player with no ID.
+- Each name in the starting rank links to that player's public profile, at `/players/[playerId]`, dependents included (#1231). Anyone with the address can open a profile. It stays out of search engines.
 
 **MCT ID (#1260)**
 

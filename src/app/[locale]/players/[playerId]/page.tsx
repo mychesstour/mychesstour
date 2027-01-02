@@ -1,11 +1,11 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
+import PublicProfile from "@/app/[locale]/profile/_components/PublicProfile";
+import { getPublicProfile } from "@/app/[locale]/profile/_data/getPublicProfile";
 import NavBar from "@/components/NavBar";
 import { NOINDEX } from "@/lib/seo/indexing";
 import { getAppPlayerId } from "@/services/supabase/permission";
-import PublicProfile from "../_components/PublicProfile";
-import { getPublicProfile } from "../_data/getPublicProfile";
 
 export async function generateMetadata({
   params,

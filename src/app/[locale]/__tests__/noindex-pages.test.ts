@@ -18,7 +18,7 @@ vi.mock("@/app/[locale]/profile/_data/getPublicProfile", () => ({
 
 import { metadata as authMetadata } from "../auth/layout";
 import { metadata as registerMetadata } from "../tournaments/[slug]/register/layout";
-import { generateMetadata as profileMetadata } from "../profile/[playerId]/page";
+import { generateMetadata as profileMetadata } from "../players/[playerId]/page";
 import { generateMetadata as archiveMetadata } from "../tournaments/archived/page";
 
 const APP = join(process.cwd(), "src", "app", "[locale]");

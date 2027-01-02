@@ -259,7 +259,7 @@ describe("WhatsNew", () => {
 
     it("shows nothing there, and shows on the next page", async () => {
       window.localStorage.setItem(LAST_SEEN_KEY, "v0.10.0-alpha");
-      mockPathname.current = "/profile/unknown";
+      mockPathname.current = "/players/unknown";
       const { rerender } = render(app(true));
       await new Promise((resolve) => setTimeout(resolve, 0));
       expect(dialog()).toBeNull();
@@ -272,7 +272,7 @@ describe("WhatsNew", () => {
 
     it("hides if the page turns out to be missing after it opened", async () => {
       window.localStorage.setItem(LAST_SEEN_KEY, "v0.10.0-alpha");
-      mockPathname.current = "/profile/unknown";
+      mockPathname.current = "/players/unknown";
       const { rerender } = render(app(false));
       await screen.findByRole("dialog");
 
