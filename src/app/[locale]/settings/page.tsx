@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
 import { profileClaimRequestedAt } from "@/services/profile-claims/requested-at";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -44,11 +43,8 @@ export default async function SettingsPage() {
   }
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <PlayerDashboardShell>
-        <ProfileClient profile={profile} claimRequestedAt={claimRequestedAt} />
-      </PlayerDashboardShell>
-    </div>
+    <PlayerDashboardShell>
+      <ProfileClient profile={profile} claimRequestedAt={claimRequestedAt} />
+    </PlayerDashboardShell>
   );
 }

@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
-import NavBar from "@/components/NavBar";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
 import { getAuthClaims } from "@/services/supabase/permission";
 import DependentsManager from "./_components/DependentsManager";
@@ -28,19 +27,16 @@ export default async function DependentsPage() {
   const t = await getTranslations("Dependents");
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <PlayerDashboardShell>
-        <div className="mx-auto max-w-2xl px-6 py-8">
-          <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-            {t("heading")}
-          </h1>
-          <p className="font-lato text-text-secondary mt-2 mb-6 text-sm">
-            {t("intro")}
-          </p>
-          <DependentsManager />
-        </div>
-      </PlayerDashboardShell>
-    </div>
+    <PlayerDashboardShell>
+      <div className="max-w-3xl px-4 py-6 lg:px-6">
+        <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
+          {t("heading")}
+        </h1>
+        <p className="font-lato text-text-secondary mt-2 mb-6 text-sm">
+          {t("intro")}
+        </p>
+        <DependentsManager />
+      </div>
+    </PlayerDashboardShell>
   );
 }

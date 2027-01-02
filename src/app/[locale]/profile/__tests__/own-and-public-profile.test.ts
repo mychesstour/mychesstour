@@ -15,7 +15,6 @@ const { player, eq, select, getAppPlayerId, redirect } = vi.hoisted(() => ({
 
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("@/i18n/server", () => ({ localePath: async (p: string) => p }));
-vi.mock("@/components/NavBar", () => ({ default: () => null }));
 vi.mock("@/app/[locale]/my/_components/PlayerDashboardShell", () => ({
   default: () => null,
 }));

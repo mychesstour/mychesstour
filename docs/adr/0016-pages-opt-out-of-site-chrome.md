@@ -14,6 +14,11 @@
 - Update (2027-01-02): the admin console doesn't show the site navbar any more
   (#1316). Its layout renders `AdminShell`, a sidebar with every admin section
   and a link back to the site, so an admin page renders only its own content.
+- Update (2027-01-02): the signed-in player pages (`/my`, `/profile` and
+  `/settings`) show neither the navbar nor the footer (#1320). Their shell and
+  `AdminShell` are both `DashboardShell` (`src/components/DashboardShell.tsx`),
+  which marks itself with `data-no-footer`. Its sidebar is as tall as the
+  screen, so a footer would end up beside it.
 
 ## Context
 

@@ -31,7 +31,6 @@ vi.mock("next/navigation", () => ({
     throw new Error("redirect");
   }),
 }));
-vi.mock("@/components/NavBar", () => ({ default: () => null }));
 vi.mock("@/services/supabase/permission", () => ({
   getAuthClaims: mockGetAuthClaims,
 }));
