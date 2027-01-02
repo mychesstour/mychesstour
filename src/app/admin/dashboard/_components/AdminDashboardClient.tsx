@@ -1,12 +1,5 @@
 import Link from "next/link";
-import {
-  Card,
-  CardAction,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import SectionCard from "@/components/SectionCard";
 import { Button } from "@/components/ui/button";
 import {
   Table,
@@ -62,41 +55,6 @@ function formatDate(instant: string): string {
     year: "numeric",
     timeZone: "Asia/Kuala_Lumpur",
   });
-}
-
-function SectionCard({
-  label,
-  value,
-  detail,
-  href,
-}: {
-  label: string;
-  value: string;
-  detail: string;
-  href?: string;
-}) {
-  return (
-    <Card className="from-primary/5 to-card @container/card bg-gradient-to-t shadow-xs">
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-        <CardTitle className="text-text-primary text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
-          {value}
-        </CardTitle>
-        {href && (
-          <CardAction>
-            <Button variant="outline" size="xs" asChild>
-              <Link href={href} aria-label={`View ${label.toLowerCase()}`}>
-                View
-              </Link>
-            </Button>
-          </CardAction>
-        )}
-      </CardHeader>
-      <CardFooter className="text-muted-foreground text-sm">
-        {detail}
-      </CardFooter>
-    </Card>
-  );
 }
 
 function Section({
@@ -222,13 +180,21 @@ export default function AdminDashboardClient({
             label="Tournaments"
             value={formatCount(tournaments.total)}
             detail={`${tournaments.published} published · ${tournaments.draft} draft · ${tournaments.cancelled} cancelled`}
-            href="/admin/tournaments"
+            link={{
+              href: "/admin/tournaments",
+              text: "View",
+              label: "View tournaments",
+            }}
           />
           <SectionCard
             label="Organizations"
             value={formatCount(organizations.total)}
             detail={`${organizations.approved} approved · ${organizations.pending} pending · ${organizations.rejected} rejected`}
-            href="/admin/applications"
+            link={{
+              href: "/admin/applications",
+              text: "View",
+              label: "View organizations",
+            }}
           />
         </div>
       </div>
