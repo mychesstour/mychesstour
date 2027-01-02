@@ -39,6 +39,7 @@ See [authentication-flow.md](./authentication-flow.md).
 ## Identity
 
 - One person has one player record, checked by MyKad, MyKid or passport number. A number already in use is refused, without saying whose it is.
+- A name is saved with normal capitals, at signup and when adding a dependent: `magnus CARLSEN` becomes `Magnus Carlsen`. Capitals typed on purpose, as in `McDonald`, are kept (#1313).
 - The document, a gender and a nationality are required when adding a dependent. An account holder can add theirs in Settings, or when they first register.
 - It can be set once. Support corrects a mistake.
 - The full number is never stored: we keep a scrambled form and the last 4 characters. No copy of the document is asked for.

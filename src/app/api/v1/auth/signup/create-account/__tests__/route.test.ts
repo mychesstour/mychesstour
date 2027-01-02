@@ -274,6 +274,17 @@ describe("POST /api/v1/auth/signup/create-account", () => {
     expect(metadata).not.toHaveProperty("adult_confirmed");
   });
 
+  it("saves the name with normal capitals", async () => {
+    await POST(
+      makeRequest({ ...validBody, firstName: " magnus ", lastName: "CARLSEN" }),
+    );
+
+    expect(mockCreateUser.mock.calls[0][0].user_metadata).toMatchObject({
+      first_name: "Magnus",
+      last_name: "Carlsen",
+    });
+  });
+
   // --- Per-IP rate limiting (anti-enumeration) ------------------------------
 
   it("returns 429 once the per-IP attempt limit is exceeded", async () => {

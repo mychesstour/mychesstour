@@ -10,6 +10,7 @@ import {
   validateEmail,
 } from "@/services/auth/auth-validation";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
+import { normalizePersonName } from "@/lib/profile/person-name";
 import { requestLocale } from "@/i18n/request-locale";
 import { translatorFor } from "@/i18n/translator";
 import {
@@ -252,8 +253,8 @@ async function handlePost(request: NextRequest) {
       password,
       email_confirm: true,
       user_metadata: {
-        first_name: firstName,
-        last_name: lastName,
+        first_name: normalizePersonName(firstName),
+        last_name: normalizePersonName(lastName),
         date_of_birth: dob,
         locale: apiLocale(),
       },
