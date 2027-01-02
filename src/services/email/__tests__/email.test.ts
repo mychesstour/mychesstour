@@ -769,6 +769,21 @@ describe("sendAdminPayoutAlertEmail", () => {
     expect(sent().html).toContain("/admin/payouts|View Payouts");
   });
 
+  it.each([
+    ["application_submitted", "Organizer application to review"],
+    ["application_resubmitted", "Organizer application sent again"],
+  ] as const)("renders an %s alert", async (alert, subject) => {
+    await sendAdminPayoutAlertEmail("admin@example.com", {
+      alert,
+      recipientName: "Hafiz",
+      organizationName: "Knights & Co",
+      path: "/admin/applications/abc",
+    });
+    expect(sent().subject).toBe(subject);
+    expect(sent().html).toContain("Knights &amp; Co");
+    expect(sent().html).toContain("/admin/applications/abc|Review Application");
+  });
+
   it("renders a failed payout alert", async () => {
     await sendAdminPayoutAlertEmail("admin@example.com", {
       ...base,

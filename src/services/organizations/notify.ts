@@ -1,6 +1,7 @@
 import { supabaseAdmin } from "@/services/supabase/admin";
 import {
   type MemberInvitationRole,
+  sendAdminPayoutAlertEmail,
   sendInvitationResponseEmail,
   sendMemberInvitationEmail,
   sendOrganizerApplicationReviewEmail,
@@ -12,6 +13,7 @@ import {
   recipientLocale,
   sendToAll,
 } from "@/services/email/recipients";
+import { loadPlatformAdminRecipients } from "@/services/payouts/recipients";
 import { invitationUrl, personName } from "./invitations";
 import { latestApplication } from "./application";
 import { rejectedDocumentsDeletedAt } from "@/lib/organizations/document-retention";
@@ -19,6 +21,37 @@ import { translatorFor } from "@/i18n/translator";
 import type { Locale } from "@/i18n/locales";
 import { latestPlan, type PricingPlan } from "@/lib/reference/pricing-plan";
 import { loadCommissionTerms } from "@/services/commission/schedule";
+
+export async function notifyAdminsOfApplication(
+  organization: { id: string; name: string },
+  alert: "application_submitted" | "application_resubmitted",
+): Promise<void> {
+  try {
+    const recipients = await loadPlatformAdminRecipients(
+      "platform.org_application.review",
+    );
+    if (recipients.size === 0) {
+      throw new Error("no platform admin can review it");
+    }
+    await sendToAll(
+      recipients,
+      (r) =>
+        sendAdminPayoutAlertEmail(r.email, {
+          alert,
+          recipientName: r.name,
+          organizationName: organization.name,
+          detail: "The applicant can't create tournaments until it is approved.",
+          path: `/admin/applications/${organization.id}`,
+        }),
+      `application admin alert(s) for organization ${organization.id}`,
+    );
+  } catch (err) {
+    console.error(
+      `Admins weren't emailed about the application of organization ${organization.id}:`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
 
 export async function notifyApplicationReviewed(orgId: string): Promise<void> {
   try {

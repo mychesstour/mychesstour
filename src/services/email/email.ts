@@ -692,7 +692,9 @@ export type AdminPayoutAlert =
   | "cancellation_waiting"
   | "reschedule_requested"
   | "reschedule_waiting"
-  | "profile_claim_requested";
+  | "profile_claim_requested"
+  | "application_submitted"
+  | "application_resubmitted";
 
 const ADMIN_ALERTS: Record<
   AdminPayoutAlert,
@@ -822,6 +824,20 @@ const ADMIN_ALERTS: Record<
       "A player has asked to take over an old profile that has no account, and their details match it. Check that it is theirs, then approve or reject the claim.",
     subject: "Profile claim to review",
     ctaLabel: "Review Claim",
+  },
+  application_submitted: {
+    headline: "Organizer Application to Review",
+    intro:
+      "Someone has applied to become an organizer. Check the details and documents, then approve or reject the application.",
+    subject: "Organizer application to review",
+    ctaLabel: "Review Application",
+  },
+  application_resubmitted: {
+    headline: "Organizer Application Sent Again",
+    intro:
+      "An applicant has corrected a rejected application and sent it again. Check the changes, then approve or reject the application.",
+    subject: "Organizer application sent again",
+    ctaLabel: "Review Application",
   },
 };
 

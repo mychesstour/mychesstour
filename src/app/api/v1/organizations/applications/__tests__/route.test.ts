@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { appIdFor } from "@/test/identity";
+import { runAfterCallbacks } from "@/test/after";
 import { NextRequest } from "next/server";
 import { INTERNAL_ERROR_MESSAGE } from "@/lib/http/internal-error";
 
@@ -63,6 +64,11 @@ vi.mock("@/services/supabase/admin", () => ({
     rpc: mockRpc,
     storage: { from: vi.fn(() => ({ info: mockInfo })) },
   },
+}));
+
+const { mockNotify } = vi.hoisted(() => ({ mockNotify: vi.fn() }));
+vi.mock("@/services/organizations/notify", () => ({
+  notifyAdminsOfApplication: mockNotify,
 }));
 
 vi.mock("@/services/supabase/server", () => ({
@@ -739,6 +745,23 @@ describe("POST /api/v1/organizations/applications", () => {
   // -------------------------------------------------------------------------
 
   describe("creation", () => {
+    it("emails the admins after the response", async () => {
+      await POST(makePostRequest());
+      expect(mockNotify).not.toHaveBeenCalled();
+      await runAfterCallbacks();
+      expect(mockNotify.mock.calls).toEqual([
+        [{ id: ORG_ID, name: VALID_BODY.name }, "application_submitted"],
+      ]);
+    });
+
+    it("emails nobody when the application isn't created", async () => {
+      vi.spyOn(console, "error").mockImplementation(() => {});
+      mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+      await POST(makePostRequest());
+      await runAfterCallbacks();
+      expect(mockNotify).not.toHaveBeenCalled();
+    });
+
     it("returns 201 with the created organization on success", async () => {
       const res = await POST(makePostRequest());
       expect(res.status).toBe(201);
