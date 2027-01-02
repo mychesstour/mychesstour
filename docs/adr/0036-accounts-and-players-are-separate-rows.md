@@ -31,6 +31,9 @@
   (`0072_profile_claim_requests_functions.sql`) moves what the account's newer player holds
   onto the old one, deletes the newer one and sets `user_id` on the old one,
   so the older player id is the one that stays.
+- Update (2027-01-02): since #1231 a player's public profile is at
+  `/players/[playerId]`, and the starting rank links to it. `/profile` is only
+  the signed-in player's own.
 
 ## Context
 

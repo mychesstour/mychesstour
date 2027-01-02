@@ -94,9 +94,9 @@ describe("stripPathSecrets / publicPath", () => {
   });
 
   it("keeps record ids privately but masks them publicly", () => {
-    const path = "/profile/3f1c2a9e-1111-4222-8333-444455556666";
+    const path = "/players/3f1c2a9e-1111-4222-8333-444455556666";
     expect(stripPathSecrets(path)).toBe(path);
-    expect(publicPath(path)).toBe("/profile/[id]");
+    expect(publicPath(path)).toBe("/players/[id]");
   });
 });
 
@@ -146,9 +146,9 @@ describe("issueBody", () => {
   it("publishes the masked path", () => {
     const body = issueBody("x", null, {
       ...CONTEXT,
-      path: "/profile/3f1c2a9e-1111-4222-8333-444455556666",
+      path: "/players/3f1c2a9e-1111-4222-8333-444455556666",
     });
-    expect(body).toContain("| Page | `/profile/[id]` |");
+    expect(body).toContain("| Page | `/players/[id]` |");
     expect(body).not.toContain("3f1c2a9e");
   });
 });

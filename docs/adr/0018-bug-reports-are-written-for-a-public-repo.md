@@ -3,6 +3,8 @@
 - Status: Accepted
 - Date: 2026-11-21
 - Issue: #616, #675
+- Update (2027-01-02): a player's public profile is at `/players/<id>` since
+  #1231. The id is masked there as it was under `/profile/<id>`.
 
 ## Context
 
