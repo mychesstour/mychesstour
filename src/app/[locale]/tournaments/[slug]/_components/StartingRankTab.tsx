@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from "next-intl";
-import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
+import { CountryFlag } from "@/components/CountryFlag";
 import { countryByCode, countryName } from "@/lib/reference/countries";
 import type { StartingRankPlayer } from "../types";
 
@@ -156,8 +156,8 @@ export default function StartingRankTab({
                         className="inline-flex align-middle"
                         title={countryLabel}
                       >
-                        <CircleFlag
-                          countryCode={country.alpha2.toLowerCase()}
+                        <CountryFlag
+                          country={country.alpha2}
                           height={18}
                           className="size-5"
                           title={countryLabel}

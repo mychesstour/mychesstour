@@ -2,8 +2,8 @@ import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
 import { Card } from "@/components/ui/card";
-import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
+import { CountryFlag } from "@/components/CountryFlag";
 import { countryByCode, countryName } from "@/lib/reference/countries";
 import type { PublicPlayerProfile } from "@/app/[locale]/profile/types";
 
@@ -47,7 +47,6 @@ export default function PublicProfile({ profile, isOwner }: Props) {
   const fmt = (n: number | null | undefined) => (n != null ? n : "—");
 
   const country = countryByCode(profile.nationality);
-  const countryCode = country?.alpha2.toLowerCase();
   const countryLabel = countryName(country?.alpha2, locale) ?? undefined;
 
   return (
@@ -83,13 +82,13 @@ export default function PublicProfile({ profile, isOwner }: Props) {
                 </span>
               </span>
             )}
-            {country && countryCode && (
+            {country && (
               <span
                 className="ml-2 inline-flex items-center align-middle"
                 title={countryLabel}
               >
-                <CircleFlag
-                  countryCode={countryCode}
+                <CountryFlag
+                  country={country.alpha2}
                   height={18}
                   className="size-6"
                   title={countryLabel}

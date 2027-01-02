@@ -5,12 +5,12 @@
 // Adapted from https://shadcn-country-dropdown.vercel.app
 
 import * as React from "react";
-import { CircleFlag } from "react-circle-flags";
 import { CheckIcon, ChevronDown, Globe } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";
 import { countryOptions, type CountryOption } from "@/lib/reference/countries";
+import { CountryFlag } from "@/components/CountryFlag";
 import { Button } from "@/components/ui/button";
 import {
   Command,
@@ -91,8 +91,8 @@ export function CountryDropdown({
         >
           {selected ? (
             <span className="flex items-center gap-2 overflow-hidden">
-              <CircleFlag
-                countryCode={selected.alpha2.toLowerCase()}
+              <CountryFlag
+                country={selected.alpha2}
                 height={20}
                 className="size-5 shrink-0"
               />
@@ -127,8 +127,8 @@ export function CountryDropdown({
                   onSelect={() => handleSelect(country)}
                   className="gap-2"
                 >
-                  <CircleFlag
-                    countryCode={country.alpha2.toLowerCase()}
+                  <CountryFlag
+                    country={country.alpha2}
                     loading="lazy"
                     height={20}
                     className="size-5 shrink-0"
