@@ -2,7 +2,6 @@ import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import TournamentManageClient from "../_components/TournamentManageClient";
 import { getTournamentManageData } from "../_data/getTournamentManageData";
 import { hasOrgPermission } from "@/services/supabase/permission";
@@ -53,20 +52,17 @@ export default async function TournamentManagePage({
   const canCancel = await hasOrgPermission(orgId, "tournament.cancel");
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <TournamentManageClient
-        orgId={orgId}
-        tournament={tournament}
-        stats={stats}
-        participants={participants}
-        cancellationPending={cancellationPending}
-        canCancel={canCancel}
-        reschedule={reschedule}
-        hasPaidRegistration={hasPaidRegistration}
-        refunds={refunds}
-        chargebacks={chargebacks}
-      />
-    </div>
+    <TournamentManageClient
+      orgId={orgId}
+      tournament={tournament}
+      stats={stats}
+      participants={participants}
+      cancellationPending={cancellationPending}
+      canCancel={canCancel}
+      reschedule={reschedule}
+      hasPaidRegistration={hasPaidRegistration}
+      refunds={refunds}
+      chargebacks={chargebacks}
+    />
   );
 }

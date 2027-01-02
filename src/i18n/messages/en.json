@@ -1345,6 +1345,14 @@
     "metaDescription": "Manage your organization, tournaments, and registrations.",
     "subtitle": "Organizer Dashboard",
     "create": "+ Create",
+    "menu": {
+      "label": "Organization sections",
+      "dashboard": "Dashboard",
+      "tournaments": "Tournaments",
+      "payouts": "Payouts",
+      "members": "Members",
+      "settings": "Settings"
+    },
     "action": {
       "edit": "Edit",
       "manage": "Manage",

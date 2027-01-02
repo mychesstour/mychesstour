@@ -3,7 +3,6 @@ import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as getOrgTournament } from "@/app/api/v1/organizations/[orgId]/tournaments/[id]/route";
 import { callRoute } from "@/lib/http/call-route";
@@ -251,27 +250,24 @@ export default async function EditTournamentPage({
       : await loadCommissionTerms(await loadOrganizationPlan(orgId));
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <TournamentWizardProvider
+    <TournamentWizardProvider
+      orgId={orgId}
+      initialData={initialData}
+      storageKeySuffix={`edit-${id}`}
+      excludeId={id}
+      canNominate={canNominate}
+      editStage={editStage}
+      savedCapacity={tournament.max_participants}
+      commission={commission}
+    >
+      <WizardShell
         orgId={orgId}
-        initialData={initialData}
-        storageKeySuffix={`edit-${id}`}
-        excludeId={id}
-        canNominate={canNominate}
-        editStage={editStage}
-        savedCapacity={tournament.max_participants}
-        commission={commission}
-      >
-        <WizardShell
-          orgId={orgId}
-          orgName={orgName}
-          title={(await getTranslations("Wizard"))("editTitle")}
-          redirectPath={`/my/organizations/${orgId}/tournaments/${id}`}
-          mode="edit"
-          status={tournament.status}
-        />
-      </TournamentWizardProvider>
-    </div>
+        orgName={orgName}
+        title={(await getTranslations("Wizard"))("editTitle")}
+        redirectPath={`/my/organizations/${orgId}/tournaments/${id}`}
+        mode="edit"
+        status={tournament.status}
+      />
+    </TournamentWizardProvider>
   );
 }

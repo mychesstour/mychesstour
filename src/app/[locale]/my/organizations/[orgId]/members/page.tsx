@@ -2,7 +2,6 @@ import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import {
   getAuthClaims,
   hasOrgPermission,
@@ -101,17 +100,14 @@ export default async function OrganizerMembersPage({
   ]);
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <MembersClient
-        orgId={orgId}
-        orgName={data.orgName}
-        members={data.members}
-        invitations={data.invitations}
-        currentUserId={claims.id}
-        canInvite={canInvite}
-        canRemove={canRemove}
-      />
-    </div>
+    <MembersClient
+      orgId={orgId}
+      orgName={data.orgName}
+      members={data.members}
+      invitations={data.invitations}
+      currentUserId={claims.id}
+      canInvite={canInvite}
+      canRemove={canRemove}
+    />
   );
 }

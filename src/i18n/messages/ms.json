@@ -1345,6 +1345,14 @@
     "metaDescription": "Urus organisasi, kejohanan dan pendaftaran anda.",
     "subtitle": "Papan Pemuka Penganjur",
     "create": "+ Cipta",
+    "menu": {
+      "label": "Bahagian organisasi",
+      "dashboard": "Papan Pemuka",
+      "tournaments": "Kejohanan",
+      "payouts": "Pembayaran",
+      "members": "Ahli",
+      "settings": "Tetapan"
+    },
     "action": {
       "edit": "Sunting",
       "manage": "Urus",

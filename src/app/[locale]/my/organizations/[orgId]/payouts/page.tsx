@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { GET as getPayouts } from "@/app/api/v1/organizations/[orgId]/payouts/route";
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -39,10 +38,5 @@ export default async function OrganizationPayoutsPage({
 
   const json = (await res.json()) as { data: PayoutsData };
 
-  return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <PayoutsClient orgId={orgId} data={json.data} />
-    </div>
-  );
+  return <PayoutsClient orgId={orgId} data={json.data} />;
 }

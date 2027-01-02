@@ -19,6 +19,9 @@
   `AdminShell` are both `DashboardShell` (`src/components/DashboardShell.tsx`),
   which marks itself with `data-no-footer`. Its sidebar is as tall as the
   screen, so a footer would end up beside it.
+- Update (2027-01-02): every page under `/my/organizations/[orgId]` uses the
+  same shell (#1321), from the layout in that folder. An organization's
+  application pages (`/my/organizations/applications`) keep the navbar.
 
 ## Context
 

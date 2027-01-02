@@ -2,7 +2,6 @@ import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { callRoute } from "@/lib/http/call-route";
 import { getAuthClaims, hasOrgPermission } from "@/services/supabase/permission";
@@ -62,15 +61,12 @@ export default async function CreateTournamentPage({
   const orgName = data!.organization.name;
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <TournamentWizardProvider
-        orgId={orgId}
-        canNominate={canNominate}
-        commission={commission}
-      >
-        <WizardShell orgId={orgId} orgName={orgName} />
-      </TournamentWizardProvider>
-    </div>
+    <TournamentWizardProvider
+      orgId={orgId}
+      canNominate={canNominate}
+      commission={commission}
+    >
+      <WizardShell orgId={orgId} orgName={orgName} />
+    </TournamentWizardProvider>
   );
 }

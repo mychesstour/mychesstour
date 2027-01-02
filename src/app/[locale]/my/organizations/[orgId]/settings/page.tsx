@@ -2,7 +2,6 @@ import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import OrgSettingsClient from "./_components/OrgSettingsClient";
@@ -142,26 +141,23 @@ export default async function OrganizationSettingsPage({
     : null;
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <OrgSettingsClient
-        organization={
-          {
-            ...profile,
-            past_tournament_refs: application?.past_tournament_refs ?? null,
-            entity_type: application?.entity_type ?? null,
-            registration_number: application?.registration_number ?? null,
-            agreement_version: latestAgreement(agreements)?.version ?? null,
-            avatar_url: avatarUrl(profile.avatar_path),
-          } as OrgProfile
-        }
-        bankAccount={bankAccount}
-        registeredName={
-          canManageBank ? (application?.registered_name ?? null) : null
-        }
-        canManageBank={canManageBank === true}
-        documents={(documents ?? []) as OrgDocumentSummary[]}
-      />
-    </div>
+    <OrgSettingsClient
+      organization={
+        {
+          ...profile,
+          past_tournament_refs: application?.past_tournament_refs ?? null,
+          entity_type: application?.entity_type ?? null,
+          registration_number: application?.registration_number ?? null,
+          agreement_version: latestAgreement(agreements)?.version ?? null,
+          avatar_url: avatarUrl(profile.avatar_path),
+        } as OrgProfile
+      }
+      bankAccount={bankAccount}
+      registeredName={
+        canManageBank ? (application?.registered_name ?? null) : null
+      }
+      canManageBank={canManageBank === true}
+      documents={(documents ?? []) as OrgDocumentSummary[]}
+    />
   );
 }
