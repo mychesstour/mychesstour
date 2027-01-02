@@ -320,7 +320,7 @@ async function loadTournamentManageData(
     const { data: refundRows, error: refundErr } = await supabase
       .from("refunds")
       .select(
-        "id, registration_id, amount_cents, reason, note, created_at, checkout_refund:checkout_refunds!checkout_refund_id(processed_at, failed_at), registration:registrations!refunds_registration_id_fkey!inner(tournament_id)",
+        "id, registration_id, amount_cents, reason, note, created_at, checkout_refund:checkout_refunds!checkout_refund_id(processed_at, failed_at), registration:registrations!refunds_registration_id_fkey!inner(tournament_id, player:players!player_id(first_name, last_name))",
       )
       .eq("registration.tournament_id", id)
       .order("created_at", { ascending: true });
@@ -328,12 +328,13 @@ async function loadTournamentManageData(
       return internalError(`failed to load refunds for ${id}`, refundErr);
     }
 
-    // A refunded registration stays confirmed, so its player is on the roster.
-    const names = new Map(participants.map((p) => [p.id, p.name]));
-    refunds = (refundRows ?? []).map((r) => ({
+    const rosterNames = new Map(participants.map((p) => [p.id, p.name]));
+    refunds = (refundRows ?? []).map(({ registration: { player }, ...r }) => ({
       id: r.id,
       registration_id: r.registration_id,
-      player_name: names.get(r.registration_id) ?? "Player",
+      player_name:
+        rosterNames.get(r.registration_id) ??
+        (player ? `${player.first_name} ${player.last_name}` : "Player"),
       amount_cents: r.amount_cents,
       state: refundState(r.checkout_refund),
       paid_twice: r.reason === "duplicate_payment",

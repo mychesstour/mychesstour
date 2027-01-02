@@ -42,7 +42,6 @@ Only the dates move. The venue country and state stay locked, because the countr
 
 ## Known limits
 
-- The organizer's refund list names a withdrawn player "Player", because names come from the roster, which leaves withdrawn registrations out.
 - Organizer Agreement §7/§10 and Terms §4 still describe refunds as cancellation-only. The legal text needs rewording separately.
 
 ## Files

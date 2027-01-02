@@ -354,7 +354,8 @@ describe("refunds", () => {
       data: [
         {
           id: REG_ID,
-          user_id: USER_ID,
+          player_id: USER_ID,
+          player: { first_name: "Farid", last_name: "Zain" },
           fee: { tier: "standard" },
           status: "confirmed",
           created_at: "2026-11-01T00:00:00Z",
@@ -362,15 +363,12 @@ describe("refunds", () => {
       ],
       error: null,
     };
-    builders.users.result = {
-      data: [{ id: USER_ID, first_name: "Farid", last_name: "Zain" }],
-      error: null,
-    };
     builders.refunds.result = {
       data: [
         {
           id: 1,
           registration_id: REG_ID,
+          registration: { player: null },
           amount_cents: 5500,
           note: null,
           created_at: "2026-11-10T00:00:00Z",
@@ -381,7 +379,10 @@ describe("refunds", () => {
         },
         {
           id: 2,
-          registration_id: "dddddddd-0000-0000-0000-00000000dead",
+          registration_id: "dddddddd-0000-0000-0000-000000000002",
+          registration: {
+            player: { first_name: "Aina", last_name: "Ahmad" },
+          },
           amount_cents: 4000,
           note: "Fee set too high",
           created_at: "2026-11-10T00:00:00Z",
@@ -389,6 +390,15 @@ describe("refunds", () => {
             processed_at: "2026-11-11T00:00:00Z",
             failed_at: null,
           },
+        },
+        {
+          id: 3,
+          registration_id: "dddddddd-0000-0000-0000-000000000003",
+          registration: { player: null },
+          amount_cents: 3000,
+          note: null,
+          created_at: "2026-11-10T00:00:00Z",
+          checkout_refund: { processed_at: null, failed_at: null },
         },
       ],
       error: null,
@@ -400,9 +410,9 @@ describe("refunds", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.data.refunds).toEqual([
-      expect.objectContaining({ id: 1, amount_cents: 5500, state: "failed" }),
-      // Not on the roster: shown, with a placeholder name.
-      expect.objectContaining({ id: 2, player_name: "Player", state: "refunded", note: "Fee set too high" }),
+      expect.objectContaining({ id: 1, player_name: "Farid Zain", amount_cents: 5500, state: "failed" }),
+      expect.objectContaining({ id: 2, player_name: "Aina Ahmad", state: "refunded", note: "Fee set too high" }),
+      expect.objectContaining({ id: 3, player_name: "Player", state: "processing" }),
     ]);
     expect(eqCalls("refunds")).toEqual([["registration.tournament_id", TOUR_ID]]);
   });

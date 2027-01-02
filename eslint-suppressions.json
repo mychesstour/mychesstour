@@ -251,12 +251,12 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/__tests__/getTournamentManageData.test.ts": {
     "local/no-comments": {
-      "count": 12
+      "count": 11
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_data/getTournamentManageData.ts": {
     "local/no-comments": {
-      "count": 35
+      "count": 34
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/tournaments/[id]/edit/__tests__/page.test.ts": {
