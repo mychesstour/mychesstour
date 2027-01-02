@@ -186,7 +186,7 @@ export default function StartingRankTab({
                       <Link
                         href={`/players/${player.player_id}`}
                         prefetch={false}
-                        className="font-lato text-sm text-text-body underline decoration-border underline-offset-4 transition-colors hover:text-gold-bright hover:decoration-gold-bright"
+                        className="font-lato text-sm text-text-body transition-colors hover:text-gold-bright"
                       >
                         {player.name}
                       </Link>
