@@ -12,6 +12,7 @@ import {
   applicationRpcErrorResponse,
   checkUploadedDocuments,
 } from "../application-rpc";
+import { notifyAdminsOfApplication } from "@/services/organizations/notify";
 import type { Json } from "@/services/supabase/database";
 import { errorText, withRequestLocale } from "@/i18n/api-locale";
 
@@ -139,6 +140,13 @@ async function handlePut(
       }
     });
   }
+
+  afterResponse(() =>
+    notifyAdminsOfApplication(
+      { id, name: body.name },
+      "application_resubmitted",
+    ),
+  );
 
   // Storage paths stay server-side.
   return NextResponse.json({ data: application }, { status: 200 });

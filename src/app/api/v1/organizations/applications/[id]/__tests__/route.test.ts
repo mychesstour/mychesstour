@@ -22,6 +22,11 @@ vi.mock("@/services/supabase/admin", () => ({
   },
 }));
 
+const { mockNotify } = vi.hoisted(() => ({ mockNotify: vi.fn() }));
+vi.mock("@/services/organizations/notify", () => ({
+  notifyAdminsOfApplication: mockNotify,
+}));
+
 vi.mock("@/services/supabase/server", () => ({
   createClient: vi.fn().mockResolvedValue({
     auth: { getClaims: mockGetClaims },
@@ -216,6 +221,22 @@ describe("PUT /api/v1/organizations/applications/[id]", () => {
 
     await runAfterCallbacks();
     expect(mockRemove).toHaveBeenCalledWith([DROPPED_PATH]);
+  });
+
+  it("emails the admins that it was sent again", async () => {
+    await put();
+    await runAfterCallbacks();
+    expect(mockNotify.mock.calls).toEqual([
+      [{ id: ORG_ID, name: KEEP_BODY.name }, "application_resubmitted"],
+    ]);
+  });
+
+  it("emails nobody when the resubmission fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    mockRpc.mockResolvedValue({ data: null, error: { message: "boom" } });
+    await put();
+    await runAfterCallbacks();
+    expect(mockNotify).not.toHaveBeenCalled();
   });
 
   it("still succeeds when deleting the dropped files fails", async () => {

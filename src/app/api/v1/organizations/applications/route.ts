@@ -5,6 +5,7 @@ import { enforceRateLimit } from "@/services/rate-limit/limiter";
 import { NextRequest, NextResponse } from "next/server";
 import { validateApplyRequest } from "./validators";
 import { ORGANIZER_AGREEMENT_VERSION } from "@/lib/reference/legal";
+import { afterResponse } from "@/lib/http/after-response";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { withAuditContext } from "@/services/supabase/audit-context";
 import {
@@ -16,6 +17,7 @@ import {
   APPLICATIONS_EMBED,
   toApplicationSummary,
 } from "@/services/organizations/application";
+import { notifyAdminsOfApplication } from "@/services/organizations/notify";
 
 async function handleGet(_request: NextRequest): Promise<NextResponse> {
   const claims = await getAuthClaims();
@@ -120,6 +122,11 @@ async function handlePost(request: NextRequest): Promise<NextResponse> {
       rpcErr,
     );
   }
+
+  const { id } = org as { id: string };
+  afterResponse(() =>
+    notifyAdminsOfApplication({ id, name: body.name }, "application_submitted"),
+  );
 
   return NextResponse.json({ data: org }, { status: 201 });
 }

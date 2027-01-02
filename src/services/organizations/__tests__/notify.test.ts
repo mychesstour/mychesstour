@@ -8,6 +8,8 @@ const {
   mockResponse,
   mockPlan,
   mockTerms,
+  mockAlert,
+  mockAdmins,
 } = vi.hoisted(() => {
   const tables: Record<string, Array<{ data: unknown; error: unknown }>> = {};
 
@@ -35,6 +37,8 @@ const {
     mockResponse: vi.fn(),
     mockPlan: vi.fn(),
     mockTerms: vi.fn(),
+    mockAlert: vi.fn(),
+    mockAdmins: vi.fn(),
   };
 });
 
@@ -47,12 +51,17 @@ vi.mock("@/services/email/email", () => ({
   sendMemberInvitationEmail: mockInvitation,
   sendInvitationResponseEmail: mockResponse,
   sendPricingPlanChangedEmail: mockPlan,
+  sendAdminPayoutAlertEmail: mockAlert,
+}));
+vi.mock("@/services/payouts/recipients", () => ({
+  loadPlatformAdminRecipients: mockAdmins,
 }));
 vi.mock("@/services/commission/schedule", () => ({
   loadCommissionTerms: mockTerms,
 }));
 
 import {
+  notifyAdminsOfApplication,
   notifyApplicationReviewed,
   notifyInvitationResponded,
   notifyMemberInvited,
@@ -101,6 +110,46 @@ beforeEach(() => {
   mockResponse.mockResolvedValue(undefined);
   mockTerms.mockResolvedValue({ rate: 7, minCents: 200 });
   vi.spyOn(console, "error").mockImplementation(() => {});
+});
+
+describe("notifyAdminsOfApplication", () => {
+  const organization = { id: ORG, name: "KL Chess Club" };
+  const admins = ["a@x.my", "b@x.my"].map((email) => ({
+    email,
+    name: "Al",
+    locale: "en",
+  }));
+
+  it("emails everyone who can review it a link to the application", async () => {
+    mockAdmins.mockResolvedValue(new Map(admins.map((a) => [a.email, a])));
+    await notifyAdminsOfApplication(organization, "application_submitted");
+    expect(mockAdmins).toHaveBeenCalledWith("platform.org_application.review");
+    expect(mockAlert.mock.calls.map(([email]) => email)).toEqual([
+      "a@x.my",
+      "b@x.my",
+    ]);
+    expect(mockAlert.mock.calls[0][1]).toEqual({
+      alert: "application_submitted",
+      recipientName: "Al",
+      organizationName: "KL Chess Club",
+      detail: "The applicant can't create tournaments until it is approved.",
+      path: `/admin/applications/${ORG}`,
+    });
+  });
+
+  it.each([
+    ["nobody can review it", () => mockAdmins.mockResolvedValue(new Map())],
+    [
+      "the admins can't be loaded",
+      () => mockAdmins.mockRejectedValue(new Error("db down")),
+    ],
+  ])("logs it and doesn't throw when %s", async (_, given) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    given();
+    await notifyAdminsOfApplication(organization, "application_resubmitted");
+    expect(mockAlert).not.toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalled();
+  });
 });
 
 describe("notifyApplicationReviewed", () => {
