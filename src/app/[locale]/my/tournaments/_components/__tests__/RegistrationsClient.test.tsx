@@ -238,7 +238,7 @@ describe("RegistrationsClient", () => {
     fireEvent.click(screen.getByRole("button", { name: /Past/ }));
 
     const names = screen
-      .getAllByRole("heading", { level: 4 })
+      .getAllByRole("link")
       .map((h) => h.textContent);
     expect(names).toEqual(["Ten-Day Classical", "Weekend Blitz"]);
   });
@@ -263,7 +263,7 @@ describe("RegistrationsClient", () => {
     );
     // Opens on Ongoing without a click, since the player has one running.
     const names = screen
-      .getAllByRole("heading", { level: 4 })
+      .getAllByRole("link")
       .map((h) => h.textContent);
     expect(names).toEqual(["Final Day Rapid", "Long Classical"]);
   });

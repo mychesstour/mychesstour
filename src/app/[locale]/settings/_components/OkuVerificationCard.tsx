@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useTranslations } from "next-intl";
+import TitledCard from "@/components/TitledCard";
 import { createClient } from "@/services/supabase/client";
 import type { OkuStatus } from "@/app/[locale]/profile/types";
 import type { ConsentBasis } from "@/lib/reference/legal";
@@ -182,26 +183,8 @@ export default function OkuVerificationCard({
   const askAgain =
     !consentIsCurrent && (status === "verified" || status === "pending");
 
-  const Wrapper = dependent ? "section" : "div";
-
-  return (
-    <Wrapper
-      className={dependent ? "border-border mt-4 border-t pt-4" : "card p-6"}
-      aria-labelledby={dependent ? `oku-${playerId}-heading` : undefined}
-    >
-      {dependent ? (
-        <h4
-          id={`oku-${playerId}-heading`}
-          className="font-cinzel text-text-secondary mb-3 text-sm font-semibold tracking-wider"
-        >
-          {t("heading")}
-        </h4>
-      ) : (
-        <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-          {t("heading")}
-        </h2>
-      )}
-
+  const content = (
+    <>
       {status === "verified" && (
         <p className="font-lato text-sm text-emerald-400">{copy("verified")}</p>
       )}
@@ -346,6 +329,25 @@ export default function OkuVerificationCard({
           )}
         </div>
       )}
-    </Wrapper>
+    </>
+  );
+
+  if (!dependent) {
+    return <TitledCard title={t("heading")}>{content}</TitledCard>;
+  }
+
+  return (
+    <section
+      className="border-border mt-4 border-t pt-4"
+      aria-labelledby={`oku-${playerId}-heading`}
+    >
+      <h4
+        id={`oku-${playerId}-heading`}
+        className="font-cinzel text-text-secondary mb-3 text-sm font-semibold tracking-wider"
+      >
+        {t("heading")}
+      </h4>
+      {content}
+    </section>
   );
 }

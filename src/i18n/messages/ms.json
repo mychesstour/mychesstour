@@ -806,6 +806,11 @@
       "past": "Belum ada kejohanan lepas.",
       "cancelled": "Tiada pendaftaran atau kejohanan yang dibatalkan."
     },
+    "columns": {
+      "date": "Tarikh",
+      "tournament": "Kejohanan",
+      "status": "Status"
+    },
     "browse": "Layari Kejohanan",
     "status": {
       "confirmed": "Disahkan",

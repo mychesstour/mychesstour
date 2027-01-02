@@ -1,6 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import TitledCard from "@/components/TitledCard";
 import type messages from "@/i18n/messages/en.json";
 import { Link } from "@/i18n/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -250,322 +251,322 @@ export default function AddDependentForm({
       ref={formRef}
       onSubmit={handleSubmit}
       noValidate
-      className="card p-6"
       aria-labelledby="add-dependent-heading"
     >
-      <h2
-        id="add-dependent-heading"
-        className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider"
-      >
-        {t("add.heading")}
-      </h2>
+      <TitledCard title={t("add.heading")} titleId="add-dependent-heading">
+        {hasFieldErrors && (
+          <div className="error-banner" role="alert">
+            <p className="error-text">{t("add.fixFields")}</p>
+          </div>
+        )}
+        {submitError && (
+          <div {...FORM_ERROR} className="error-banner" role="alert">
+            <p className="error-text">{submitError}</p>
+          </div>
+        )}
 
-      {hasFieldErrors && (
-        <div className="error-banner" role="alert">
-          <p className="error-text">{t("add.fixFields")}</p>
-        </div>
-      )}
-      {submitError && (
-        <div {...FORM_ERROR} className="error-banner" role="alert">
-          <p className="error-text">{submitError}</p>
-        </div>
-      )}
-
-      <fieldset className="form-group">
-        <legend
-          ref={legendRef}
-          tabIndex={-1}
-          className="input-label mb-2 outline-none"
-        >
-          {t("add.who")}
-        </legend>
-        <div className="flex flex-col gap-3">
-          {BASIS_CHOICES.map((choice) => (
-            <label
-              key={choice.value}
-              className={`border-border flex cursor-pointer items-start gap-3 rounded-md border p-3 ${form.basis === choice.value ? "border-gold-bright bg-int-gold-bg" : ""}`}
-            >
-              <input
-                type="radio"
-                name="basis"
-                value={choice.value}
-                checked={form.basis === choice.value}
-                onChange={() => chooseBasis(choice.value)}
-                aria-describedby={`basis-${choice.value}-hint`}
-                className="mt-1"
-              />
-              <span>
-                <span className="font-lato text-text-primary block text-sm">
-                  {t(`add.${choice.label}`)}
+        <fieldset className="form-group">
+          <legend
+            ref={legendRef}
+            tabIndex={-1}
+            className="input-label mb-2 outline-none"
+          >
+            {t("add.who")}
+          </legend>
+          <div className="flex flex-col gap-3">
+            {BASIS_CHOICES.map((choice) => (
+              <label
+                key={choice.value}
+                className={`border-border flex cursor-pointer items-start gap-3 rounded-md border p-3 ${form.basis === choice.value ? "border-gold-bright bg-int-gold-bg" : ""}`}
+              >
+                <input
+                  type="radio"
+                  name="basis"
+                  value={choice.value}
+                  checked={form.basis === choice.value}
+                  onChange={() => chooseBasis(choice.value)}
+                  aria-describedby={`basis-${choice.value}-hint`}
+                  className="mt-1"
+                />
+                <span>
+                  <span className="font-lato text-text-primary block text-sm">
+                    {t(`add.${choice.label}`)}
+                  </span>
+                  <span
+                    id={`basis-${choice.value}-hint`}
+                    className="font-lato text-text-muted block text-xs"
+                  >
+                    {t(`add.${choice.hint}`)}
+                  </span>
                 </span>
-                <span
-                  id={`basis-${choice.value}-hint`}
-                  className="font-lato text-text-muted block text-xs"
-                >
-                  {t(`add.${choice.hint}`)}
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-
-      {form.basis && (
-        <>
-          <div className="form-group">
-            <div className="label-row">
-              <label className="input-label" htmlFor="dep-relationship">
-                {t("add.youAreTheir")}
               </label>
-            </div>
-            <select
-              id="dep-relationship"
-              className={`input ${errors.relationship ? "input-error" : ""}`}
-              value={form.relationship}
-              onChange={(e) =>
-                set(
-                  "relationship",
-                  e.target.value as GuardianshipRelationship | "",
-                )
-              }
-              aria-invalid={Boolean(errors.relationship)}
-              aria-describedby={describedBy("relationship")}
-            >
-              <option value="">{t("select")}</option>
-              {relationshipsFor(form.basis).map((value) => (
-                <option key={value} value={value}>
-                  {t(`relationship.${value}`)}
-                </option>
-              ))}
-            </select>
-            <FieldError id="relationship-error" message={errors.relationship} />
+            ))}
           </div>
+        </fieldset>
 
-          <div className="input-row">
+        {form.basis && (
+          <>
             <div className="form-group">
               <div className="label-row">
-                <label className="input-label" htmlFor="dep-first-name">
-                  {t("add.firstName")}
-                </label>
-              </div>
-              <input
-                id="dep-first-name"
-                className={`input ${errors.firstName ? "input-error" : ""}`}
-                value={form.firstName}
-                onChange={(e) => set("firstName", e.target.value)}
-                maxLength={MAX_DEPENDENT_NAME_LENGTH}
-                autoComplete="off"
-                aria-invalid={Boolean(errors.firstName)}
-                aria-describedby={describedBy("firstName", "dep-name-hint")}
-              />
-              <FieldError id="firstName-error" message={errors.firstName} />
-            </div>
-            <div className="form-group">
-              <div className="label-row">
-                <label className="input-label" htmlFor="dep-last-name">
-                  {t("add.lastName")}
-                </label>
-              </div>
-              <input
-                id="dep-last-name"
-                className={`input ${errors.lastName ? "input-error" : ""}`}
-                value={form.lastName}
-                onChange={(e) => set("lastName", e.target.value)}
-                maxLength={MAX_DEPENDENT_NAME_LENGTH}
-                autoComplete="off"
-                aria-invalid={Boolean(errors.lastName)}
-                aria-describedby={describedBy("lastName", "dep-name-hint")}
-              />
-              <FieldError id="lastName-error" message={errors.lastName} />
-            </div>
-          </div>
-          <p id="dep-name-hint" className="input-hint -mt-2 mb-4">
-            {t("add.nameHint")}
-          </p>
-
-          <div className="form-group">
-            <div className="label-row">
-              <label className="input-label" htmlFor="dep-dob">
-                {t("dateOfBirth")}
-              </label>
-            </div>
-            <input
-              id="dep-dob"
-              type="date"
-              className={`input ${errors.dateOfBirth ? "input-error" : ""}`}
-              value={form.dateOfBirth}
-              max={getTodayInTimeZone()}
-              onChange={(e) => set("dateOfBirth", e.target.value)}
-              aria-invalid={Boolean(errors.dateOfBirth)}
-              aria-describedby={describedBy("dateOfBirth", "dep-dob-hint")}
-            />
-            <p id="dep-dob-hint" className="input-hint">
-              {t("add.dobHint")}
-            </p>
-            <FieldError id="dateOfBirth-error" message={errors.dateOfBirth} />
-          </div>
-
-          <div className="input-row">
-            <div className="form-group">
-              <div className="label-row">
-                <label className="input-label" htmlFor="dep-gender">
-                  {t("gender")}
+                <label className="input-label" htmlFor="dep-relationship">
+                  {t("add.youAreTheir")}
                 </label>
               </div>
               <select
-                id="dep-gender"
-                className={`input ${errors.gender ? "input-error" : ""}`}
-                value={form.gender}
+                id="dep-relationship"
+                className={`input ${errors.relationship ? "input-error" : ""}`}
+                value={form.relationship}
                 onChange={(e) =>
-                  set("gender", e.target.value as FormState["gender"])
+                  set(
+                    "relationship",
+                    e.target.value as GuardianshipRelationship | "",
+                  )
                 }
-                aria-invalid={Boolean(errors.gender)}
-                aria-describedby={describedBy("gender")}
+                aria-invalid={Boolean(errors.relationship)}
+                aria-describedby={describedBy("relationship")}
               >
                 <option value="">{t("select")}</option>
-                <option value="male">{tGender("male")}</option>
-                <option value="female">{tGender("female")}</option>
+                {relationshipsFor(form.basis).map((value) => (
+                  <option key={value} value={value}>
+                    {t(`relationship.${value}`)}
+                  </option>
+                ))}
               </select>
-              <FieldError id="gender-error" message={errors.gender} />
-            </div>
-            <div className="form-group">
-              <div className="label-row">
-                <label className="input-label" htmlFor="dep-nationality">
-                  {t("nationality")}
-                </label>
-              </div>
-              <CountryDropdown
-                id="dep-nationality"
-                placeholder={t("selectCountry")}
-                onChange={(c) => set("nationality", c.alpha2)}
-                aria-invalid={Boolean(errors.nationality)}
-                aria-describedby={describedBy("nationality")}
+              <FieldError
+                id="relationship-error"
+                message={errors.relationship}
               />
-              <FieldError id="nationality-error" message={errors.nationality} />
             </div>
-          </div>
 
-          <IdentityDocumentFields
-            idPrefix="dep"
-            value={form.identity}
-            onChange={(identity) => set("identity", identity)}
-            problem={identityProblem}
-          />
+            <div className="input-row">
+              <div className="form-group">
+                <div className="label-row">
+                  <label className="input-label" htmlFor="dep-first-name">
+                    {t("add.firstName")}
+                  </label>
+                </div>
+                <input
+                  id="dep-first-name"
+                  className={`input ${errors.firstName ? "input-error" : ""}`}
+                  value={form.firstName}
+                  onChange={(e) => set("firstName", e.target.value)}
+                  maxLength={MAX_DEPENDENT_NAME_LENGTH}
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.firstName)}
+                  aria-describedby={describedBy("firstName", "dep-name-hint")}
+                />
+                <FieldError id="firstName-error" message={errors.firstName} />
+              </div>
+              <div className="form-group">
+                <div className="label-row">
+                  <label className="input-label" htmlFor="dep-last-name">
+                    {t("add.lastName")}
+                  </label>
+                </div>
+                <input
+                  id="dep-last-name"
+                  className={`input ${errors.lastName ? "input-error" : ""}`}
+                  value={form.lastName}
+                  onChange={(e) => set("lastName", e.target.value)}
+                  maxLength={MAX_DEPENDENT_NAME_LENGTH}
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.lastName)}
+                  aria-describedby={describedBy("lastName", "dep-name-hint")}
+                />
+                <FieldError id="lastName-error" message={errors.lastName} />
+              </div>
+            </div>
+            <p id="dep-name-hint" className="input-hint -mt-2 mb-4">
+              {t("add.nameHint")}
+            </p>
 
-          {isAdult && (
             <div className="form-group">
               <div className="label-row">
-                <label className="input-label" htmlFor="dep-contact-email">
-                  {t("theirEmail")}
+                <label className="input-label" htmlFor="dep-dob">
+                  {t("dateOfBirth")}
                 </label>
-                <span className="label-optional">{t("add.optional")}</span>
               </div>
               <input
-                id="dep-contact-email"
-                type="email"
-                className={`input ${errors.contactEmail ? "input-error" : ""}`}
-                value={form.contactEmail}
-                onChange={(e) => set("contactEmail", e.target.value)}
-                autoComplete="off"
-                aria-invalid={Boolean(errors.contactEmail)}
-                aria-describedby={describedBy(
-                  "contactEmail",
-                  "dep-contact-email-hint",
-                )}
+                id="dep-dob"
+                type="date"
+                className={`input ${errors.dateOfBirth ? "input-error" : ""}`}
+                value={form.dateOfBirth}
+                max={getTodayInTimeZone()}
+                onChange={(e) => set("dateOfBirth", e.target.value)}
+                aria-invalid={Boolean(errors.dateOfBirth)}
+                aria-describedby={describedBy("dateOfBirth", "dep-dob-hint")}
               />
-              <p id="dep-contact-email-hint" className="input-hint">
-                {t("add.contactEmailHint")}
+              <p id="dep-dob-hint" className="input-hint">
+                {t("add.dobHint")}
               </p>
-              <FieldError
-                id="contactEmail-error"
-                message={errors.contactEmail}
-              />
+              <FieldError id="dateOfBirth-error" message={errors.dateOfBirth} />
             </div>
-          )}
 
-          {isAdult && (
+            <div className="input-row">
+              <div className="form-group">
+                <div className="label-row">
+                  <label className="input-label" htmlFor="dep-gender">
+                    {t("gender")}
+                  </label>
+                </div>
+                <select
+                  id="dep-gender"
+                  className={`input ${errors.gender ? "input-error" : ""}`}
+                  value={form.gender}
+                  onChange={(e) =>
+                    set("gender", e.target.value as FormState["gender"])
+                  }
+                  aria-invalid={Boolean(errors.gender)}
+                  aria-describedby={describedBy("gender")}
+                >
+                  <option value="">{t("select")}</option>
+                  <option value="male">{tGender("male")}</option>
+                  <option value="female">{tGender("female")}</option>
+                </select>
+                <FieldError id="gender-error" message={errors.gender} />
+              </div>
+              <div className="form-group">
+                <div className="label-row">
+                  <label className="input-label" htmlFor="dep-nationality">
+                    {t("nationality")}
+                  </label>
+                </div>
+                <CountryDropdown
+                  id="dep-nationality"
+                  placeholder={t("selectCountry")}
+                  onChange={(c) => set("nationality", c.alpha2)}
+                  aria-invalid={Boolean(errors.nationality)}
+                  aria-describedby={describedBy("nationality")}
+                />
+                <FieldError
+                  id="nationality-error"
+                  message={errors.nationality}
+                />
+              </div>
+            </div>
+
+            <IdentityDocumentFields
+              idPrefix="dep"
+              value={form.identity}
+              onChange={(identity) => set("identity", identity)}
+              problem={identityProblem}
+            />
+
+            {isAdult && (
+              <div className="form-group">
+                <div className="label-row">
+                  <label className="input-label" htmlFor="dep-contact-email">
+                    {t("theirEmail")}
+                  </label>
+                  <span className="label-optional">{t("add.optional")}</span>
+                </div>
+                <input
+                  id="dep-contact-email"
+                  type="email"
+                  className={`input ${errors.contactEmail ? "input-error" : ""}`}
+                  value={form.contactEmail}
+                  onChange={(e) => set("contactEmail", e.target.value)}
+                  autoComplete="off"
+                  aria-invalid={Boolean(errors.contactEmail)}
+                  aria-describedby={describedBy(
+                    "contactEmail",
+                    "dep-contact-email-hint",
+                  )}
+                />
+                <p id="dep-contact-email-hint" className="input-hint">
+                  {t("add.contactEmailHint")}
+                </p>
+                <FieldError
+                  id="contactEmail-error"
+                  message={errors.contactEmail}
+                />
+              </div>
+            )}
+
+            {isAdult && (
+              <div className="check-row">
+                <input
+                  id="dep-authorised"
+                  type="checkbox"
+                  className="checkbox"
+                  checked={form.authorisedByPlayer}
+                  onChange={(e) => set("authorisedByPlayer", e.target.checked)}
+                  aria-invalid={Boolean(errors.authorisedByPlayer)}
+                  aria-describedby={describedBy("authorisedByPlayer")}
+                />
+                <label
+                  className={`check-label ${errors.authorisedByPlayer ? "mb-0" : ""}`}
+                  htmlFor="dep-authorised"
+                >
+                  {t("add.authorised", { name: playerName })}
+                </label>
+              </div>
+            )}
+            {isAdult && (
+              <FieldError
+                id="authorisedByPlayer-error"
+                message={errors.authorisedByPlayer}
+                className="mb-4"
+              />
+            )}
+
             <div className="check-row">
               <input
-                id="dep-authorised"
+                id="dep-terms"
                 type="checkbox"
                 className="checkbox"
-                checked={form.authorisedByPlayer}
-                onChange={(e) => set("authorisedByPlayer", e.target.checked)}
-                aria-invalid={Boolean(errors.authorisedByPlayer)}
-                aria-describedby={describedBy("authorisedByPlayer")}
+                checked={form.acceptTerms}
+                onChange={(e) => set("acceptTerms", e.target.checked)}
+                aria-invalid={Boolean(errors.acceptTerms)}
+                aria-describedby={describedBy("acceptTerms")}
               />
               <label
-                className={`check-label ${errors.authorisedByPlayer ? "mb-0" : ""}`}
-                htmlFor="dep-authorised"
+                className={`check-label ${errors.acceptTerms ? "mb-0" : ""}`}
+                htmlFor="dep-terms"
               >
-                {t("add.authorised", { name: playerName })}
+                {t.rich(isMinor ? "add.termsMinor" : "add.termsAdult", {
+                  name: playerName,
+                  terms: (chunks) => (
+                    <Link href="/terms" target="_blank">
+                      {chunks}
+                    </Link>
+                  ),
+                  privacy: (chunks) => (
+                    <Link href="/privacy" target="_blank">
+                      {chunks}
+                    </Link>
+                  ),
+                })}
               </label>
             </div>
-          )}
-          {isAdult && (
             <FieldError
-              id="authorisedByPlayer-error"
-              message={errors.authorisedByPlayer}
+              id="acceptTerms-error"
+              message={errors.acceptTerms}
               className="mb-4"
             />
-          )}
+          </>
+        )}
 
-          <div className="check-row">
-            <input
-              id="dep-terms"
-              type="checkbox"
-              className="checkbox"
-              checked={form.acceptTerms}
-              onChange={(e) => set("acceptTerms", e.target.checked)}
-              aria-invalid={Boolean(errors.acceptTerms)}
-              aria-describedby={describedBy("acceptTerms")}
-            />
-            <label
-              className={`check-label ${errors.acceptTerms ? "mb-0" : ""}`}
-              htmlFor="dep-terms"
-            >
-              {t.rich(isMinor ? "add.termsMinor" : "add.termsAdult", {
-                name: playerName,
-                terms: (chunks) => (
-                  <Link href="/terms" target="_blank">
-                    {chunks}
-                  </Link>
-                ),
-                privacy: (chunks) => (
-                  <Link href="/privacy" target="_blank">
-                    {chunks}
-                  </Link>
-                ),
-              })}
-            </label>
-          </div>
-          <FieldError
-            id="acceptTerms-error"
-            message={errors.acceptTerms}
-            className="mb-4"
-          />
-        </>
-      )}
-
-      <div className="mt-2 flex flex-col gap-3 sm:flex-row">
-        <button
-          type="button"
-          className="btn-secondary px-6"
-          onClick={onCancel}
-          disabled={saving}
-        >
-          {t("cancel")}
-        </button>
-        {(isMinor || isAdult) && (
+        <div className="mt-2 flex flex-col gap-3 sm:flex-row">
           <button
-            type="submit"
-            className="btn-primary px-6 sm:w-fit"
+            type="button"
+            className="btn-secondary px-6"
+            onClick={onCancel}
             disabled={saving}
           >
-            {saving ? t("add.adding") : t("add.submit")}
+            {t("cancel")}
           </button>
-        )}
-      </div>
+          {(isMinor || isAdult) && (
+            <button
+              type="submit"
+              className="btn-primary px-6 sm:w-fit"
+              disabled={saving}
+            >
+              {saving ? t("add.adding") : t("add.submit")}
+            </button>
+          )}
+        </div>
+      </TitledCard>
     </form>
   );
 }

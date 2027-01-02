@@ -6,8 +6,19 @@ import { Fragment, useState, useMemo } from "react";
 import type { PlayerRegistration, RegistrationStatus } from "../types";
 import type { TournamentFormat, TimeControl } from "@/app/[locale]/tournaments/types";
 import { formatRinggit } from "@/services/payouts/format";
-import { formatInstantDate } from "@/lib/tournaments/datetime";
-import { intlLocale } from "@/i18n/locales";
+import {
+  formatCalendarDate,
+  formatInstantDate,
+} from "@/lib/tournaments/datetime";
+import { Badge } from "@/components/ui/badge";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { SUPPORT_EMAIL } from "@/lib/reference/contact";
 import { joinNames } from "@/lib/text/join-names";
 import { classifyRegistration, type RegistrationTab as Tab } from "../classify";
@@ -31,11 +42,11 @@ function StatusBadge({
 }) {
   const t = useTranslations("MyTournaments.status");
   const config: Record<BadgeKind, string> = {
-    confirmed: "bg-success/10 text-success border border-success/20",
-    pending_payment: "bg-warning/15 text-warning border border-warning/20",
-    payment_failed: "bg-danger/15 text-danger border border-danger/20",
-    cancelled: "bg-bg-raised text-text-muted border border-border",
-    withdrawn: "bg-bg-raised text-text-muted border border-border",
+    confirmed: "border-success/20 bg-success/10 text-success",
+    pending_payment: "border-warning/20 bg-warning/15 text-warning",
+    payment_failed: "border-danger/20 bg-danger/15 text-danger",
+    cancelled: "border-border bg-secondary text-muted-foreground",
+    withdrawn: "border-border bg-secondary text-muted-foreground",
   };
 
   const known: BadgeKind =
@@ -47,16 +58,17 @@ function StatusBadge({
   const { label, className } = tournamentCancelled
     ? {
         label: t("tournamentCancelled"),
-        className: "bg-bg-raised text-text-muted border border-border",
+        className: "border-border bg-secondary text-muted-foreground",
       }
     : { label: t(known), className: config[known] };
 
   return (
-    <span
-      className={`font-cinzel text-xs font-bold tracking-widest uppercase px-2.5 py-1 rounded-md whitespace-nowrap ${className}`}
+    <Badge
+      variant="outline"
+      className={`shrink whitespace-normal sm:whitespace-nowrap ${className}`}
     >
       {label}
-    </span>
+    </Badge>
   );
 }
 
@@ -101,46 +113,34 @@ function RefundLine({
   );
 }
 
-interface RegistrationCardProps {
+function RegistrationRow({
+  registration,
+  dimmed,
+}: {
   registration: PlayerRegistration;
-  dimmed?: boolean;
-}
-
-function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
+  dimmed: boolean;
+}) {
   const t = useTranslations("MyTournaments");
   const tChess = useTranslations("Chess");
   const locale = useLocale();
   const formatLabel = useFormatLabel();
   const { tournament, status } = registration;
-  const startDate = new Date(tournament.start_date + "T00:00:00");
-  const month = startDate
-    .toLocaleString(intlLocale(locale), { month: "short" })
-    .toUpperCase();
-  const day = startDate.getDate();
   const format = tournament.format as TournamentFormat;
   const tc = tournament.time_control as TimeControl;
   const reschedule = registration.reschedule ?? null;
 
   return (
-    <Link
-      href={`/tournaments/${tournament.slug}`}
-      className={`flex items-center gap-4 card px-5 py-4 no-underline transition-shadow duration-150 hover:shadow-[0_4px_20px_var(--color-grandiose-hover)] ${dimmed ? "opacity-60" : ""}`}
-    >
-      {/* Date block */}
-      <div className="text-center min-w-12 shrink-0">
-        <div className="font-cinzel text-xs font-bold tracking-widest text-gold-bright">
-          {month}
-        </div>
-        <div className="font-cinzel text-2xl font-bold text-text-primary leading-tight">
-          {day}
-        </div>
-      </div>
-
-      {/* Tournament info */}
-      <div className="flex-1 min-w-0">
-        <h4 className="font-lato text-text-primary truncate text-sm font-semibold">
+    <TableRow className={`relative ${dimmed ? "opacity-60" : ""}`}>
+      <TableCell className="px-4 py-3 align-top whitespace-normal sm:whitespace-nowrap">
+        {formatCalendarDate(tournament.start_date, undefined, locale)}
+      </TableCell>
+      <TableCell className="w-full min-w-40 py-3 align-top whitespace-normal">
+        <Link
+          href={`/tournaments/${tournament.slug}`}
+          className="text-text-primary hover:text-gold-bright font-semibold after:absolute after:inset-0 hover:underline"
+        >
           {tournament.name}
-        </h4>
+        </Link>
         {registration.participant && (
           <p className="font-lato text-gold-bright mt-0.5 text-xs font-semibold">
             {t("for", { name: registration.participant.name })}
@@ -153,7 +153,7 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
             })}
           </p>
         )}
-        <p className="font-lato text-xs text-text-muted mt-0.5">
+        <p className="font-lato text-text-muted mt-0.5 text-xs">
           {tournament.venue_name}
           {format && tc && (
             <>
@@ -184,15 +184,15 @@ function RegistrationCard({ registration, dimmed }: RegistrationCardProps) {
             )}
           </Fragment>
         ))}
-      </div>
-
-      {/* Status badge */}
-      <StatusBadge
-        status={status}
-        cancellationReason={registration.cancellation_reason}
-        tournamentCancelled={tournament.status === "cancelled"}
-      />
-    </Link>
+      </TableCell>
+      <TableCell className="px-4 py-3 align-top whitespace-normal sm:whitespace-nowrap">
+        <StatusBadge
+          status={status}
+          cancellationReason={registration.cancellation_reason}
+          tournamentCancelled={tournament.status === "cancelled"}
+        />
+      </TableCell>
+    </TableRow>
   );
 }
 
@@ -267,7 +267,7 @@ export default function RegistrationsClient({ registrations }: Props) {
   const items = categorised[activeTab];
 
   return (
-    <div className="max-w-3xl mx-auto px-6 py-8">
+    <div>
       <h1 className="font-cinzel text-2xl font-bold text-text-primary tracking-wide mb-1">
         {t("heading")}
       </h1>
@@ -280,12 +280,12 @@ export default function RegistrationsClient({ registrations }: Props) {
       ) : (
         <>
           {/* Tabs */}
-          <div className="flex border-b border-border mb-5">
+          <div className="border-border mb-5 flex overflow-x-auto border-b">
             {tabs.map(({ key, count }) => (
               <button
                 key={key}
                 onClick={() => setActiveTab(key)}
-                className={`font-lato text-sm font-medium px-4 py-2.5 border-b-2 transition-colors duration-150 cursor-pointer bg-transparent ${
+                className={`font-lato text-sm font-medium px-4 py-2.5 border-b-2 shrink-0 whitespace-nowrap transition-colors duration-150 cursor-pointer bg-transparent ${
                   activeTab === key
                     ? "text-text-primary border-gold-bright"
                     : "text-text-muted border-transparent hover:text-text-secondary"
@@ -311,14 +311,27 @@ export default function RegistrationsClient({ registrations }: Props) {
           {items.length === 0 ? (
             <EmptyState tab={activeTab} />
           ) : (
-            <div className="flex flex-col gap-3">
-              {items.map((reg) => (
-                <RegistrationCard
-                  key={reg.id}
-                  registration={reg}
-                  dimmed={activeTab === "past"}
-                />
-              ))}
+            <div className="border-border overflow-hidden rounded-lg border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead className="px-4">{t("columns.date")}</TableHead>
+                    <TableHead>{t("columns.tournament")}</TableHead>
+                    <TableHead className="px-4">
+                      {t("columns.status")}
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((reg) => (
+                    <RegistrationRow
+                      key={reg.id}
+                      registration={reg}
+                      dimmed={activeTab === "past"}
+                    />
+                  ))}
+                </TableBody>
+              </Table>
             </div>
           )}
         </>

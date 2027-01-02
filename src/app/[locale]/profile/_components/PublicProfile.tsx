@@ -1,6 +1,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import Image from "next/image";
+import { Card } from "@/components/ui/card";
 import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
 import { countryByCode, countryName } from "@/lib/reference/countries";
@@ -13,14 +14,14 @@ interface StatCardProps {
 
 function StatCard({ label, value }: StatCardProps) {
   return (
-    <div className="card flex flex-col gap-1 p-5">
+    <Card className="gap-1 p-5">
       <span className="font-cinzel text-gold-muted text-xs font-semibold tracking-widest uppercase">
         {label}
       </span>
       <span className="font-cinzel text-text-primary text-2xl font-bold">
         {value}
       </span>
-    </div>
+    </Card>
   );
 }
 
@@ -50,7 +51,9 @@ export default function PublicProfile({ profile, isOwner }: Props) {
   const countryLabel = countryName(country?.alpha2, locale) ?? undefined;
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-8">
+    <div
+      className={isOwner ? "px-4 py-6 lg:px-6" : "mx-auto max-w-2xl px-6 py-8"}
+    >
       {/* Header */}
       <div className="mb-8 flex items-center gap-5">
         <div className="bg-gold-ghost border-gold-muted font-cinzel text-gold-bright relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 text-xl font-semibold">
@@ -146,7 +149,9 @@ export default function PublicProfile({ profile, isOwner }: Props) {
       </div>
 
       {/* Stats */}
-      <div className="mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3">
+      <div
+        className={`mb-4 grid grid-cols-2 gap-4 sm:grid-cols-3 ${isOwner ? "xl:grid-cols-5" : ""}`}
+      >
         <StatCard
           label={t("tournamentsJoined")}
           value={profile.tournaments_joined}

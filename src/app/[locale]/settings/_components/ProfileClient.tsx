@@ -29,6 +29,7 @@ import { NATIONAL_RATING_ID_UNLISTED } from "@/lib/reference/national-ratings";
 import { applyChanges, becomesFixed } from "@/lib/national-ratings/drafts";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
+import TitledCard from "@/components/TitledCard";
 import HelpersCard from "./HelpersCard";
 import NationalRatingIdsFields, {
   useNationalRatingIds,
@@ -93,22 +94,6 @@ function LockedField({ label, value }: LockedFieldProps) {
       <p className="font-lato text-text-muted mt-1 text-xs">
         {t("contactToChange", { email: SUPPORT_EMAIL })}
       </p>
-    </div>
-  );
-}
-
-interface SectionCardProps {
-  title: string;
-  children: React.ReactNode;
-}
-
-function SectionCard({ title, children }: SectionCardProps) {
-  return (
-    <div className="card p-6">
-      <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-        {title}
-      </h2>
-      {children}
     </div>
   );
 }
@@ -454,7 +439,7 @@ export default function ProfileClient({
     avatarPreview ?? (removeAvatar ? null : current.avatar_url);
 
   return (
-    <div className="mx-auto max-w-2xl px-6 py-8">
+    <div className="px-4 py-6 lg:px-6">
       {/* Header */}
       <div className="mb-8 flex items-center gap-5">
         <div className="bg-gold-ghost border-gold-muted font-cinzel text-gold-bright relative flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border-2 text-xl font-semibold">
@@ -501,20 +486,21 @@ export default function ProfileClient({
       )}
 
       {editing ? (
-        <form ref={formRef} onSubmit={handleSave} noValidate>
+        <form
+          ref={formRef}
+          onSubmit={handleSave}
+          noValidate
+          className="flex max-w-3xl flex-col gap-4"
+        >
           {saveError && (
-            <div {...FORM_ERROR} className="error-banner mb-5" role="alert">
+            <div {...FORM_ERROR} className="error-banner" role="alert">
               <span className="mt-px shrink-0 text-sm">&#9888;</span>
               <p className="error-text">{saveError}</p>
             </div>
           )}
 
           {/* Personal Info */}
-          <div className="card mb-4 p-6">
-            <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-              {t("personal")}
-            </h2>
-
+          <TitledCard title={t("personal")}>
             {/* Avatar upload */}
             <div className="avatar-upload-wrap">
               <div
@@ -693,14 +679,10 @@ export default function ProfileClient({
                 value={identityLabel(current)}
               />
             )}
-          </div>
+          </TitledCard>
 
           {/* Chess Details */}
-          <div className="card mb-6 p-6">
-            <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-              {t("chess")}
-            </h2>
-
+          <TitledCard title={t("chess")}>
             {/* FIDE ID */}
             {canEditFideId ? (
               <div className="form-group">
@@ -755,7 +737,7 @@ export default function ProfileClient({
               state={nationalRatingIds}
               showProblem={nationalRatingIdProblem}
             />
-          </div>
+          </TitledCard>
 
           {/* Actions */}
           <div className="flex flex-col gap-2 sm:flex-row">
@@ -782,9 +764,9 @@ export default function ProfileClient({
           </div>
         </form>
       ) : (
-        <div className="flex flex-col gap-4">
+        <div className="grid items-start gap-4 xl:grid-cols-2">
           {/* Personal Info */}
-          <SectionCard title={t("personal")}>
+          <TitledCard title={t("personal")}>
             <ProfileField label={t("fullName")} value={fullName} />
             <ProfileField label={t("email")} value={current.email} />
             <ProfileField
@@ -805,7 +787,7 @@ export default function ProfileClient({
               label={tIdentity("document")}
               value={identityLabel(current)}
             />
-          </SectionCard>
+          </TitledCard>
 
           <OkuVerificationCard
             playerId={current.player_id}
@@ -817,7 +799,7 @@ export default function ProfileClient({
           <HelpersCard />
 
           {canEditIdentity && (
-            <SectionCard title={tClaim("cardTitle")}>
+            <TitledCard title={tClaim("cardTitle")}>
               {claimRequestedAt ? (
                 <ClaimRequestSent requestedAt={claimRequestedAt} />
               ) : (
@@ -831,11 +813,11 @@ export default function ProfileClient({
               >
                 {tClaim("cardLink")}
               </Link>
-            </SectionCard>
+            </TitledCard>
           )}
 
           {/* Chess Details */}
-          <SectionCard title={t("chess")}>
+          <TitledCard title={t("chess")}>
             <ProfileField label={t("chessTitle")} value={current.title ?? ""} />
             <ProfileField
               label={t("fideId")}
@@ -931,7 +913,7 @@ export default function ProfileClient({
                 </Fragment>
               ),
             )}
-          </SectionCard>
+          </TitledCard>
         </div>
       )}
 
