@@ -604,16 +604,6 @@
       "count": 3
     }
   },
-  "src/app/admin/dashboard/_components/AdminDashboardClient.tsx": {
-    "local/no-comments": {
-      "count": 11
-    }
-  },
-  "src/app/admin/dashboard/page.tsx": {
-    "local/no-comments": {
-      "count": 1
-    }
-  },
   "src/app/admin/oku/[playerId]/_components/OkuReviewClient.tsx": {
     "local/no-comments": {
       "count": 2

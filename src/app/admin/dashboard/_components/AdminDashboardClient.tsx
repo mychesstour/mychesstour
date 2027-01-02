@@ -1,13 +1,23 @@
-"use client";
-
 import Link from "next/link";
-
-type TournamentStatus =
-  | "draft"
-  | "published"
-  | "ongoing"
-  | "completed"
-  | "cancelled";
+import {
+  Card,
+  CardAction,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import TournamentsTable from "@/app/admin/_components/TournamentsTable";
+import type { AdminTournament } from "@/services/tournaments/admin-list";
 
 interface PendingOrganization {
   id: string;
@@ -16,17 +26,7 @@ interface PendingOrganization {
   created_at: string;
 }
 
-interface RecentTournament {
-  id: string;
-  name: string;
-  organization_name: string | null;
-  start_date: string;
-  status: string;
-  current_participants: number;
-  max_participants: number | null;
-}
-
-interface AdminDashboardData {
+export interface AdminDashboardData {
   stats: {
     total_users: number;
     organizations: {
@@ -44,186 +44,135 @@ interface AdminDashboardData {
     total_registrations: number;
     platform_revenue_cents: number;
   };
-  /** Refunds still owed that nothing is moving; null when it couldn't be checked. */
   stuck_refunds: number | null;
   pending_organizations: PendingOrganization[];
-  recent_tournaments: RecentTournament[];
+  recent_tournaments: AdminTournament[];
 }
-
-interface Props {
-  data: AdminDashboardData;
-}
-
-const TOUR_STATUS_CONFIG: Record<
-  TournamentStatus,
-  { label: string; className: string }
-> = {
-  draft: {
-    label: "Draft",
-    className: "bg-bg-raised text-text-muted border border-border",
-  },
-  published: {
-    label: "Open",
-    className: "bg-success/10 text-success border border-success/20",
-  },
-  ongoing: {
-    label: "Ongoing",
-    className: "bg-warning/15 text-warning border border-warning/20",
-  },
-  completed: {
-    label: "Completed",
-    className: "bg-bg-raised text-text-muted border border-border",
-  },
-  cancelled: {
-    label: "Cancelled",
-    className: "bg-danger/15 text-danger border border-danger/20",
-  },
-};
 
 function formatCents(cents: number): string {
   return `MYR ${(cents / 100).toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function StatCard({ label, value }: { label: string; value: string | number }) {
-  return (
-    <div className="card flex flex-col gap-1 px-5 py-4">
-      <p className="font-lato text-text-muted text-xs tracking-widest uppercase">
-        {label}
-      </p>
-      <p className="font-cinzel text-text-primary text-2xl font-bold">
-        {value}
-      </p>
-    </div>
-  );
-}
+const formatCount = (count: number) => count.toLocaleString("en-MY");
 
-function SubStatRow({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="flex items-center justify-between">
-      <span className="font-lato text-text-muted text-xs">{label}</span>
-      <span className="font-lato text-text-primary text-xs font-semibold">
-        {value}
-      </span>
-    </div>
-  );
-}
-
-function GroupCard({
-  label,
-  total,
-  breakdown,
-}: {
-  label: string;
-  total: number;
-  breakdown: { label: string; value: number }[];
-}) {
-  return (
-    <div className="card flex flex-col gap-3 px-5 py-4">
-      <div className="flex flex-col gap-0.5">
-        <p className="font-lato text-text-muted text-xs tracking-widest uppercase">
-          {label}
-        </p>
-        <p className="font-cinzel text-text-primary text-2xl font-bold">
-          {total}
-        </p>
-      </div>
-      <div className="flex flex-col gap-1.5">
-        {breakdown.map((b) => (
-          <SubStatRow key={b.label} label={b.label} value={b.value} />
-        ))}
-      </div>
-    </div>
-  );
-}
-
-function PendingOrgRow({ org }: { org: PendingOrganization }) {
-  const createdAt = new Date(org.created_at);
-  const dateStr = createdAt.toLocaleDateString("en-MY", {
+function formatDate(instant: string): string {
+  return new Date(instant).toLocaleDateString("en-MY", {
     day: "numeric",
     month: "short",
     year: "numeric",
+    timeZone: "Asia/Kuala_Lumpur",
   });
+}
 
+function SectionCard({
+  label,
+  value,
+  detail,
+  href,
+}: {
+  label: string;
+  value: string;
+  detail: string;
+  href?: string;
+}) {
   return (
-    <div className="card flex items-center justify-between gap-4 px-5 py-4">
-      <div className="min-w-0 flex-1">
-        <h4 className="font-lato text-text-primary truncate text-sm font-semibold">
-          {org.name}
-        </h4>
-        {org.email && (
-          <p className="font-lato text-text-muted mt-0.5 truncate text-xs">
-            {org.email}
-          </p>
+    <Card className="from-primary/5 to-card @container/card bg-gradient-to-t shadow-xs">
+      <CardHeader>
+        <CardDescription>{label}</CardDescription>
+        <CardTitle className="text-text-primary text-2xl font-semibold tabular-nums @[250px]/card:text-3xl">
+          {value}
+        </CardTitle>
+        {href && (
+          <CardAction>
+            <Button variant="outline" size="xs" asChild>
+              <Link href={href} aria-label={`View ${label.toLowerCase()}`}>
+                View
+              </Link>
+            </Button>
+          </CardAction>
         )}
-        <p className="font-lato text-text-muted mt-0.5 text-xs">
-          Applied {dateStr}
-        </p>
+      </CardHeader>
+      <CardFooter className="text-muted-foreground text-sm">
+        {detail}
+      </CardFooter>
+    </Card>
+  );
+}
+
+function Section({
+  title,
+  href,
+  linkLabel,
+  children,
+}: {
+  title: string;
+  href: string;
+  linkLabel: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <section className="flex flex-col gap-3">
+      <div className="flex items-center justify-between gap-4">
+        <h2 className="text-base font-bold">{title}</h2>
+        <Button variant="outline" size="sm" asChild>
+          <Link href={href} aria-label={linkLabel}>
+            View all
+          </Link>
+        </Button>
       </div>
-      <span className="font-cinzel bg-warning/15 text-warning border-warning/20 rounded-md border px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase">
-        Pending
-      </span>
+      {children}
+    </section>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="border-border text-muted-foreground rounded-lg border border-dashed px-4 py-10 text-center text-sm">
+      {children}
+    </p>
+  );
+}
+
+function PendingApplications({
+  organizations,
+}: {
+  organizations: PendingOrganization[];
+}) {
+  return (
+    <div className="border-border overflow-hidden rounded-lg border">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead className="px-4">Organization</TableHead>
+            <TableHead>Email</TableHead>
+            <TableHead className="px-4">Applied</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {organizations.map((organization) => (
+            <TableRow key={organization.id}>
+              <TableCell className="max-w-72 truncate px-4 py-3">
+                <Link
+                  href={`/admin/applications/${organization.id}`}
+                  className="text-text-primary hover:text-gold-bright font-medium hover:underline"
+                >
+                  {organization.name}
+                </Link>
+              </TableCell>
+              <TableCell className="text-muted-foreground">
+                {organization.email ?? "–"}
+              </TableCell>
+              <TableCell className="px-4">
+                {formatDate(organization.created_at)}
+              </TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }
 
-function TournamentRow({ tournament }: { tournament: RecentTournament }) {
-  const startDate = new Date(tournament.start_date + "T00:00:00");
-  const month = startDate
-    .toLocaleString("en-MY", { month: "short" })
-    .toUpperCase();
-  const day = startDate.getDate();
-  const status = tournament.status as TournamentStatus;
-  const statusConfig = TOUR_STATUS_CONFIG[status] ?? TOUR_STATUS_CONFIG.draft;
-
-  const inner = (
-    <>
-      <div className="min-w-12 shrink-0 text-center">
-        <div className="font-cinzel text-gold-bright text-xs font-bold tracking-widest">
-          {month}
-        </div>
-        <div className="font-cinzel text-text-primary text-2xl leading-tight font-bold">
-          {day}
-        </div>
-      </div>
-
-      <div className="min-w-0 flex-1">
-        <h4 className="font-lato text-text-primary truncate text-sm font-semibold">
-          {tournament.name}
-        </h4>
-        {tournament.organization_name && (
-          <p className="font-lato text-text-muted mt-0.5 truncate text-xs">
-            {tournament.organization_name}
-          </p>
-        )}
-        <p className="font-lato text-text-muted mt-0.5 text-xs">
-          {tournament.max_participants === null
-            ? `${tournament.current_participants} participants, no limit`
-            : `${tournament.current_participants} / ${tournament.max_participants} participants`}
-        </p>
-      </div>
-
-      <span
-        className={`font-cinzel rounded-md px-2.5 py-1 text-xs font-bold tracking-widest whitespace-nowrap uppercase ${statusConfig.className}`}
-      >
-        {statusConfig.label}
-      </span>
-    </>
-  );
-
-  // Every status opens the admin view: unlike the public page it shows the
-  // roster, and it is the only way to see a draft or cancelled tournament.
-  return (
-    <Link
-      href={`/admin/tournaments/${tournament.id}`}
-      className="card flex items-center gap-4 px-5 py-4 no-underline transition-shadow duration-150 hover:shadow-[0_4px_20px_var(--color-grandiose-hover)]"
-    >
-      {inner}
-    </Link>
-  );
-}
-
-// Refunds stuck in pending fail silently otherwise (#497): nothing retries them
-// and nobody is told. Shown above everything else until they are cleared.
 function StuckRefundsAlert({ count }: { count: number | null }) {
   if (count === 0) return null;
   const message =
@@ -234,7 +183,7 @@ function StuckRefundsAlert({ count }: { count: number | null }) {
     <Link
       href="/admin/refunds"
       role="alert"
-      className="bg-danger/10 border-danger/30 text-danger font-lato mb-6 flex items-center justify-between gap-3 rounded-md border px-4 py-3 text-sm font-semibold no-underline"
+      className="bg-danger/10 border-danger/30 text-danger flex items-center justify-between gap-3 rounded-lg border px-4 py-3 text-sm font-semibold"
     >
       <span>{message}</span>
       <span className="whitespace-nowrap">Review →</span>
@@ -242,169 +191,71 @@ function StuckRefundsAlert({ count }: { count: number | null }) {
   );
 }
 
-export default function AdminDashboardClient({ data }: Props) {
+export default function AdminDashboardClient({
+  data,
+}: {
+  data: AdminDashboardData;
+}) {
   const { stats, stuck_refunds, pending_organizations, recent_tournaments } =
     data;
+  const { organizations, tournaments } = stats;
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-8">
-      <div className="mb-6">
-        <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-          Platform Admin
-        </h1>
-        <p className="font-lato text-text-muted mt-1 text-sm">
-          Admin Dashboard
-        </p>
-      </div>
+    <div className="flex flex-col gap-6 px-4 py-6 lg:px-6">
+      <h1 className="text-2xl font-bold">Platform Admin</h1>
 
       <StuckRefundsAlert count={stuck_refunds} />
 
-      {/* Top-level stats */}
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <StatCard label="Total Users" value={stats.total_users} />
-        <StatCard
-          label="Total Registrations"
-          value={stats.total_registrations}
-        />
+      <div className="@container/main">
+        <div className="grid grid-cols-1 gap-4 @xl/main:grid-cols-2 @5xl/main:grid-cols-4">
+          <SectionCard
+            label="Platform revenue"
+            value={formatCents(stats.platform_revenue_cents)}
+            detail="Commission from all tournaments"
+          />
+          <SectionCard
+            label="Users"
+            value={formatCount(stats.total_users)}
+            detail={`${formatCount(stats.total_registrations)} tournament registrations`}
+          />
+          <SectionCard
+            label="Tournaments"
+            value={formatCount(tournaments.total)}
+            detail={`${tournaments.published} published · ${tournaments.draft} draft · ${tournaments.cancelled} cancelled`}
+            href="/admin/tournaments"
+          />
+          <SectionCard
+            label="Organizations"
+            value={formatCount(organizations.total)}
+            detail={`${organizations.approved} approved · ${organizations.pending} pending · ${organizations.rejected} rejected`}
+            href="/admin/applications"
+          />
+        </div>
       </div>
 
-      {/* Group stats */}
-      <div className="mb-4 grid grid-cols-2 gap-3">
-        <GroupCard
-          label="Organizations"
-          total={stats.organizations.total}
-          breakdown={[
-            { label: "Approved", value: stats.organizations.approved },
-            { label: "Pending", value: stats.organizations.pending },
-            { label: "Rejected", value: stats.organizations.rejected },
-          ]}
-        />
-        <GroupCard
-          label="Tournaments"
-          total={stats.tournaments.total}
-          breakdown={[
-            { label: "Published", value: stats.tournaments.published },
-            { label: "Draft", value: stats.tournaments.draft },
-            { label: "Cancelled", value: stats.tournaments.cancelled },
-          ]}
-        />
-      </div>
-
-      {/* Revenue */}
-      <div className="mb-8">
-        <StatCard
-          label="Platform Revenue"
-          value={formatCents(stats.platform_revenue_cents)}
-        />
-      </div>
-
-      {/* Review sections */}
-      <div className="mb-8 flex flex-wrap gap-3">
-        <Link
-          href="/admin/applications"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Organizer applications →
-        </Link>
-        <Link
-          href="/admin/oku"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          OKU verifications →
-        </Link>
-        <Link
-          href="/admin/profile-claims"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Profile claims →
-        </Link>
-        <Link
-          href="/admin/cancellations"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Tournament cancellations →
-        </Link>
-        <Link
-          href="/admin/reschedules"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Tournament reschedules →
-        </Link>
-        <Link
-          href="/admin/payouts"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Payouts →
-        </Link>
-        <Link
-          href="/admin/bank-accounts"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Bank accounts →
-        </Link>
-        <Link
-          href="/admin/refunds"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Stuck refunds →
-        </Link>
-        <Link
-          href="/admin/chargebacks"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Chargebacks →
-        </Link>
-        <Link
-          href="/admin/commission"
-          className="card hover:border-gold-dim font-lato text-text-primary flex-1 rounded-md px-4 py-3 text-sm font-semibold transition-colors"
-        >
-          Platform commission →
-        </Link>
-      </div>
-
-      {/* Pending org applications */}
-      <div className="mb-8">
-        <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-          Pending Applications
-        </h2>
-
+      <Section
+        title="Pending Applications"
+        href="/admin/applications"
+        linkLabel="View all applications"
+      >
         {pending_organizations.length === 0 ? (
-          <div className="px-5 py-10 text-center">
-            <div className="mb-4 text-4xl opacity-20">♟</div>
-            <p className="font-lato text-text-muted text-sm leading-relaxed">
-              No pending organization applications.
-            </p>
-          </div>
+          <Empty>No pending organization applications.</Empty>
         ) : (
-          <div className="flex flex-col gap-3">
-            {pending_organizations.map((org) => (
-              <PendingOrgRow key={org.id} org={org} />
-            ))}
-          </div>
+          <PendingApplications organizations={pending_organizations} />
         )}
-      </div>
+      </Section>
 
-      {/* Recent tournaments */}
-      <div>
-        <h2 className="font-cinzel text-text-primary mb-3 text-base font-bold tracking-wide">
-          Recent Tournaments
-        </h2>
-
+      <Section
+        title="Recent Tournaments"
+        href="/admin/tournaments"
+        linkLabel="View all tournaments"
+      >
         {recent_tournaments.length === 0 ? (
-          <div className="px-5 py-10 text-center">
-            <div className="mb-4 text-4xl opacity-20">♟</div>
-            <p className="font-lato text-text-muted text-sm leading-relaxed">
-              No tournaments on the platform yet.
-            </p>
-          </div>
+          <Empty>No tournaments on the platform yet.</Empty>
         ) : (
-          <div className="flex flex-col gap-3">
-            {recent_tournaments.map((t) => (
-              <TournamentRow key={t.id} tournament={t} />
-            ))}
-          </div>
+          <TournamentsTable tournaments={recent_tournaments} />
         )}
-      </div>
+      </Section>
     </div>
   );
 }

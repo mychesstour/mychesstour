@@ -1,10 +1,18 @@
 // @vitest-environment jsdom
 import React from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
+import type { AdminTournament } from "@/services/tournaments/admin-list";
 import AdminDashboardClient from "../AdminDashboardClient";
 
-function tournament(id: string, name: string, status: string) {
+vi.mock("@/services/supabase/admin", () => ({ supabaseAdmin: {} }));
+vi.mock("@/services/supabase/anon", () => ({ createAnonClient: vi.fn() }));
+
+function tournament(
+  id: string,
+  name: string,
+  status: AdminTournament["status"],
+): AdminTournament {
   return {
     id,
     name,
@@ -44,6 +52,41 @@ describe("AdminDashboardClient recent tournaments", () => {
     render(<AdminDashboardClient data={DATA} />);
     const link = screen.getByText(name).closest("a");
     expect(link?.getAttribute("href")).toBe(`/admin/tournaments/${id}`);
+  });
+});
+
+describe("AdminDashboardClient links", () => {
+  it("leads to the full list of tournaments", () => {
+    render(<AdminDashboardClient data={DATA} />);
+    expect(
+      screen
+        .getByRole("link", { name: "View all tournaments" })
+        .getAttribute("href"),
+    ).toBe("/admin/tournaments");
+  });
+
+  it("opens a pending application", () => {
+    render(
+      <AdminDashboardClient
+        data={{
+          ...DATA,
+          pending_organizations: [
+            {
+              id: "org-1",
+              name: "New Chess Club",
+              email: null,
+              created_at: "2026-01-15T20:00:00Z",
+            },
+          ],
+        }}
+      />,
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "New Chess Club" })
+        .getAttribute("href"),
+    ).toBe("/admin/applications/org-1");
+    expect(screen.getByText("16 Jan 2026")).toBeTruthy();
   });
 });
 

@@ -17,6 +17,8 @@ vi.mock("@/components/AuthProvider", () => ({
   ),
 }));
 
+vi.mock("@/components/OrgSwitcher", () => ({ default: () => null }));
+
 import AdminLayout, { metadata } from "../layout";
 
 describe("AdminLayout", () => {

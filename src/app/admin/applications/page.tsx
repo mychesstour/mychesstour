@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -86,9 +85,6 @@ export default async function AdminApplicationsPage() {
   };
 
   return (
-    <div className="min-h-screen bg-bg-base">
-      <NavBar />
-      <ApplicationsClient data={data} />
-    </div>
+    <ApplicationsClient data={data} />
   );
 }

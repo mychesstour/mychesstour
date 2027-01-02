@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadCommissionSchedule } from "@/services/commission/schedule";
@@ -27,15 +26,12 @@ export default async function AdminCommissionPage() {
   const { data, error } = await loadCommissionSchedule(now);
 
   return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <CommissionClient
-        schedule={data}
-        loadFailed={!!error}
-        now={now.toISOString()}
-        today={todayInMalaysia(now)}
-        earliestIncrease={earliestIncreaseDate(now)}
-      />
-    </div>
+    <CommissionClient
+      schedule={data}
+      loadFailed={!!error}
+      now={now.toISOString()}
+      today={todayInMalaysia(now)}
+      earliestIncrease={earliestIncreaseDate(now)}
+    />
   );
 }

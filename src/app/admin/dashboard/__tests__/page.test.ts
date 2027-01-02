@@ -12,10 +12,6 @@ vi.mock("@/app/admin/dashboard/_components/AdminDashboardClient", () => ({
   default: vi.fn().mockReturnValue(null),
 }));
 
-vi.mock("@/components/NavBar", () => ({
-  default: vi.fn().mockReturnValue(null),
-}));
-
 const mockGetClaims = vi.hoisted(() => vi.fn());
 
 vi.mock("@/services/supabase/server", () => ({

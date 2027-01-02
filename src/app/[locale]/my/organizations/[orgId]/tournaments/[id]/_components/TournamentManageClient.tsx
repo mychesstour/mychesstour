@@ -450,7 +450,9 @@ export default function TournamentManageClient({
       {/* Back link */}
       <div className="mb-4">
         <Link
-          href={isAdminView ? "/admin/dashboard" : `/my/organizations/${orgId}`}
+          href={
+            isAdminView ? "/admin/tournaments" : `/my/organizations/${orgId}`
+          }
           className="font-lato text-text-muted hover:text-text-primary text-sm transition-colors"
         >
           {isAdminView ? t("backAdmin") : t("back")}

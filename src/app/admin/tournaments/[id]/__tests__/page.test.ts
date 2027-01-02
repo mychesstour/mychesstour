@@ -16,10 +16,6 @@ vi.mock("next/navigation", () => ({
   notFound: mockNotFound,
 }));
 
-vi.mock("@/components/NavBar", () => ({
-  default: vi.fn().mockReturnValue(null),
-}));
-
 vi.mock(
   "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient",
   () => ({ default: vi.fn().mockReturnValue(null) }),
@@ -101,7 +97,7 @@ describe("AdminTournamentPage", () => {
       page.props.children as Array<{
         props: Record<string, unknown>;
       }>
-    )[1];
+    )[0];
     expect(client.props).toMatchObject({
       orgId: ORG_ID,
       viewer: "admin",
@@ -120,7 +116,7 @@ describe("AdminTournamentPage", () => {
         },
       });
       const page = await renderPage();
-      return (page.props.children as Array<false | { props: object }>)[2];
+      return (page.props.children as Array<false | { props: object }>)[1];
     }
 
     beforeEach(() => {

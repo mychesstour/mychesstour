@@ -114,8 +114,8 @@ describe("TournamentManageClient", () => {
     renderClient("admin");
 
     expect(
-      screen.getByText("← Back to Admin Dashboard").getAttribute("href"),
-    ).toBe("/admin/dashboard");
+      screen.getByText("← Back to Tournaments").getAttribute("href"),
+    ).toBe("/admin/tournaments");
     expect(screen.getByText("Organized by KL Chess Club")).toBeTruthy();
     expect(screen.getByText("Ahmad Ali")).toBeTruthy();
     expect(screen.getByText(/1 Aug 2099/)).toBeTruthy();
