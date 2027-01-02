@@ -2,12 +2,14 @@ import { redirect, notFound } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { GET as getOrgDashboard } from "@/app/api/v1/organizations/[orgId]/dashboard/route";
 import { GET as listNominations } from "@/app/api/v1/organizations/[orgId]/nominations/route";
 import { GET as listWinnersDue } from "@/app/api/v1/organizations/[orgId]/winners-due/route";
 import { callRoute } from "@/lib/http/call-route";
-import { getAuthClaims } from "@/services/supabase/permission";
+import {
+  getAuthClaims,
+  hasOrgPermission,
+} from "@/services/supabase/permission";
 import type { OrganizerTournament } from "@/lib/tournaments/organizer-list";
 import type { BankAccountStatus } from "@/services/payouts/bank-account";
 import DashboardClient from "./_components/DashboardClient";
@@ -106,24 +108,24 @@ export default async function OrganizerDashboardPage({
     redirect(await localePath("/auth/login"));
   }
 
-  const [data, pendingNominations, winnersDue] = await Promise.all([
-    fetchDashboard(orgId),
-    fetchPendingNominations(orgId),
-    fetchWinnersDue(orgId),
-  ]);
+  const [data, pendingNominations, winnersDue, canReadPayouts] =
+    await Promise.all([
+      fetchDashboard(orgId),
+      fetchPendingNominations(orgId),
+      fetchWinnersDue(orgId),
+      hasOrgPermission(orgId, "payout.read"),
+    ]);
 
   if (!data) {
     notFound();
   }
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <DashboardClient
-        data={data}
-        pendingNominations={pendingNominations}
-        winnersDue={winnersDue}
-      />
-    </div>
+    <DashboardClient
+      data={data}
+      pendingNominations={pendingNominations}
+      winnersDue={winnersDue}
+      canReadPayouts={canReadPayouts}
+    />
   );
 }

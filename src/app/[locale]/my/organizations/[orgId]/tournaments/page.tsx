@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { localePath } from "@/i18n/server";
-import NavBar from "@/components/NavBar";
 import { GET as listTournaments } from "@/app/api/v1/organizations/[orgId]/tournaments/route";
 import { callRoute } from "@/lib/http/call-route";
 import {
@@ -41,10 +40,5 @@ export default async function OrganizerTournamentsPage({
     ? (await res.json()).data
     : null;
 
-  return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <TournamentListView orgId={orgId} filters={filters} result={result} />
-    </div>
-  );
+  return <TournamentListView orgId={orgId} filters={filters} result={result} />;
 }

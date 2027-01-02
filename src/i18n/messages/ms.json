@@ -1343,8 +1343,17 @@
   "OrgDashboard": {
     "metaTitle": "Papan Pemuka Penganjur",
     "metaDescription": "Urus organisasi, kejohanan dan pendaftaran anda.",
-    "subtitle": "Papan Pemuka Penganjur",
-    "create": "+ Cipta",
+    "create": "Cipta Kejohanan",
+    "viewPayouts": "Lihat pembayaran",
+    "actionFor": "{action} {name}",
+    "menu": {
+      "label": "Bahagian organisasi",
+      "dashboard": "Papan Pemuka",
+      "tournaments": "Kejohanan",
+      "payouts": "Pembayaran",
+      "members": "Ahli",
+      "settings": "Tetapan"
+    },
     "action": {
       "edit": "Sunting",
       "manage": "Urus",
@@ -1357,11 +1366,6 @@
       "pendingPayout": "Pembayaran Belum Selesai"
     },
     "money": "MYR {amount}",
-    "manage": "Urus",
-    "members": "Ahli",
-    "membersHint": "Lihat dan urus ahli organisasi",
-    "settings": "Tetapan",
-    "settingsHint": "Profil organisasi, akaun bank pembayaran dan pengesahan",
     "yourTournaments": "Kejohanan Anda",
     "viewAll": "Lihat semua ({count})",
     "noTournaments": "Belum ada kejohanan. Cipta kejohanan pertama anda untuk bermula.",
@@ -1369,7 +1373,8 @@
       "tournament": "Kejohanan",
       "date": "Tarikh",
       "registrations": "Pendaftaran",
-      "status": "Status"
+      "status": "Status",
+      "action": "Tindakan"
     },
     "winners": {
       "heading": "Pemenang untuk dimasukkan",

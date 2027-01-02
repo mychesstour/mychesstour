@@ -26,7 +26,6 @@ vi.mock("next/navigation", () => ({
   redirect: mockRedirect,
   notFound: mockNotFound,
 }));
-vi.mock("@/components/NavBar", () => ({ default: vi.fn(() => null) }));
 vi.mock("@/lib/http/call-route", () => ({ callRoute: mockCallRoute }));
 vi.mock("@/app/api/v1/organizations/[orgId]/dashboard/route", () => ({ GET: vi.fn() }));
 vi.mock("@/app/api/v1/organizations/[orgId]/tournaments/[id]/route", () => ({
@@ -157,10 +156,9 @@ function serve({
 type Element = { props: Record<string, unknown> };
 
 async function render() {
-  const page = await EditTournamentPage({
+  const provider: Element = await EditTournamentPage({
     params: Promise.resolve({ orgId: ORG_ID, id: TOUR_ID }),
   });
-  const provider = (page.props.children as Element[])[1];
   const shell = provider.props.children as Element;
   return { provider: provider.props, shell: shell.props };
 }

@@ -73,7 +73,7 @@ describe("TournamentListView", () => {
       "Completed",
       "View",
     ]);
-    expect(href("Edit")).toContain(
+    expect(href("Edit Undated Draft")).toContain(
       "/my/organizations/org-1/tournaments/t-draft/edit",
     );
     expect(screen.getByText("45 tournaments")).toBeDefined();
