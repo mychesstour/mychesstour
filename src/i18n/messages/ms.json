@@ -768,6 +768,12 @@
       "fixed": "Dibaiki"
     }
   },
+  "DashboardShell": {
+    "menuDescription": "Pautan ke setiap bahagian.",
+    "toggleMenu": "Buka atau tutup bar sisi",
+    "closeMenu": "Tutup",
+    "backToSite": "Kembali ke laman utama"
+  },
   "PlayerDashboard": {
     "profile": "Profil",
     "nav": "Bahagian akaun"

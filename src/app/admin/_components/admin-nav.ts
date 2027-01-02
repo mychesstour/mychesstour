@@ -11,32 +11,29 @@ import {
   ShieldAlert,
   Trophy,
   UserSearch,
-  type LucideIcon,
 } from "lucide-react";
+import type {
+  DashboardLink,
+  DashboardLinkGroup,
+} from "@/components/DashboardShell";
 
-export interface AdminNavItem {
-  href: string;
-  label: string;
-  icon: LucideIcon;
-}
-
-export const ADMIN_HOME: AdminNavItem = {
+export const ADMIN_HOME: DashboardLink = {
   href: "/admin/dashboard",
   label: "Dashboard",
   icon: LayoutDashboard,
 };
 
-export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
+export const ADMIN_NAV: DashboardLinkGroup[] = [
   {
     label: "Platform",
-    items: [
+    links: [
       ADMIN_HOME,
       { href: "/admin/tournaments", label: "Tournaments", icon: Trophy },
     ],
   },
   {
     label: "Reviews",
-    items: [
+    links: [
       {
         href: "/admin/applications",
         label: "Organizer applications",
@@ -54,7 +51,7 @@ export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
   },
   {
     label: "Money",
-    items: [
+    links: [
       { href: "/admin/payouts", label: "Payouts", icon: CircleDollarSign },
       { href: "/admin/bank-accounts", label: "Bank accounts", icon: Landmark },
       { href: "/admin/refunds", label: "Stuck refunds", icon: RotateCcw },
@@ -63,11 +60,3 @@ export const ADMIN_NAV: { label: string; items: AdminNavItem[] }[] = [
     ],
   },
 ];
-
-export function activeAdminItem(pathname: string): AdminNavItem | null {
-  return (
-    ADMIN_NAV.flatMap((group) => group.items).find(
-      ({ href }) => pathname === href || pathname.startsWith(`${href}/`),
-    ) ?? null
-  );
-}

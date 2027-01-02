@@ -768,6 +768,12 @@
       "fixed": "Fixed"
     }
   },
+  "DashboardShell": {
+    "menuDescription": "Links to every section.",
+    "toggleMenu": "Toggle sidebar",
+    "closeMenu": "Close",
+    "backToSite": "Back to the site"
+  },
   "PlayerDashboard": {
     "profile": "Profile",
     "nav": "Account sections"

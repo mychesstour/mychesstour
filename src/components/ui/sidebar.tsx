@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/sheet";
 import { useIsMobile } from "@/hooks/use-is-mobile";
 import { cn } from "@/lib/utils";
+import { useSidebarStore } from "@/stores/sidebar-store";
 
 type SidebarContextProps = {
   open: boolean;
@@ -35,13 +36,14 @@ function useSidebar() {
 
 function SidebarProvider({ className, ...props }: React.ComponentProps<"div">) {
   const isMobile = useIsMobile();
-  const [open, setOpen] = React.useState(true);
+  const open = useSidebarStore((state) => state.open);
+  const toggle = useSidebarStore((state) => state.toggle);
   const [openMobile, setOpenMobile] = React.useState(false);
 
   const toggleSidebar = React.useCallback(() => {
     if (isMobile) setOpenMobile((value) => !value);
-    else setOpen((value) => !value);
-  }, [isMobile]);
+    else toggle();
+  }, [isMobile, toggle]);
 
   const value = React.useMemo(
     () => ({ open, isMobile, openMobile, setOpenMobile, toggleSidebar }),
@@ -64,10 +66,16 @@ function SidebarProvider({ className, ...props }: React.ComponentProps<"div">) {
 
 function Sidebar({
   label,
+  description,
+  closeLabel,
   className,
   children,
   ...props
-}: React.ComponentProps<"div"> & { label: string }) {
+}: React.ComponentProps<"div"> & {
+  label: string;
+  description: string;
+  closeLabel: string;
+}) {
   const { isMobile, open, openMobile, setOpenMobile } = useSidebar();
 
   if (isMobile) {
@@ -76,11 +84,12 @@ function Sidebar({
         <SheetContent
           data-slot="sidebar"
           side="left"
+          closeLabel={closeLabel}
           className="bg-sidebar text-sidebar-foreground w-72 p-0"
         >
           <SheetHeader className="sr-only">
             <SheetTitle>{label}</SheetTitle>
-            <SheetDescription>Links to every section.</SheetDescription>
+            <SheetDescription>{description}</SheetDescription>
           </SheetHeader>
           <div className="flex h-full w-full flex-col">{children}</div>
         </SheetContent>
@@ -120,9 +129,10 @@ function Sidebar({
 }
 
 function SidebarTrigger({
+  label,
   className,
   ...props
-}: Omit<React.ComponentProps<typeof Button>, "onClick">) {
+}: Omit<React.ComponentProps<typeof Button>, "onClick"> & { label: string }) {
   const { toggleSidebar } = useSidebar();
 
   return (
@@ -135,7 +145,7 @@ function SidebarTrigger({
       {...props}
     >
       <PanelLeftIcon />
-      <span className="sr-only">Toggle sidebar</span>
+      <span className="sr-only">{label}</span>
     </Button>
   );
 }
