@@ -34,7 +34,8 @@ See [authentication-flow.md](./authentication-flow.md).
 - An account holder must be 18 or over and must give a date of birth. Someone under 18 takes part only as the dependent of a parent or legal guardian.
 - One account per mailbox. Capitals don't make a new address, and neither do `+tags` or Gmail dots.
 - The Terms must be accepted at signup. Every acceptance is kept, with its version.
-- 5 failed logins lock that email address for 15 minutes.
+- 5 failed logins lock that email address for 15 minutes. A wrong current password in Settings counts as one.
+- A user can change their password in Settings by giving the current one (#1319). They stay signed in there, every other device is signed out within an hour, and they get an email.
 
 ## Identity
 

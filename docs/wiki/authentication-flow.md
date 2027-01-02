@@ -241,8 +241,9 @@ decides what they return. `supabaseAdmin` reads only what
 - **Protected prefixes:** `/admin`, `/my`, `/organizations/` (trailing slash —
   the bare `/organizations` landing is public), `/settings`. Unauthenticated →
   redirect to `/auth/login?redirectTo=…`.
-- **Guest-only:** `/auth/login`, `/auth/signup`, `/auth/forgot-password`,
-  `/auth/logout` — authenticated users are bounced to `/`.
+- **Guest-only:** `/auth/login`, `/auth/signup`, `/auth/logout` — authenticated
+  users are bounced to `/`. `/auth/forgot-password` is open to them too, for someone
+  who can't give their current password in Settings (#1319).
 - **18 or over:** signup asks for a date of birth, says accounts are for 18 and over and that under-18s take part through a parent or guardian's account, and refuses an under-18 date. `POST /api/v1/auth/signup/create-account` answers a missing or invalid date (not a real date, in the future, or more than 120 years ago) with 400 `VALIDATION_ERROR` and an under-18 one with 422 `UNDER_18`, the code #711 uses at the profile route and checkout. Under 18 means `date_of_birth > today − 18 years`, today being the UTC date the database's `current_date` gives (`isUnderAdultAge`, `src/lib/auth/adult-age.ts`). The route puts `date_of_birth` in the auth metadata, and `handle_new_user` writes it to `player_details.date_of_birth` in the statement that creates the `users` and `players` rows, refusing a missing date (`DATE_OF_BIRTH_REQUIRED`) and an under-18 date itself as a backstop (#710, #1083). The profile treats it as set-once and never clears it, so a typo means contacting support.
 - **Signup step gating:** a `SIGNUP_STEP_COOKIE` (`verify`) prevents reaching the verify step by URL before an account exists; it's cleared once verified.
 - **One account per mailbox:** signup refuses an address whose mailbox already has an account, live or deactivated, so `test+123@gmail.com` or `t.e.s.t@googlemail.com` gets `EMAIL_EXISTS` when `test@gmail.com` is registered. The route asks `email_registered()`, and the unique `users.email_canonical` index is the backstop ([ADR 0027](../adr/0027-one-account-per-mailbox.md)).
@@ -303,6 +304,15 @@ state in a Zustand store:
   secret.
 - Logins without the checkbox (signing up, an email link) are persistent, unless the
   marker is still there from an earlier login in the same browser session.
+
+**Changing the password in Settings** (#1319), `src/app/[locale]/settings/_actions/changePassword.ts`:
+- The current password is checked first (`checkCurrentPassword`), by signing in with a
+  client that has no cookies, and ending that session at once. So the check never touches
+  this browser's session, and a "session only" login stays one.
+- A wrong one counts towards the same 5 attempts and 15-minute lock as the login page.
+- The change itself goes through the user's own session, which stays signed in. Every
+  other session is ended, within the revocation window of §4.
+- The user gets an email, with a link to the reset page in case it wasn't them.
 
 ---
 

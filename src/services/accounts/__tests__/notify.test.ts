@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   requested: vi.fn(),
   cancelled: vi.fn(),
   deleted: vi.fn(),
+  passwordChanged: vi.fn(),
 }));
 
 vi.mock("@/services/supabase/admin", () => ({
@@ -20,12 +21,14 @@ vi.mock("@/services/email/email", () => ({
   sendAccountDeletionRequestedEmail: mocks.requested,
   sendAccountDeletionCancelledEmail: mocks.cancelled,
   sendAccountDeletedEmail: mocks.deleted,
+  sendPasswordChangedEmail: mocks.passwordChanged,
 }));
 
 import {
   ACCOUNT_EMAIL_BATCH,
   loadAccountHolder,
   notifyAccountDeleted,
+  notifyPasswordChanged,
   sendAccountDeletionEmails,
 } from "../notify";
 
@@ -153,5 +156,31 @@ describe("notifyAccountDeleted", () => {
     const logged = JSON.stringify(vi.mocked(console.error).mock.calls);
     expect(logged).toContain("u-1");
     expect(logged).not.toContain("ada@x.my");
+  });
+});
+
+describe("notifyPasswordChanged", () => {
+  const holder = {
+    email: "ada@x.my",
+    locale: "ms",
+    closed_at: null,
+    player: { first_name: "Ada", last_name: "Lim" },
+  };
+
+  it("emails the account holder in their language", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: holder, error: null });
+    await notifyPasswordChanged("u-1");
+    expect(mocks.passwordChanged).toHaveBeenCalledWith(
+      "ada@x.my",
+      "Ada Lim",
+      "ms",
+    );
+  });
+
+  it("logs a failure instead of throwing", async () => {
+    mocks.maybeSingle.mockResolvedValue({ data: holder, error: null });
+    mocks.passwordChanged.mockRejectedValue(new Error("down"));
+    await expect(notifyPasswordChanged("u-1")).resolves.toBeUndefined();
+    expect(console.error).toHaveBeenCalled();
   });
 });

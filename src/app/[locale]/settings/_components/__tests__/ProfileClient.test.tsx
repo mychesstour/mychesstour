@@ -10,6 +10,7 @@ import {
 } from "@testing-library/react";
 import type { PlayerProfile } from "@/app/[locale]/profile/types";
 
+vi.mock("../../_actions/changePassword", () => ({ changePassword: vi.fn() }));
 vi.mock("@/services/supabase/client", () => ({ createClient: vi.fn() }));
 vi.mock("@/components/ui/country-dropdown", () => ({
   CountryDropdown: ({

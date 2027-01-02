@@ -109,6 +109,30 @@ export async function sendPasswordResetEmail(email: string, resetLink: string, l
   }
 }
 
+export async function sendPasswordChangedEmail(
+  email: string,
+  recipientName: string,
+  locale: Locale,
+) {
+  const t = emailCopy(locale);
+  const html = loadTemplate("password-changed.html", locale)
+    .replace(/\{\{recipientName\}\}/g, () =>
+      escapeHtml(greeting(recipientName, t)),
+    )
+    .replace(/\{\{resetUrl\}\}/g, pageUrl("/auth/forgot-password", locale))
+    .replace(/\{\{siteUrl\}\}/g, pageUrl("/", locale));
+
+  const { error } = await deliverEmail({
+    to: email,
+    subject: t("passwordChanged.subject"),
+    html,
+  });
+
+  if (error) {
+    throw new Error(`Failed to send password changed email: ${error.message}`);
+  }
+}
+
 export async function sendTournamentCancellationEmail(
   email: string,
   params: {

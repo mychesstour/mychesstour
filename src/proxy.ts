@@ -147,7 +147,6 @@ async function handleRequest(request: NextRequest): Promise<NextResponse> {
   }
 
   const guestOnlyPaths = [
-    "/auth/forgot-password",
     "/auth/login",
     "/auth/logout",
     "/auth/signup",

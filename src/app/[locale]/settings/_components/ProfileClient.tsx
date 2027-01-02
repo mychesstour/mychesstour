@@ -30,6 +30,7 @@ import { applyChanges, becomesFixed } from "@/lib/national-ratings/drafts";
 import { createClient } from "@/services/supabase/client";
 import OkuVerificationCard from "./OkuVerificationCard";
 import HelpersCard from "./HelpersCard";
+import PasswordCard from "./PasswordCard";
 import NationalRatingIdsFields, {
   useNationalRatingIds,
 } from "./NationalRatingIdsFields";
@@ -932,6 +933,8 @@ export default function ProfileClient({
               ),
             )}
           </SectionCard>
+
+          <PasswordCard />
         </div>
       )}
 

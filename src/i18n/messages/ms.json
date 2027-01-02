@@ -894,6 +894,21 @@
     "goBack": "Kembali",
     "confirmSave": "Sahkan & Simpan"
   },
+  "PasswordSettings": {
+    "title": "Kata Laluan",
+    "intro": "Gunakan kata laluan yang tidak anda gunakan di tempat lain.",
+    "open": "Tukar Kata Laluan",
+    "current": "Kata Laluan Semasa",
+    "currentRequired": "Masukkan kata laluan semasa anda",
+    "currentWrong": "Itu bukan kata laluan semasa anda. Tinggal {count} percubaan lagi.",
+    "locked": "Terlalu banyak kata laluan yang salah. Cuba lagi dalam {minutes} minit.",
+    "signInAgain": "Sila log masuk semula untuk menukar kata laluan anda.",
+    "forgot": "Lupa kata laluan semasa anda?",
+    "cancel": "Batal",
+    "submit": "Tukar Kata Laluan",
+    "submitting": "Menukar…",
+    "changed": "Kata laluan anda telah ditukar. Peranti anda yang lain sedang dilog keluar, dan ini boleh mengambil masa sehingga sejam."
+  },
   "NationalRatingIds": {
     "title": "ID Rating Kebangsaan",
     "help": "ID pemain dengan persekutuan catur kebangsaan, satu bagi setiap negara. Kejohanan rating kebangsaan menggunakan ID negara tempat ia diadakan.",
@@ -2576,6 +2591,9 @@
       "view": "Kejohanan Saya",
       "subject": "{result, select, failed {Tindakan diperlukan: {failed} bayaran balik untuk {tournament} tidak berjaya} processing {Perkembangan bayaran balik anda untuk {tournament}} other {{count} bayaran balik anda untuk {tournament} sedang diproses}}",
       "partOfFee": "Sebahagian yuran penyertaan. Sebab: {reason}"
+    },
+    "passwordChanged": {
+      "subject": "Kata laluan MY Chess Tour anda telah ditukar"
     },
     "accountDeletion": {
       "requested": "Akaun MY Chess Tour anda akan dipadamkan",
