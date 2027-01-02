@@ -290,6 +290,12 @@ describe("proxy locale routing (#892)", () => {
     expect(res.headers.get("location")).toBe(`${SITE}/ms`);
   });
 
+  it("lets a signed-in user reset a password they forgot (#1319)", async () => {
+    signedIn();
+    const res = await proxy(request("/en/auth/forgot-password", "GET"));
+    expect(res.headers.get("location")).toBeNull();
+  });
+
   it("keeps the signup verify step gated under a prefix", async () => {
     const res = await proxy(request("/ms/auth/signup/verify", "GET"));
     expect(res.headers.get("location")).toBe(`${SITE}/ms/auth/signup`);
