@@ -308,6 +308,20 @@ describe("POST /api/v1/me/dependents", () => {
     expect(body.data).toMatchObject({ id: CHILD_ID, reactivated: false });
   });
 
+  it("saves the name with normal capitals", async () => {
+    await POST(
+      jsonReq("/api/v1/me/dependents", "POST", {
+        ...MINOR_BODY,
+        first_name: "magnus",
+        last_name: "CARLSEN",
+      }),
+    );
+    expect(mockRpc.mock.calls[0][1]).toMatchObject({
+      p_first_name: "Magnus",
+      p_last_name: "Carlsen",
+    });
+  });
+
   it("creates an authorised adult with a normalised contact email", async () => {
     mockRpc.mockResolvedValue({
       data: {

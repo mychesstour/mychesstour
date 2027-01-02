@@ -6,6 +6,7 @@ import { withAuditContext } from "@/services/supabase/audit-context";
 import { internalErrorResponse } from "@/lib/http/internal-error";
 import { isUnderAdultAge } from "@/lib/auth/adult-age";
 import { getTodayInTimeZone } from "@/lib/tournaments/datetime";
+import { normalizePersonName } from "@/lib/profile/person-name";
 import { TERMS_VERSION } from "@/lib/reference/legal";
 import { isCalendarDate } from "@/services/profile/profile-fields";
 import {
@@ -84,7 +85,7 @@ function readName(
     );
     return "";
   }
-  return value.trim();
+  return normalizePersonName(value);
 }
 
 function parseCreateBody(
