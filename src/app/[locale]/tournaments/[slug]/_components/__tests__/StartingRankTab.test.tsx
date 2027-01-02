@@ -148,6 +148,23 @@ describe("player table", () => {
     expect(html).toContain("Carol Chan");
   });
 
+  it("links each name to that player's public profile", () => {
+    const html = render({
+      startingRank: samplePlayers,
+      canViewStartingRank: true,
+      tournamentStarted: false,
+      isAuthenticated: false,
+    });
+    const links = [
+      ...html.matchAll(/<a[^>]*href="([^"]*\/players\/[^"]*)"[^>]*>([^<]*)</g),
+    ].map(([, href, name]) => [href, name]);
+    expect(links).toEqual([
+      ["/players/u1", "Alice Wong"],
+      ["/players/u2", "Bob Lee"],
+      ["/players/u3", "Carol Chan"],
+    ]);
+  });
+
   it("renders rank numbers", () => {
     const html = render({
       startingRank: samplePlayers,
@@ -426,7 +443,7 @@ describe("player table", () => {
       isAuthenticated: true,
     });
     const cell = html.split('role="cell"')[3];
-    const order = ["Female</span>", "WFM</span>", "Alice Wong</span>"].map(
+    const order = ["Female</span>", "WFM</span>", "Alice Wong</a>"].map(
       (text) => cell.indexOf(text),
     );
     expect(order).not.toContain(-1);

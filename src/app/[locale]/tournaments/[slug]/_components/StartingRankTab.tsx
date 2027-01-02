@@ -2,6 +2,7 @@ import { useLocale, useTranslations } from "next-intl";
 import { CircleFlag } from "react-circle-flags";
 import { FemaleIcon, MaleIcon } from "@/app/components/Icons";
 import { countryByCode, countryName } from "@/lib/reference/countries";
+import { Link } from "@/i18n/navigation";
 import type { StartingRankPlayer } from "../types";
 
 const SUBGRID = "col-span-full grid grid-cols-subgrid";
@@ -182,9 +183,13 @@ export default function StartingRankTab({
                           {player.title}
                         </span>
                       )}
-                      <span className="font-lato text-sm text-text-body">
+                      <Link
+                        href={`/players/${player.player_id}`}
+                        prefetch={false}
+                        className="font-lato text-sm text-text-body underline decoration-border underline-offset-4 transition-colors hover:text-gold-bright hover:decoration-gold-bright"
+                      >
                         {player.name}
-                      </span>
+                      </Link>
                     </div>
                   </div>
                   <div role="cell" className="text-right">
