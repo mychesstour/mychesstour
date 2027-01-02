@@ -176,7 +176,7 @@
   },
   "src/app/[locale]/my/organizations/[orgId]/_components/DashboardClient.tsx": {
     "local/no-comments": {
-      "count": 7
+      "count": 1
     }
   },
   "src/app/[locale]/my/organizations/[orgId]/_components/PendingNominations.tsx": {

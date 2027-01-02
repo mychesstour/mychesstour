@@ -130,7 +130,7 @@ const CASES: { name: string; markup: () => string }[] = [
   {
     name: "DashboardClient",
     markup: () =>
-      renderToStaticMarkup(<DashboardClient data={dashboardData} />),
+      renderToStaticMarkup(<DashboardClient data={dashboardData} canReadPayouts />),
   },
   {
     name: "TournamentManageClient",
@@ -223,7 +223,7 @@ describe("app route discovery", () => {
 describe("DashboardClient payouts link", () => {
   it("links the Pending Payout stat to the payouts page", () => {
     const hrefs = internalHrefs(
-      renderToStaticMarkup(<DashboardClient data={dashboardData} />),
+      renderToStaticMarkup(<DashboardClient data={dashboardData} canReadPayouts />),
     );
     expect(hrefs).toContain(`/my/organizations/${ORG_ID}/payouts`);
   });

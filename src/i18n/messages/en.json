@@ -1343,8 +1343,9 @@
   "OrgDashboard": {
     "metaTitle": "Organizer Dashboard",
     "metaDescription": "Manage your organization, tournaments, and registrations.",
-    "subtitle": "Organizer Dashboard",
-    "create": "+ Create",
+    "create": "Create Tournament",
+    "viewPayouts": "View payouts",
+    "actionFor": "{action} {name}",
     "menu": {
       "label": "Organization sections",
       "dashboard": "Dashboard",
@@ -1365,11 +1366,6 @@
       "pendingPayout": "Pending Payout"
     },
     "money": "MYR {amount}",
-    "manage": "Manage",
-    "members": "Members",
-    "membersHint": "View and manage organization members",
-    "settings": "Settings",
-    "settingsHint": "Organization profile, payout bank account and verification",
     "yourTournaments": "Your Tournaments",
     "viewAll": "View all ({count})",
     "noTournaments": "No tournaments yet. Create your first tournament to get started.",
@@ -1377,7 +1373,8 @@
       "tournament": "Tournament",
       "date": "Date",
       "registrations": "Registrations",
-      "status": "Status"
+      "status": "Status",
+      "action": "Action"
     },
     "winners": {
       "heading": "Winners to enter",
