@@ -894,6 +894,21 @@
     "goBack": "Go back",
     "confirmSave": "Confirm & Save"
   },
+  "PasswordSettings": {
+    "title": "Password",
+    "intro": "Use a password you don't use anywhere else.",
+    "open": "Change Password",
+    "current": "Current Password",
+    "currentRequired": "Enter your current password",
+    "currentWrong": "That isn't your current password. {count, plural, one {# attempt} other {# attempts}} left.",
+    "locked": "Too many wrong passwords. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+    "signInAgain": "Please sign in again to change your password.",
+    "forgot": "Forgot your current password?",
+    "cancel": "Cancel",
+    "submit": "Change Password",
+    "submitting": "Changing…",
+    "changed": "Your password was changed. Your other devices are being signed out, which can take up to an hour."
+  },
   "NationalRatingIds": {
     "title": "National rating IDs",
     "help": "The player's ID with a national chess federation, one per country. National-rated tournaments use the ID of the country they are played in.",
