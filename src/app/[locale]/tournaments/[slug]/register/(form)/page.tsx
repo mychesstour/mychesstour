@@ -18,6 +18,7 @@ import type {
 } from "../_components/RegisterForm";
 import RegisterForm from "../_components/RegisterForm";
 import RegisterFormSkeleton from "../_components/RegisterFormSkeleton";
+import NothingToRegister from "../_components/NothingToRegister";
 import PaymentInProgress from "../_components/PaymentInProgress";
 import { loadRegisterParticipants } from "../_lib/participant";
 import { loadCartState } from "../_lib/cart";
@@ -74,34 +75,6 @@ async function RegistrationPaused({ slug }: { slug: string }) {
       <div className="card card--featured flex flex-col p-8 text-center">
         <h1 className="confirm-title">{t("paused")}</h1>
         <p className="confirm-body">{t("pausedBody")}</p>
-        <Link
-          href={`/tournaments/${slug}`}
-          className="btn-secondary mt-2 rounded-md text-center"
-        >
-          {t("backToTournament")}
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-async function NothingToRegister({
-  slug,
-  onlySelf,
-}: {
-  slug: string;
-  onlySelf: boolean;
-}) {
-  const t = await getTranslations("Register");
-  return (
-    <div className="mx-auto max-w-lg">
-      <div className="card card--featured flex flex-col p-8 text-center">
-        <h1 className="confirm-title">
-          {onlySelf ? t("alreadyRegistered") : t("noOneLeft")}
-        </h1>
-        <p className="confirm-body">
-          {onlySelf ? t("confirmedPlace") : t("everyoneRegistered")}
-        </p>
         <Link
           href={`/tournaments/${slug}`}
           className="btn-secondary mt-2 rounded-md text-center"
@@ -239,7 +212,12 @@ async function RegisterPageContent({
   });
 
   if (players.every((p) => p.unavailable)) {
-    return <NothingToRegister slug={slug} onlySelf={players.length === 1} />;
+    return (
+      <NothingToRegister
+        slug={slug}
+        onlySelfReason={players.length === 1 ? players[0].unavailable : null}
+      />
+    );
   }
 
   if (tournament.registration_paused) {

@@ -891,6 +891,52 @@ describe("registering a dependent (#774)", () => {
   });
 });
 
+describe("a player refunded after a date change (#1332)", () => {
+  const refunded =
+    "Your entry was refunded after the date change, so you can&#x27;t register for this tournament again.";
+
+  function renderRefunded(
+    overrides: Partial<TournamentDetailType> = {},
+    dependentToRegisterId: string | null = null,
+  ): string {
+    return renderToStaticMarkup(
+      <TournamentDetail
+        tournament={{ ...base, ...overrides }}
+        isAuthenticated
+        registrationStatus="withdrawn"
+        dependentToRegisterId={dependentToRegisterId}
+        canViewStartingRank={false}
+        startingRank={null}
+        now={NOW}
+      />,
+    );
+  }
+
+  it("says why they can't register, with no link to the form", () => {
+    const html = renderRefunded();
+    expect(html).toContain(refunded);
+    expect(html).not.toContain(`/tournaments/${base.slug}/register`);
+  });
+
+  it("still offers a dependent who can register", () => {
+    const html = renderRefunded({}, "dep-1");
+    expect(html).toContain(refunded);
+    expect(html).not.toContain("You&#x27;re registered for this tournament.");
+    expect(html).toContain(
+      `href="/tournaments/${base.slug}/register?participant=dep-1"`,
+    );
+  });
+
+  it("shows 'Full Capacity' when the tournament is full", () => {
+    const html = renderRefunded(
+      { max_participants: 100, current_participants: 100 },
+      "dep-1",
+    );
+    expect(html).toContain("Full Capacity");
+    expect(html).not.toContain("Register a Dependent");
+  });
+});
+
 // ── Starting rank tab visibility ──────────────────────────────
 // StartingRankTab display logic is tested in StartingRankTab.test.tsx.
 // Here we only verify it renders without error under various prop combinations.

@@ -1055,15 +1055,22 @@ describe("dependent to register (#774)", () => {
 
   function stubRegistrations(
     status: string | null,
-    confirmedDependents: string[],
+    dependentStatuses: Record<string, string>,
   ) {
     dependentsQuery = makeChain({ data: [], error: null });
-    dependentsQuery.in = vi.fn(() =>
-      Promise.resolve({
-        data: confirmedDependents.map((player_id) => ({ player_id })),
+    let statuses: string[] = [];
+    dependentsQuery.in = vi.fn((column: string, values: string[]) => {
+      if (column === "status") {
+        statuses = values;
+        return dependentsQuery;
+      }
+      return Promise.resolve({
+        data: Object.entries(dependentStatuses)
+          .filter(([id, s]) => values.includes(id) && statuses.includes(s))
+          .map(([player_id]) => ({ player_id })),
         error: null,
-      }),
-    );
+      });
+    }) as unknown as typeof dependentsQuery.in;
     let regCallIdx = 0;
     sessionFrom.mockImplementation((t: string) => {
       if (t === "registrations") {
@@ -1094,12 +1101,11 @@ describe("dependent to register (#774)", () => {
       participants: [self, aina, badrul],
       selected: self,
     });
-    stubRegistrations("confirmed", ["dep-1"]);
+    stubRegistrations("confirmed", { "dep-1": "confirmed" });
 
     expect(await dependentProp()).toBe("dep-2");
     expect(mockLoadParticipants).toHaveBeenCalledWith("app-auth-1", undefined);
     expect(dependentsQuery.eq).toHaveBeenCalledWith("tournament_id", "t1");
-    expect(dependentsQuery.eq).toHaveBeenCalledWith("status", "confirmed");
     expect(dependentsQuery.in).toHaveBeenCalledWith("player_id", [
       "dep-1",
       "dep-2",
@@ -1112,9 +1118,42 @@ describe("dependent to register (#774)", () => {
       participants: [self, aina],
       selected: self,
     });
-    stubRegistrations("confirmed", ["dep-1"]);
+    stubRegistrations("confirmed", { "dep-1": "confirmed" });
 
     expect(await dependentProp()).toBeNull();
+  });
+
+  it("offers no one when the only dependent was refunded after a date change (#1332)", async () => {
+    mockLoadParticipants.mockResolvedValue({
+      ok: true,
+      participants: [self, aina],
+      selected: self,
+    });
+    stubRegistrations("confirmed", { "dep-1": "withdrawn" });
+
+    expect(await dependentProp()).toBeNull();
+  });
+
+  it("still offers a dependent whose payment failed", async () => {
+    mockLoadParticipants.mockResolvedValue({
+      ok: true,
+      participants: [self, aina],
+      selected: self,
+    });
+    stubRegistrations("confirmed", { "dep-1": "cancelled" });
+
+    expect(await dependentProp()).toBe("dep-1");
+  });
+
+  it("offers a dependent to a caller who was refunded after a date change (#1332)", async () => {
+    mockLoadParticipants.mockResolvedValue({
+      ok: true,
+      participants: [self, aina, badrul],
+      selected: self,
+    });
+    stubRegistrations("withdrawn", { "dep-1": "confirmed" });
+
+    expect(await dependentProp()).toBe("dep-2");
   });
 
   it("offers no one when the caller has no dependents", async () => {
@@ -1123,7 +1162,7 @@ describe("dependent to register (#774)", () => {
       participants: [self],
       selected: self,
     });
-    stubRegistrations("confirmed", []);
+    stubRegistrations("confirmed", {});
 
     expect(await dependentProp()).toBeNull();
     expect(dependentsQuery.in).not.toHaveBeenCalled();
@@ -1132,13 +1171,13 @@ describe("dependent to register (#774)", () => {
   it("offers no one when the dependents can't be loaded", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mockLoadParticipants.mockResolvedValue({ ok: false, error: "boom" });
-    stubRegistrations("confirmed", []);
+    stubRegistrations("confirmed", {});
 
     expect(await dependentProp()).toBeNull();
   });
 
   it("doesn't look up dependents when the caller isn't registered", async () => {
-    stubRegistrations(null, []);
+    stubRegistrations(null, {});
 
     expect(await dependentProp()).toBeNull();
     expect(mockLoadParticipants).not.toHaveBeenCalled();
