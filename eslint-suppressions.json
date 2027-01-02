@@ -169,11 +169,6 @@
       "count": 3
     }
   },
-  "src/app/[locale]/my/_components/PlayerDashboardShell.tsx": {
-    "local/no-comments": {
-      "count": 5
-    }
-  },
   "src/app/[locale]/my/organizations/[orgId]/_components/AgreementGate.tsx": {
     "local/no-comments": {
       "count": 2
@@ -381,7 +376,7 @@
   },
   "src/app/[locale]/my/tournaments/_components/RegistrationsClient.tsx": {
     "local/no-comments": {
-      "count": 13
+      "count": 10
     }
   },
   "src/app/[locale]/my/tournaments/_components/__tests__/RegistrationsClient.test.tsx": {

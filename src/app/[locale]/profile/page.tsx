@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { getAppPlayerId } from "@/services/supabase/permission";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
 import PublicProfile from "./_components/PublicProfile";
@@ -25,11 +24,8 @@ export default async function ProfilePage() {
   }
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <PlayerDashboardShell>
-        <PublicProfile profile={profile} isOwner={true} />
-      </PlayerDashboardShell>
-    </div>
+    <PlayerDashboardShell>
+      <PublicProfile profile={profile} isOwner={true} />
+    </PlayerDashboardShell>
   );
 }

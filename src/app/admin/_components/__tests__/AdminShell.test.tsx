@@ -21,6 +21,7 @@ vi.mock("@/components/ThemeToggle", () => ({ ThemeToggle: () => null }));
 
 import AdminShell from "../AdminShell";
 import { ADMIN_NAV } from "../admin-nav";
+import { useSidebarStore } from "@/stores/sidebar-store";
 
 const renderShell = () =>
   render(
@@ -38,6 +39,7 @@ const current = () =>
 describe("AdminShell", () => {
   beforeEach(() => {
     viewport.mobile = false;
+    useSidebarStore.setState({ open: true });
     mockPathname.mockReturnValue("/admin/dashboard");
     vi.stubGlobal("matchMedia", () => ({
       matches: viewport.mobile,
@@ -55,7 +57,7 @@ describe("AdminShell", () => {
       (route) => route.startsWith("/admin/") && !route.includes("["),
     );
     const linked = ADMIN_NAV.flatMap((group) =>
-      group.items.map((item) => item.href),
+      group.links.map((link) => link.href),
     );
     expect(linked.sort()).toEqual(sections.sort());
   });
@@ -86,7 +88,7 @@ describe("AdminShell", () => {
     renderShell();
     expect(screen.queryByRole("link", { name: "Payouts" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Toggle sidebar" }));
-    expect(screen.getByRole("dialog", { name: "Admin menu" })).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Admin" })).toBeTruthy();
     const link = screen.getByRole("link", { name: "Payouts" });
     link.addEventListener("click", (event) => event.preventDefault());
     fireEvent.click(link);

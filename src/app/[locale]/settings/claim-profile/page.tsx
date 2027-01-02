@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
 import { redirect } from "next/navigation";
 import PlayerDashboardShell from "@/app/[locale]/my/_components/PlayerDashboardShell";
-import NavBar from "@/components/NavBar";
 import { localePath } from "@/i18n/server";
 import { profileClaimRequestedAt } from "@/services/profile-claims/requested-at";
 import { getAuthClaims } from "@/services/supabase/permission";
@@ -29,21 +28,18 @@ export default async function ClaimProfilePage() {
   const t = await getTranslations("ClaimProfile");
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <PlayerDashboardShell>
-        <div className="mx-auto max-w-2xl px-6 py-8">
-          <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
-            {t("heading")}
-          </h1>
-          <p className="font-lato text-text-secondary mt-2 mb-6 text-sm">
-            {t("intro")}
-          </p>
-          <ClaimProfileForm
-            requestedAt={await profileClaimRequestedAt(claims.id)}
-          />
-        </div>
-      </PlayerDashboardShell>
-    </div>
+    <PlayerDashboardShell>
+      <div className="max-w-3xl px-4 py-6 lg:px-6">
+        <h1 className="font-cinzel text-text-primary text-2xl font-bold tracking-wide">
+          {t("heading")}
+        </h1>
+        <p className="font-lato text-text-secondary mt-2 mb-6 text-sm">
+          {t("intro")}
+        </p>
+        <ClaimProfileForm
+          requestedAt={await profileClaimRequestedAt(claims.id)}
+        />
+      </div>
+    </PlayerDashboardShell>
   );
 }

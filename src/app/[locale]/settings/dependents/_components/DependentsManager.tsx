@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocale, useTranslations } from "next-intl";
+import { Card } from "@/components/ui/card";
 import { formatCalendarDate } from "@/lib/tournaments/datetime";
 import type { DependentView } from "@/services/guardianship/dependents";
 import AddDependentForm from "./AddDependentForm";
@@ -159,9 +160,9 @@ export default function DependentsManager() {
       )}
 
       {dependents && dependents.length === 0 && !adding && (
-        <div className="card p-6">
+        <Card className="p-6">
           <p className="font-lato text-text-secondary text-sm">{t("empty")}</p>
-        </div>
+        </Card>
       )}
 
       {dependents && dependents.length > 0 && (

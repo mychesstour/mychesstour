@@ -6,6 +6,7 @@ import IdentityDocumentFields, {
   EMPTY_IDENTITY,
   useIdentityLabel,
 } from "@/components/IdentityDocumentFields";
+import { Card } from "@/components/ui/card";
 import { CountryDropdown } from "@/components/ui/country-dropdown";
 import {
   checkIdentityDocument,
@@ -491,134 +492,140 @@ export default function DependentCard({
   }
 
   return (
-    <li className="card p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h3
-            id={`dep-${dependent.id}-name`}
-            className="font-cinzel text-text-primary text-base font-semibold tracking-wide"
-          >
-            {name}
-          </h3>
-          <p className="font-lato text-text-muted mt-0.5 text-xs">
-            {t(`relationship.${dependent.relationship}`)} ·{" "}
-            {isMinor ? t("under18") : t("adultWithPermission")}
-          </p>
-        </div>
-        {mode === "view" && (
-          <div className="flex gap-4">
-            <button
-              ref={editButtonRef}
-              type="button"
-              className="font-lato text-gold-muted hover:text-gold-bright text-sm underline"
-              onClick={() => setMode("edit")}
-              aria-label={t("editLabel", { name })}
+    <li>
+      <Card className="block p-6">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3
+              id={`dep-${dependent.id}-name`}
+              className="font-cinzel text-text-primary text-base font-semibold tracking-wide"
             >
-              {t("edit")}
-            </button>
-            <button
-              type="button"
-              className="font-lato text-text-muted hover:text-danger text-sm underline"
-              onClick={() => setMode("remove")}
-              aria-label={t("removeLabel", { name })}
-            >
-              {t("remove")}
-            </button>
+              {name}
+            </h3>
+            <p className="font-lato text-text-muted mt-0.5 text-xs">
+              {t(`relationship.${dependent.relationship}`)} ·{" "}
+              {isMinor ? t("under18") : t("adultWithPermission")}
+            </p>
           </div>
-        )}
-      </div>
+          {mode === "view" && (
+            <div className="flex gap-4">
+              <button
+                ref={editButtonRef}
+                type="button"
+                className="font-lato text-gold-muted hover:text-gold-bright text-sm underline"
+                onClick={() => setMode("edit")}
+                aria-label={t("editLabel", { name })}
+              >
+                {t("edit")}
+              </button>
+              <button
+                type="button"
+                className="font-lato text-text-muted hover:text-danger text-sm underline"
+                onClick={() => setMode("remove")}
+                aria-label={t("removeLabel", { name })}
+              >
+                {t("remove")}
+              </button>
+            </div>
+          )}
+        </div>
 
-      {mode !== "edit" && (
-        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Detail
-            label={t("dateOfBirth")}
-            value={
-              dependent.date_of_birth
-                ? formatCalendarDate(dependent.date_of_birth, undefined, locale)
-                : ""
-            }
-          />
-          <Detail label={t("gender")} value={genderLabel(dependent.gender)} />
-          <Detail
-            label={t("nationality")}
-            value={countryName(dependent.nationality, locale) ?? ""}
-          />
-          <Detail
-            label={tIdentity("document")}
-            value={identityLabel(dependent)}
-          />
-          <Detail
-            label={t("fideId")}
-            value={
-              dependent.fide_id != null && !dependent.fide_rating_verified
-                ? tChess("idUnconfirmed", { id: String(dependent.fide_id) })
-                : String(dependent.fide_id ?? "")
-            }
-          />
-          {dependent.national_rating_ids.length === 0 && (
-            <Detail label={tNational("title")} value="" />
-          )}
-          {dependent.national_rating_ids.map(
-            ({ country, national_rating_id, verified }) => (
-              <Detail
-                key={country}
-                label={tNational("idOf", {
-                  country: countryName(country, locale),
-                })}
-                value={
-                  verified
-                    ? String(national_rating_id)
-                    : tChess("idUnconfirmed", {
-                        id: String(national_rating_id),
-                      })
-                }
-              />
-            ),
-          )}
-          {!isMinor && (
+        {mode !== "edit" && (
+          <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
             <Detail
-              label={t("theirEmail")}
-              value={dependent.contact_email ?? ""}
+              label={t("dateOfBirth")}
+              value={
+                dependent.date_of_birth
+                  ? formatCalendarDate(
+                      dependent.date_of_birth,
+                      undefined,
+                      locale,
+                    )
+                  : ""
+              }
             />
-          )}
-        </dl>
-      )}
+            <Detail label={t("gender")} value={genderLabel(dependent.gender)} />
+            <Detail
+              label={t("nationality")}
+              value={countryName(dependent.nationality, locale) ?? ""}
+            />
+            <Detail
+              label={tIdentity("document")}
+              value={identityLabel(dependent)}
+            />
+            <Detail
+              label={t("fideId")}
+              value={
+                dependent.fide_id != null && !dependent.fide_rating_verified
+                  ? tChess("idUnconfirmed", { id: String(dependent.fide_id) })
+                  : String(dependent.fide_id ?? "")
+              }
+            />
+            {dependent.national_rating_ids.length === 0 && (
+              <Detail label={tNational("title")} value="" />
+            )}
+            {dependent.national_rating_ids.map(
+              ({ country, national_rating_id, verified }) => (
+                <Detail
+                  key={country}
+                  label={tNational("idOf", {
+                    country: countryName(country, locale),
+                  })}
+                  value={
+                    verified
+                      ? String(national_rating_id)
+                      : tChess("idUnconfirmed", {
+                          id: String(national_rating_id),
+                        })
+                  }
+                />
+              ),
+            )}
+            {!isMinor && (
+              <Detail
+                label={t("theirEmail")}
+                value={dependent.contact_email ?? ""}
+              />
+            )}
+          </dl>
+        )}
 
-      {mode === "view" && (
-        <OkuVerificationCard
-          key={`${dependent.oku_status}-${dependent.oku_review_note ?? ""}`}
-          playerId={dependent.id}
-          status={dependent.oku_status}
-          rejectionReason={dependent.oku_review_note}
-          prizeConsent={dependent.oku_prize_consent}
-          dependent={{
-            firstName: dependent.first_name,
-            basis: dependent.basis,
-          }}
-          onStatusChange={(oku_status) =>
-            onUpdated({ ...dependent, oku_status, oku_review_note: null })
-          }
-        />
-      )}
+        {mode === "view" && (
+          <OkuVerificationCard
+            key={`${dependent.oku_status}-${dependent.oku_review_note ?? ""}`}
+            playerId={dependent.id}
+            status={dependent.oku_status}
+            rejectionReason={dependent.oku_review_note}
+            prizeConsent={dependent.oku_prize_consent}
+            dependent={{
+              firstName: dependent.first_name,
+              basis: dependent.basis,
+            }}
+            onStatusChange={(oku_status) =>
+              onUpdated({ ...dependent, oku_status, oku_review_note: null })
+            }
+          />
+        )}
 
-      {mode === "edit" && (
-        <EditForm
-          dependent={dependent}
-          onSaved={(updated) => {
-            onUpdated(updated);
-            backToView();
-          }}
-          onCancel={backToView}
-        />
-      )}
+        {mode === "edit" && (
+          <EditForm
+            dependent={dependent}
+            onSaved={(updated) => {
+              onUpdated(updated);
+              backToView();
+            }}
+            onCancel={backToView}
+          />
+        )}
 
-      {mode === "remove" && (
-        <RemovePanel
-          dependent={dependent}
-          onRemoved={(result) => onRemoved(dependent, result)}
-          onCancel={backToView}
-        />
-      )}
+        {mode === "remove" && (
+          <RemovePanel
+            dependent={dependent}
+            onRemoved={(result) => onRemoved(dependent, result)}
+            onCancel={backToView}
+          />
+        )}
+      </Card>
     </li>
   );
 }

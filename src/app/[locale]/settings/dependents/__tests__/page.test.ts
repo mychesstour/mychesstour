@@ -6,9 +6,6 @@ const { mockRedirect, mockGetAuthClaims } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mockRedirect }));
-vi.mock("@/components/NavBar", () => ({
-  default: vi.fn().mockReturnValue(null),
-}));
 vi.mock(
   "@/app/[locale]/settings/dependents/_components/DependentsManager",
   () => ({

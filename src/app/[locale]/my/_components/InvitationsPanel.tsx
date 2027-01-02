@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import { Card } from "@/components/ui/card";
 import { localizePath } from "@/i18n/paths";
 import { useState } from "react";
 import type { InvitationView } from "@/services/organizations/invitations";
@@ -67,7 +68,7 @@ export default function InvitationsPanel({
   }
 
   return (
-    <section aria-labelledby="invitations-heading" className="px-6 pt-6">
+    <section aria-labelledby="invitations-heading">
       <h2
         id="invitations-heading"
         className="font-cinzel text-gold-muted mb-3 text-xs font-bold tracking-widest uppercase"
@@ -89,9 +90,9 @@ export default function InvitationsPanel({
               : t("expiresIn", { days: invitation.daysLeft });
           const isBusy = busy === invitation.id;
           return (
-            <div
+            <Card
               key={invitation.id}
-              className="card flex flex-wrap items-center gap-4 px-5 py-4"
+              className="flex-row flex-wrap items-center gap-4 px-5 py-4"
             >
               <div className="min-w-0 flex-1">
                 <p className="font-lato text-text-primary text-sm">
@@ -127,7 +128,7 @@ export default function InvitationsPanel({
                   {t("decline")}
                 </button>
               </div>
-            </div>
+            </Card>
           );
         })}
       </div>

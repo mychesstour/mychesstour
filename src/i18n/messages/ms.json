@@ -768,6 +768,12 @@
       "fixed": "Dibaiki"
     }
   },
+  "DashboardShell": {
+    "menuDescription": "Pautan ke setiap bahagian.",
+    "toggleMenu": "Buka atau tutup bar sisi",
+    "closeMenu": "Tutup",
+    "backToSite": "Kembali ke laman utama"
+  },
   "PlayerDashboard": {
     "profile": "Profil",
     "nav": "Bahagian akaun"
@@ -799,6 +805,11 @@
       "upcoming": "Tiada kejohanan akan datang. Layari kejohanan yang tersedia untuk mendaftar.",
       "past": "Belum ada kejohanan lepas.",
       "cancelled": "Tiada pendaftaran atau kejohanan yang dibatalkan."
+    },
+    "columns": {
+      "date": "Tarikh",
+      "tournament": "Kejohanan",
+      "status": "Status"
     },
     "browse": "Layari Kejohanan",
     "status": {

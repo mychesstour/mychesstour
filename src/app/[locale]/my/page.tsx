@@ -2,7 +2,6 @@ import { redirect } from "next/navigation";
 import { localePath } from "@/i18n/server";
 import type { Metadata } from "next";
 import { getTranslations } from "next-intl/server";
-import NavBar from "@/components/NavBar";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { GET as listRegistrations } from "@/app/api/v1/me/registrations/route";
 import { callRoute } from "@/lib/http/call-route";
@@ -81,19 +80,18 @@ export default async function MyDashboardPage() {
   ]);
 
   return (
-    <div className="bg-bg-base flex-1">
-      <NavBar />
-      <PlayerDashboardShell>
+    <PlayerDashboardShell>
+      <div className="flex flex-col gap-6 px-4 py-6 lg:px-6">
         <InvitationsPanel invitations={invitations} />
         {forms.length > 0 && (
-          <div className="mx-auto flex max-w-3xl flex-col gap-3 px-6 pt-8">
+          <div className="flex flex-col gap-3">
             {forms.map((form) => (
               <RescheduleForm key={form.checkout_attempt_id} form={form} />
             ))}
           </div>
         )}
         <RegistrationsClient registrations={registrations} />
-      </PlayerDashboardShell>
-    </div>
+      </div>
+    </PlayerDashboardShell>
   );
 }

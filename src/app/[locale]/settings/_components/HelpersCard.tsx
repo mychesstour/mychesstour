@@ -1,6 +1,7 @@
 "use client";
 
 import { useLocale, useTranslations } from "next-intl";
+import TitledCard from "@/components/TitledCard";
 import { Link } from "@/i18n/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { formatInstantDate } from "@/lib/tournaments/datetime";
@@ -289,11 +290,7 @@ export default function HelpersCard() {
   }
 
   return (
-    <div className="card p-6">
-      <h2 className="font-cinzel text-text-primary border-border mb-4 border-b pb-3 text-base font-semibold tracking-wider">
-        {t("heading")}
-      </h2>
-
+    <TitledCard title={t("heading")}>
       {loadError && (
         <p className="font-lato text-sm text-red-400" role="alert">
           {t("loadFailed")}
@@ -473,6 +470,6 @@ export default function HelpersCard() {
             )}
         </div>
       )}
-    </div>
+    </TitledCard>
   );
 }
