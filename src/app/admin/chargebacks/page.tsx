@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadChargebacks } from "@/services/chargebacks/chargebacks";
@@ -31,10 +30,5 @@ export default async function AdminChargebacksPage() {
     redirect("/");
   }
 
-  return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <ChargebacksClient chargebacks={data} />
-    </div>
-  );
+  return <ChargebacksClient chargebacks={data} />;
 }

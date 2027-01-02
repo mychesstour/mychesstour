@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -75,10 +74,5 @@ export default async function AdminOkuDetailPage({
     document_url: documentUrl,
   };
 
-  return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <OkuReviewClient review={review} />
-    </div>
-  );
+  return <OkuReviewClient review={review} />;
 }

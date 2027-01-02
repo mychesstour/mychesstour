@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import NavBar from "@/components/NavBar";
 import { loadProfileClaims } from "@/services/profile-claims/queue";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { createClient } from "@/services/supabase/server";
@@ -25,10 +24,5 @@ export default async function AdminProfileClaimsPage() {
 
   const requests = await loadProfileClaims();
 
-  return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <ProfileClaimsClient claims={requests} />
-    </div>
-  );
+  return <ProfileClaimsClient claims={requests} />;
 }

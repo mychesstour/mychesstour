@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AppShell } from "@/app/components/AppShell";
 import { NOINDEX } from "@/lib/seo/indexing";
+import AdminShell from "./_components/AdminShell";
 
 export const metadata: Metadata = {
   title: {
@@ -21,7 +22,7 @@ export default function AdminLayout({
 }>) {
   return (
     <AppShell locale="en" withFooter={false}>
-      {children}
+      <AdminShell>{children}</AdminShell>
     </AppShell>
   );
 }

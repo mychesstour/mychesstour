@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadStuckRefunds } from "@/services/refunds/stuck";
@@ -34,10 +33,5 @@ export default async function AdminRefundsPage() {
     redirect("/");
   }
 
-  return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <StuckRefundsClient refunds={data} />
-    </div>
-  );
+  return <StuckRefundsClient refunds={data} />;
 }

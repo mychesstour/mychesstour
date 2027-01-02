@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadPayoutReview } from "@/services/payouts/review";
@@ -52,10 +51,5 @@ export default async function AdminPayoutReviewPage({
     redirect("/admin/payouts");
   }
 
-  return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <PayoutReviewClient review={data} />
-    </div>
-  );
+  return <PayoutReviewClient review={data} />;
 }

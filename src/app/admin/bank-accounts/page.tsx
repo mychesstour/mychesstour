@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadBankNameReviews } from "@/services/payouts/name-review";
@@ -31,15 +30,12 @@ export default async function AdminBankAccountsPage() {
   ]);
 
   return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <BankNameReviewClient
-        reviews={data}
-        loadFailed={!!error}
-        unverified={
-          <UnverifiedBankAccounts accounts={unverified.data} now={new Date()} />
-        }
-      />
-    </div>
+    <BankNameReviewClient
+      reviews={data}
+      loadFailed={!!error}
+      unverified={
+        <UnverifiedBankAccounts accounts={unverified.data} now={new Date()} />
+      }
+    />
   );
 }

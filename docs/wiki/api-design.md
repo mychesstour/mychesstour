@@ -163,7 +163,7 @@ Each route checks the `platform.*` key of its action ([roles-and-permissions.md]
 | PATCH | `/admin/payouts/:id` | `platform.payout.review` | Approve or reject an early payout request. |
 | POST | `/admin/payouts/:id/send` | `platform.payout.send` | Retry sending an approved payout. |
 
-Admin **pages** with no route of their own read through the server (e.g. `/admin/tournaments/[id]`, the read-only manage view, #557). There is no tournaments list, transactions or users API (#110).
+Admin **pages** with no route of their own read through the server (e.g. `/admin/tournaments`, every tournament with a name search, a status filter and paging, #1316, and `/admin/tournaments/[id]`, the read-only manage view, #557). There is no transactions or users API (#110).
 
 ### Feedback
 

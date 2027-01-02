@@ -1,6 +1,5 @@
 import { redirect, notFound } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import TournamentManageClient from "@/app/[locale]/my/organizations/[orgId]/tournaments/[id]/_components/TournamentManageClient";
 import { hasGlobalPermission } from "@/services/supabase/permission";
 import { loadRefundablePlayers } from "@/services/refunds/part-of-fee";
@@ -61,8 +60,7 @@ export default async function AdminTournamentPage({
   const refundable = await refundablePlayers(id, tournament.status);
 
   return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
+    <>
       <TournamentManageClient
         orgId={tournament.organization.id ?? ""}
         tournament={tournament}
@@ -76,6 +74,6 @@ export default async function AdminTournamentPage({
       {refundable.length > 0 && (
         <RefundPartForm tournamentId={id} players={refundable} />
       )}
-    </div>
+    </>
   );
 }

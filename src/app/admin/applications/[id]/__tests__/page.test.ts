@@ -29,10 +29,6 @@ vi.mock("@/app/admin/applications/[id]/_components/PricingPlanCard", () => ({
   default: vi.fn().mockReturnValue(null),
 }));
 
-vi.mock("@/components/NavBar", () => ({
-  default: vi.fn().mockReturnValue(null),
-}));
-
 const mockGetClaims = vi.hoisted(() => vi.fn());
 const mockRpc = vi.hoisted(() => vi.fn());
 
@@ -346,7 +342,7 @@ describe("AdminApplicationDetailPage", () => {
       mockLoadPlanHistory.mockResolvedValue(PLANS);
       const Page = await importPage();
       const page = await Page({ params: Promise.resolve({ id: APP_ID }) });
-      return page.props.children[1].props.pricingPlan;
+      return page.props.pricingPlan;
     }
     const READ = "platform.org_pricing_plan.read";
     const UPDATE = "platform.org_pricing_plan.update";
@@ -452,9 +448,9 @@ describe("AdminApplicationDetailPage", () => {
     });
     const props = (
       result as unknown as {
-        props: { children: { props: { application: Record<string, unknown> } }[] };
+        props: { application: Record<string, unknown> };
       }
-    ).props.children[1].props.application;
+    ).props.application;
     expect(props.history).toEqual([
       {
         id: 2,

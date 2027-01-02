@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { supabaseAdmin } from "@/services/supabase/admin";
@@ -289,47 +288,39 @@ export default async function AdminApplicationDetailPage({
     : null;
 
   return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <ApplicationDetailClient
-        application={
-          {
-            ...data,
-            past_tournament_refs: application?.past_tournament_refs ?? null,
-            entity_type: application?.entity_type ?? null,
-            registration_number: application?.registration_number ?? null,
-            registration_number_matches: registrationNumberMatches ?? [],
-            status: application?.status ?? "pending",
-            review_note:
-              application?.status === "rejected"
-                ? application.review_note
-                : null,
-            reviewed_at: application?.reviewed_at ?? null,
-            applicant,
-            registered_name: registeredName,
-            bank_account: bankAccount,
-            documents,
-            history: applicationHistory(applicationRows ?? []),
-          } as ApplicationDetail
-        }
-        guidance={
-          application?.entity_type
-            ? documentGuidance(
-                orgApplyTranslator("en"),
-                application.entity_type,
-              )
-            : null
-        }
-        pricingPlan={
-          plans && (
-            <PricingPlanCard
-              organizationId={id}
-              plans={plans}
-              canChange={canChangePlan}
-            />
-          )
-        }
-      />
-    </div>
+    <ApplicationDetailClient
+      application={
+        {
+          ...data,
+          past_tournament_refs: application?.past_tournament_refs ?? null,
+          entity_type: application?.entity_type ?? null,
+          registration_number: application?.registration_number ?? null,
+          registration_number_matches: registrationNumberMatches ?? [],
+          status: application?.status ?? "pending",
+          review_note:
+            application?.status === "rejected" ? application.review_note : null,
+          reviewed_at: application?.reviewed_at ?? null,
+          applicant,
+          registered_name: registeredName,
+          bank_account: bankAccount,
+          documents,
+          history: applicationHistory(applicationRows ?? []),
+        } as ApplicationDetail
+      }
+      guidance={
+        application?.entity_type
+          ? documentGuidance(orgApplyTranslator("en"), application.entity_type)
+          : null
+      }
+      pricingPlan={
+        plans && (
+          <PricingPlanCard
+            organizationId={id}
+            plans={plans}
+            canChange={canChangePlan}
+          />
+        )
+      }
+    />
   );
 }

@@ -10,9 +10,6 @@ const { mockRedirect, mockGetClaims, mockRpc, mockLoad } = vi.hoisted(() => ({
 }));
 
 vi.mock("next/navigation", () => ({ redirect: mockRedirect }));
-vi.mock("@/components/NavBar", () => ({
-  default: vi.fn().mockReturnValue(null),
-}));
 vi.mock("../_components/CommissionClient", () => ({
   default: vi.fn().mockReturnValue(null),
 }));
@@ -43,11 +40,8 @@ beforeEach(() => {
 });
 
 function clientProps(element: unknown) {
-  const page = element as {
-    props: { children: { type: unknown; props: unknown }[] };
-  };
-  return page.props.children.find((child) => child.type === CommissionClient)
-    ?.props as Record<string, unknown> | undefined;
+  const page = element as { type: unknown; props: Record<string, unknown> };
+  return page.type === CommissionClient ? page.props : undefined;
 }
 
 describe("AdminCommissionPage", () => {

@@ -1,6 +1,5 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import NavBar from "@/components/NavBar";
 import { createClient } from "@/services/supabase/server";
 import { getAuthClaims } from "@/services/supabase/permission";
 import { loadAdminPayoutQueue } from "@/services/payouts/admin-queue";
@@ -34,10 +33,5 @@ export default async function AdminPayoutsPage() {
     redirect("/");
   }
 
-  return (
-    <div className="bg-bg-base min-h-screen">
-      <NavBar />
-      <AdminPayoutsClient data={data} />
-    </div>
-  );
+  return <AdminPayoutsClient data={data} />;
 }

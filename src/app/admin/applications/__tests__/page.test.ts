@@ -22,10 +22,6 @@ vi.mock(
   }),
 );
 
-vi.mock("@/components/NavBar", () => ({
-  default: vi.fn().mockReturnValue(null),
-}));
-
 const mockGetClaims = vi.hoisted(() => vi.fn());
 const mockRpc = vi.hoisted(() => vi.fn());
 
@@ -218,9 +214,9 @@ describe("AdminApplicationsPage", () => {
     expect(mockOrder).toHaveBeenCalledWith("created_at", { ascending: false });
     const data = (
       result as unknown as {
-        props: { children: { props: { data: Record<string, unknown> } }[] };
+        props: { data: Record<string, unknown> };
       }
-    ).props.children[1].props.data as {
+    ).props.data as {
       counts: Record<string, number>;
       applications: Record<string, unknown>[];
     };
