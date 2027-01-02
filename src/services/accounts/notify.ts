@@ -2,6 +2,7 @@ import {
   sendAccountDeletedEmail,
   sendAccountDeletionCancelledEmail,
   sendAccountDeletionRequestedEmail,
+  sendPasswordChangedEmail,
 } from "@/services/email/email";
 import {
   recipientLocale,
@@ -89,6 +90,19 @@ export async function notifyAccountDeleted(
   } catch (err) {
     console.error(
       `Account ${userId}: the "account deleted" email failed`,
+      err instanceof Error ? err.message : err,
+    );
+  }
+}
+
+export async function notifyPasswordChanged(userId: string): Promise<void> {
+  try {
+    const holder = await loadAccountHolder(userId);
+    if (!holder) return;
+    await sendPasswordChangedEmail(holder.email, holder.name, holder.locale);
+  } catch (err) {
+    console.error(
+      `Account ${userId}: the "password changed" email failed`,
       err instanceof Error ? err.message : err,
     );
   }

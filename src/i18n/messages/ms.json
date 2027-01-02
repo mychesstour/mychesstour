@@ -2577,6 +2577,9 @@
       "subject": "{result, select, failed {Tindakan diperlukan: {failed} bayaran balik untuk {tournament} tidak berjaya} processing {Perkembangan bayaran balik anda untuk {tournament}} other {{count} bayaran balik anda untuk {tournament} sedang diproses}}",
       "partOfFee": "Sebahagian yuran penyertaan. Sebab: {reason}"
     },
+    "passwordChanged": {
+      "subject": "Kata laluan MY Chess Tour anda telah ditukar"
+    },
     "accountDeletion": {
       "requested": "Akaun MY Chess Tour anda akan dipadamkan",
       "cancelled": "Akaun MY Chess Tour anda tidak akan dipadamkan",
