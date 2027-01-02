@@ -224,7 +224,7 @@ async function findDependentToRegister(
     .from("registrations")
     .select("player_id")
     .eq("tournament_id", tournamentId)
-    .eq("status", "confirmed")
+    .in("status", ["confirmed", "withdrawn"])
     .in("player_id", dependentIds);
   if (error) {
     console.error(
@@ -233,8 +233,8 @@ async function findDependentToRegister(
     );
     return null;
   }
-  const registered = new Set(data.map((r) => r.player_id));
-  return dependentIds.find((id) => !registered.has(id)) ?? null;
+  const unavailable = new Set(data.map((r) => r.player_id));
+  return dependentIds.find((id) => !unavailable.has(id)) ?? null;
 }
 
 export async function TournamentDetailData({ slug }: { slug: string }) {
@@ -262,7 +262,7 @@ export async function TournamentDetailData({ slug }: { slug: string }) {
   }
   const isConfirmed = registrationStatus === "confirmed";
   const dependentToRegisterId =
-    claims && isConfirmed
+    claims && (isConfirmed || registrationStatus === "withdrawn")
       ? await findDependentToRegister(claims.id, tournamentId)
       : null;
 

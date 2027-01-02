@@ -511,14 +511,17 @@ export default function TournamentDetail({
           </div>
 
           {/* CTA */}
-          {registrationStatus === "confirmed" &&
+          {(registrationStatus === "confirmed" ||
+            registrationStatus === "withdrawn") &&
           dependentToRegisterId &&
           !isRegistrationClosed &&
           !t.registration_paused &&
           !isFull ? (
             <div className="flex flex-col gap-2">
               <p className="font-lato text-text-secondary text-sm">
-                {tr("youreRegistered")}
+                {registrationStatus === "withdrawn"
+                  ? tr("entryRefunded")
+                  : tr("youreRegistered")}
               </p>
               <Link
                 href={`/tournaments/${t.slug}/register?participant=${encodeURIComponent(dependentToRegisterId)}`}
@@ -562,6 +565,18 @@ export default function TournamentDetail({
             >
               {tr("fullCapacity")}
             </button>
+          ) : registrationStatus === "withdrawn" ? (
+            <div className="flex flex-col gap-2">
+              <p className="font-lato text-text-secondary text-sm">
+                {tr("entryRefunded")}
+              </p>
+              <button
+                className="btn-primary w-full rounded-md opacity-50"
+                disabled
+              >
+                {tr("registerNow")}
+              </button>
+            </div>
           ) : !isAuthenticated ? (
             <Link
               href={`/auth/login?redirectTo=${encodeURIComponent(`/tournaments/${t.slug}/register`)}&message=login-required`}
