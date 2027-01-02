@@ -4,6 +4,7 @@ import * as React from "react";
 
 vi.mock("next/navigation", () => ({
   usePathname: () => "/",
+  useRouter: () => ({ replace: vi.fn() }),
 }));
 
 vi.mock("next/link", () => ({

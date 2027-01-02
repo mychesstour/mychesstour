@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 
+const replace = vi.hoisted(() => vi.fn());
 const mockUsePathname = vi.hoisted(() => vi.fn(() => "/tournaments/kl-open"));
 
 vi.mock("@/i18n/navigation", () => ({
@@ -21,8 +22,7 @@ vi.mock("@/i18n/navigation", () => ({
     </a>
   ),
   usePathname: () => mockUsePathname(),
-  getPathname: ({ href, locale }: { href: string; locale: string }) =>
-    `/${locale}${href}`,
+  useRouter: () => ({ replace }),
 }));
 
 import { LanguageSwitcher } from "../LanguageSwitcher";
@@ -72,13 +72,32 @@ describe("LanguageSwitcher", () => {
     expect(screen.getByRole("navigation", { name: "Language" })).toBeTruthy();
   });
 
-  it("follows the link normally when there is no query to keep", () => {
+  it("replaces the page in the history and stays where it was scrolled", () => {
     render(<LanguageSwitcher />);
-    fireEvent.click(screen.getByRole("link", { name: "Bahasa Malaysia" }));
-    expect(assign).not.toHaveBeenCalled();
+    const followed = fireEvent.click(
+      screen.getByRole("link", { name: "Bahasa Malaysia" }),
+    );
+    expect(followed).toBe(false);
+    expect(replace).toHaveBeenCalledExactlyOnceWith("/tournaments/kl-open", {
+      locale: "ms",
+      scroll: false,
+    });
   });
 
-  it("keeps the query and fragment when switching", () => {
+  it.each(["ctrlKey", "metaKey", "shiftKey", "altKey"])(
+    "leaves a click with %s to the browser",
+    (key) => {
+      render(<LanguageSwitcher />);
+      const link = screen.getByRole("link", { name: "Bahasa Malaysia" });
+      link.addEventListener("click", (event) => {
+        expect(event.defaultPrevented).toBe(false);
+      });
+      fireEvent.click(link, { [key]: true });
+      expect(replace).not.toHaveBeenCalled();
+    },
+  );
+
+  it("keeps the query and fragment without reloading", () => {
     vi.stubGlobal("location", {
       ...window.location,
       origin: "https://staging.mychesstour.com",
@@ -88,9 +107,11 @@ describe("LanguageSwitcher", () => {
     });
     render(<LanguageSwitcher />);
     fireEvent.click(screen.getByRole("link", { name: "Bahasa Malaysia" }));
-    expect(assign).toHaveBeenCalledWith(
-      "https://staging.mychesstour.com/ms/tournaments/kl-open?tab=winners#prizes",
+    expect(replace).toHaveBeenCalledWith(
+      "/tournaments/kl-open?tab=winners#prizes",
+      { locale: "ms", scroll: false },
     );
+    expect(assign).not.toHaveBeenCalled();
   });
 
   it("saves the choice on a signed-in account", () => {
